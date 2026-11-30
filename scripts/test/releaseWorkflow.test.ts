@@ -89,7 +89,7 @@ describe(".github/workflows/release.yml", () => {
     const verify = job("verify");
     expect(verify).toContain("verifyRelease.mjs decide");
     expect(verify).toContain("git merge-base --is-ancestor");
-    expect(verify).toContain("npm run check");
+    expect(verify).toContain("pnpm run check");
     expect(verify).toContain("verifyRelease.mjs notes");
     expect(verify).toContain("verifyRelease.mjs tarball release");
     expect(verify).toContain("verifyRelease.mjs record release");
