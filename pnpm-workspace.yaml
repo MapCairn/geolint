@@ -1,0 +1,11 @@
+# pnpm settings for this repository. It is not a workspace: the file only holds settings, because pnpm 11 and later read them here and not from `.npmrc`.
+
+# The age, in minutes, a release must have to be installed: 3 days (4320).
+# Strict, so that resolution fails rather than falling back to a newer release.
+minimumReleaseAge: 4320
+minimumReleaseAgeStrict: true
+
+# Dependency build scripts: lefthook installs the git hooks; nothing else runs one.
+allowBuilds:
+  lefthook: true
+  "@swc/core": false

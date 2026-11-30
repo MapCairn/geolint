@@ -14,7 +14,7 @@ This skill is the working procedure behind `AGENTS.md`. Where they differ, `AGEN
    - `WRITE`, `MAINTAIN` or `ADMIN`: branch in this repository. The shared remote is `origin`.
    - Anything else: fork with `gh repo fork MapCairn/geolint --remote` (add `--clone` if you have no clone yet; your fork becomes `origin` and the project `upstream`), then `gh repo set-default MapCairn/geolint`. Work on the fork and open the pull request from it. A first pull request also needs the CLA comment described in `.github/CONTRIBUTING.md`.
    - Add `--repo MapCairn/geolint` to any `gh issue` or `gh pr` command if you have not set the default.
-3. Commit with an email address linked to your GitHub account (check `git log -1 --format=%ae` before you push), or the `CLA` check cannot find you. Use Node 24 or newer and npm 11 or newer.
+3. Commit with an email address linked to your GitHub account (check `git log -1 --format=%ae` before you push), or the `CLA` check cannot find you. Use Node 24 or newer and pnpm 12 or newer.
 4. Read `AGENTS.md` (including "Sub-agents") and your tool's own instruction file, and follow them exactly.
 
 ## 1. Understand the issue
@@ -37,7 +37,7 @@ This skill is the working procedure behind `AGENTS.md`. Where they differ, `AGEN
 
 With write access: `gh issue edit <n> --repo MapCairn/geolint --add-assignee "@me"` and a one-line comment with the branch name. If the issue has no milestone and one fits, set it. On a fork, comment only. Run `git fetch <origin-or-upstream>`, branch from the project's current `main` with `git switch -c <type>/<short-name> <origin-or-upstream>/main` (types `feat`, `fix`, `docs`, `refactor`, `test`, `perf`, `chore`), and push with `git push -u origin <branch>`.
 
-Several issues at once, or an agent beside you, means a separate worktree for each (`git worktree add --no-track -b <branch> .claude/worktrees/<name> <origin-or-upstream>/main`; the folder is git-ignored). There `npm ci` fails at `prepare`: use `npm ci --ignore-scripts` and run `npm run lint` yourself before each commit. Do not install into a working tree another person or agent is using.
+Several issues at once, or an agent beside you, means a separate worktree for each (`git worktree add --no-track -b <branch> .claude/worktrees/<name> <origin-or-upstream>/main`; the folder is git-ignored). There `pnpm install` fails at `prepare`: use `pnpm install --frozen-lockfile --ignore-scripts` and run `pnpm run lint` yourself before each commit. Do not install into a working tree another person or agent is using.
 
 ## 3. Plan
 
@@ -48,7 +48,7 @@ Several issues at once, or an agent beside you, means a separate worktree for ea
 ## 4. Build it, test first, with its documents
 
 1. Write a failing behavioural test, run it, and see it fail for the intended reason. Implement the smallest change that passes. Do not weaken assertions or exclude code from coverage. A rule change starts from a fixture in `fixtures/<rule-id>/` or a unit test beside the rule.
-2. Follow the principles and conventions in `AGENTS.md` (`npm run licence:write` adds the SPDX header). Add no dependency without need; a runtime dependency is the maintainer's call.
+2. Follow the principles and conventions in `AGENTS.md` (`pnpm run licence:write` adds the SPDX header). Add no dependency without need; a runtime dependency is the maintainer's call.
 3. Keep to the task. Anything unrelated that you notice becomes its own issue (`create-issue` skill). A delegated agent lists it under **Issues to file** in its report instead, and its caller files it.
 4. Tick the issue's task list as steps land: start from the current body (`node scripts/agents/issue-body.mjs <n> <file>`, which saves the body exactly as GitHub holds it, so you edit the file in place and never retype the body; do not use a shell `>`, which writes UTF-16 in Windows PowerShell 5.1). Choose `<file>` outside the repository, in your tool's scratch or temporary folder, so the body is never committed; `node -p "require('node:os').tmpdir()"` prints a temporary folder on every system. The script refuses to overwrite an existing file unless you add `--force`. Change only the boxes, and save it with `gh issue edit <n> --repo MapCairn/geolint --body-file <file>`. Without triage rights, post the status as a comment or in the pull request description and leave ticking, closing and labels to the maintainer.
 5. A change that alters behaviour the documents describe updates them in the same pull request: `README.md` (rules, options, exit codes, limits, performance), `ATTRIBUTIONS.md` and `NOTICE` for a dependency or dataset, and the plan. Note which ones in the pull request.
@@ -56,16 +56,16 @@ Several issues at once, or an agent beside you, means a separate worktree for ea
 
 ## 5. Checks
 
-- Any code: `npm run lint`, `npm run typecheck`, `npm run test:coverage`, `npm run build`. A change to the packed files, the manifest or the command adds `npm run smoke` and `npm run pack:lint`. A change to a rule's speed adds `npm run bench:rules`, run on a quiet machine, with the before and after figures in the pull request.
-- Documents only (Markdown, skills and agent files, templates; no code, workflow, package or config change): `npm run lint` (run `npm run agents:sync` first when a skill or agent changed) and the read-through in section 6. Say "not run: documents only" for the rest under Checks. CI still runs every check.
-- Dependencies: the real install and `npm ci --ignore-scripts` check in `AGENTS.md`.
+- Any code: `pnpm run lint`, `pnpm run typecheck`, `pnpm run test:coverage`, `pnpm run build`. A change to the packed files, the manifest or the command adds `pnpm run smoke` and `pnpm run pack:lint`. A change to a rule's speed adds `pnpm run bench:rules`, run on a quiet machine, with the before and after figures in the pull request.
+- Documents only (Markdown, skills and agent files, templates; no code, workflow, package or config change): `pnpm run lint` (run `pnpm run agents:sync` first when a skill or agent changed) and the read-through in section 6. Say "not run: documents only" for the rest under Checks. CI still runs every check.
+- Dependencies: the real install and `pnpm install --frozen-lockfile --ignore-scripts` check in `AGENTS.md`.
 
 Report anything that failed or was skipped.
 
 ## 6. Simplify, read, hand over
 
 1. Run your tool's simplify step on your diff if it has one; otherwise reread the diff for logic an existing helper already does, code or options nothing uses, functions with two jobs and comments that a better name would replace. Apply the fixes and re-run the checks they touched. If another agent started you, do not start sub-agents: run this step and the `land-pr` review checklist inline, and your caller runs the independent review.
-2. Read the changed text once for British English, plain prose and only natural em dashes (see `AGENTS.md`). `npm run lint` is the only automated check for documents, so this step is the rest of the check, for code changes too.
+2. Read the changed text once for British English, plain prose and only natural em dashes (see `AGENTS.md`). `pnpm run lint` is the only automated check for documents, so this step is the rest of the check, for code changes too.
 3. Stop every process you started and check none is left, then push the branch and continue with the `land-pr` skill. If you stop here, hand off with the report in `AGENTS.md` ("Definition of done").
 
 ## 7. Briefing an agent

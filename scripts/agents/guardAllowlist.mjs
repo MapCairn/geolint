@@ -581,7 +581,7 @@ function checkNode(args, context) {
 }
 
 /**
- * `npx --no-install vitest run`, with the options the `review-tests` skill
+ * `pnpm exec vitest run`, with the options the `review-tests` skill
  * names. Vitest runs the worktree's tests and config, which the reviewer may
  * have changed, so this is for `test-reviewer` inside its worktree only.
  *
@@ -590,8 +590,8 @@ function checkNode(args, context) {
  * @returns {string | undefined}
  */
 function checkVitest(args, context) {
-  if (args[0] !== "--no-install" || args[1] !== "vitest" || args[2] !== "run") {
-    return "npx is allowed only as npx --no-install vitest run";
+  if (args[0] !== "vitest" || args[1] !== "run") {
+    return "pnpm exec is allowed only as pnpm exec vitest run";
   }
   return withOptions(
     "vitest run",
@@ -606,7 +606,7 @@ function checkVitest(args, context) {
       },
     },
     each("vitest run", isOperand),
-  )(args.slice(3), context);
+  )(args.slice(2), context);
 }
 
 /** @type {Entry[]} */
@@ -810,15 +810,20 @@ const ENTRIES = [
     ),
   },
   {
-    words: ["npm", "ci", "--ignore-scripts"],
+    words: ["pnpm", "install", "--frozen-lockfile", "--ignore-scripts"],
     where: "worktree",
     testReviewer: true,
     check: (args) =>
       args.length === 0
         ? undefined
-        : "npm is allowed only as npm ci --ignore-scripts",
+        : "pnpm install is allowed only as pnpm install --frozen-lockfile --ignore-scripts",
   },
-  { words: ["npx"], where: "worktree", testReviewer: true, check: checkVitest },
+  {
+    words: ["pnpm", "exec"],
+    where: "worktree",
+    testReviewer: true,
+    check: checkVitest,
+  },
   { words: ["node"], where: "anywhere", check: checkNode },
   {
     words: ["grep"],

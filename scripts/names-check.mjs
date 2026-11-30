@@ -212,7 +212,7 @@ export function hashWord(word) {
  */
 export function isScannable(path) {
   return (
-    basename(path) !== "package-lock.json" &&
+    basename(path) !== "pnpm-lock.yaml" &&
     !BINARY_EXTENSIONS.has(extname(path).toLowerCase())
   );
 }

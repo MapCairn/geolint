@@ -59,7 +59,7 @@ describe("findProblems", () => {
   it("accepts portable text", () => {
     expect(
       findProblems(
-        "Run `npm run dev` and `node scripts/agents/thread.mjs issue 3`.\nUse a path like `src/engine`, or `~/.claude/CLAUDE.md`.\n",
+        "Run `pnpm run dev` and `node scripts/agents/thread.mjs issue 3`.\nUse a path like `src/engine`, or `~/.claude/CLAUDE.md`.\n",
       ),
     ).toEqual([]);
   });
@@ -105,7 +105,7 @@ describe("isChecked", () => {
   it.each([
     "scripts/portability-check.mjs",
     "scripts/test/portability.test.ts",
-    "package-lock.json",
+    "pnpm-lock.yaml",
     "scripts/test/image.png",
     "README.md",
   ])("leaves out %s", (file) => {

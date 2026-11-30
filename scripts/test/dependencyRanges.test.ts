@@ -25,6 +25,7 @@ type Manifest = Partial<Record<Section, Record<string, string>>>;
 const PRERELEASE = /^\d+\.\d+\.\d+-/;
 
 const AGE_DAYS = "3";
+const AGE_MINUTES = "4320";
 
 function read(file: string): string {
   return readFileSync(path.join(REPO, file), "utf8");
@@ -48,10 +49,12 @@ describe("third-party dependency ranges", () => {
 });
 
 describe("the package age rule", () => {
-  it("is 3 days in .npmrc", () => {
-    expect(read(".npmrc")).toMatch(
-      new RegExp(`^min-release-age=${AGE_DAYS}$`, "m"),
+  it("is 3 days, in minutes, in pnpm-workspace.yaml, and strict", () => {
+    const settings = read("pnpm-workspace.yaml");
+    expect(settings).toMatch(
+      new RegExp(`^minimumReleaseAge: ${AGE_MINUTES}$`, "m"),
     );
+    expect(settings).toMatch(/^minimumReleaseAgeStrict: true$/m);
   });
 
   it("is 3 days for every Dependabot ecosystem", () => {
@@ -66,7 +69,7 @@ describe("the package age rule", () => {
 
   it("is 3 days in AGENTS.md and the review-security skill", () => {
     const agents = read("AGENTS.md");
-    expect(agents).toContain(`\`min-release-age=${AGE_DAYS}\``);
+    expect(agents).toContain(`\`minimumReleaseAge: ${AGE_MINUTES}\``);
     expect(agents).toContain(`less than ${AGE_DAYS} days ago`);
     expect(read(".claude/skills/review-security/SKILL.md")).toContain(
       `at least ${AGE_DAYS} days old`,

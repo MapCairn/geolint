@@ -143,6 +143,9 @@ function npmForms(name: string): string[] {
     `npx npm@latest ${name}`,
     `npx -y npm@11.19.1 ${name} --tag next`,
     `corepack npm ${name}`,
+    `pnpm exec npm ${name}`,
+    `pnpm exec -- npm ${name} --tag next`,
+    `pnpm dlx npm@11.19.1 ${name}`,
   ];
 }
 

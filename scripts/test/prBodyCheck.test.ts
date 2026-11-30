@@ -22,7 +22,7 @@ const REPO = path.resolve(
 const CHILD_TIMEOUT_MS = 30_000;
 
 const COMPLETE =
-  "## What and why\n\nFixes #12\n\n## Checks\n\n- `npm test` passes\n";
+  "## What and why\n\nFixes #12\n\n## Checks\n\n- `pnpm test` passes\n";
 
 describe("checkPullRequestBody", () => {
   it("has nothing to say about a complete description", () => {

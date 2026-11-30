@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -110,6 +116,30 @@ describe("productionTree", () => {
       "a",
       "b",
       "shared",
+    ]);
+  });
+
+  it("finds the dependencies of a package linked into node_modules, as pnpm installs it", () => {
+    const pkg = path.join(root, "linked");
+    write(pkg, { name: "linked", dependencies: { a: "1.0.0" } });
+    const store = path.join(pkg, "node_modules", ".pnpm", "a@1.0.0");
+    write(path.join(store, "node_modules", "a"), {
+      name: "a",
+      license: "MIT",
+      dependencies: { b: "1.0.0" },
+    });
+    write(path.join(store, "node_modules", "b"), {
+      name: "b",
+      license: "GPL-3.0-only",
+    });
+    symlinkSync(
+      path.join(store, "node_modules", "a"),
+      path.join(pkg, "node_modules", "a"),
+      "junction",
+    );
+    expect(productionTree(pkg)).toEqual([
+      { name: "a", licence: "MIT" },
+      { name: "b", licence: "GPL-3.0-only" },
     ]);
   });
 

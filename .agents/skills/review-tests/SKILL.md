@@ -18,9 +18,9 @@ Example: a rule flattened a ring's duplicate closing vertex before measuring its
 
 1. Read the pull request with `node scripts/agents/thread.mjs pr <n>`. If it is from outside the project (`land-pr` section 2), do not run its code: review from `gh pr diff <n>` and `git show <sha>:<path>`, do sections 2 and 5 by reading, and say that sections 3 and 4 were not run.
 2. `git fetch <origin-or-upstream> pull/<n>/head`, note the head SHA, and find the base with `git merge-base <origin-or-upstream>/main <head-sha>`.
-3. `git worktree add --detach .claude/worktrees/review-<n> <head-sha>`, then `npm ci --ignore-scripts` inside it. Never edit the branch, the main checkout or another worktree.
+3. `git worktree add --detach .claude/worktrees/review-<n> <head-sha>`, then `pnpm install --frozen-lockfile --ignore-scripts` inside it. Never edit the branch, the main checkout or another worktree.
 4. List the diff with `git diff --stat <base> <head-sha>` and sort the files into code (what ships), tests (`*.test.ts`, fixtures) and documents.
-5. Run the changed and new tests once at the head and confirm they pass: `cd .claude/worktrees/review-<n> && npx --no-install vitest run <file>`. A failure here is a finding of its own; stop the experiments until you know why.
+5. Run the changed and new tests once at the head and confirm they pass: `cd .claude/worktrees/review-<n> && pnpm exec vitest run <file>`. A failure here is a finding of its own; stop the experiments until you know why.
 
 ## 2. Read the claims and the assertions
 
@@ -61,7 +61,7 @@ Choose two to four mutations from the code diff, preferring the places a wrong v
 
 For each, one at a time: edit only code in the scratch worktree, with your edit tool, and check with `git diff --stat` that exactly one line changed; run the narrowest set that should catch it, then the whole suite; record killed or survived and the test that killed it; restore with `git restore -- <file>` and check `git status` is clean. A survivor is a finding. Write the smallest case that would kill it, run that case against the mutant in a temporary test file, then delete the file. If your case does not kill the mutant either, say "fix unproven" rather than offer it.
 
-A survivor counts only if the mutated line runs. Coverage shows that for a line (`npx --no-install vitest run --coverage --coverage.include=<file> --coverage.reporter=text`), but a covered line that no mutation can break proves nothing: the survivors are the measure, not the percentage.
+A survivor counts only if the mutated line runs. Coverage shows that for a line (`pnpm exec vitest run --coverage --coverage.include=<file> --coverage.reporter=text`), but a covered line that no mutation can break proves nothing: the survivors are the measure, not the percentage.
 
 ## 5. Flakiness
 

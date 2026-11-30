@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
 /**
- * The benchmark. It builds nothing: run `npm run build` first. It generates the
+ * The benchmark. It builds nothing: run `pnpm run build` first. It generates the
  * inputs (a 1 MB, a 50 MB and a 500 MB FeatureCollection, and one polygon of
  * 1,000,000 vertices) in a temporary directory, lints each in a fresh process,
  * prints a table with the machine's specification, and deletes the inputs.
  *
- *   npm run bench                 all sizes
- *   npm run bench -- --skip-large leave out the 500 MB file
+ *   pnpm run bench                 all sizes
+ *   pnpm run bench -- --skip-large leave out the 500 MB file
  *
  * Targets (set before profiling, see the README): a FeatureCollection lints at
  * 15 MB/s or better on one thread and keeps peak memory under 400 MB whatever

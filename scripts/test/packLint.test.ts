@@ -25,7 +25,7 @@ describe("the check of the packed package", () => {
   const script = manifest.scripts["pack:lint"] ?? "";
 
   it("builds, then runs publint strictly and attw under the ESM-only profile", () => {
-    expect(script).toMatch(/^npm run build && /);
+    expect(script).toMatch(/^pnpm run build && /);
     expect(script).toContain("publint run --pack npm --strict");
     expect(script).toContain("attw --pack . --profile esm-only");
   });
@@ -51,9 +51,9 @@ describe("the check of the packed package", () => {
       "utf8",
     );
     const job = workflow.slice(workflow.indexOf("name: pack and install"));
-    expect(job.indexOf("npm run smoke")).toBeGreaterThan(-1);
-    expect(job.indexOf("npm run pack:lint")).toBeGreaterThan(
-      job.indexOf("npm run smoke"),
+    expect(job.indexOf("pnpm run smoke")).toBeGreaterThan(-1);
+    expect(job.indexOf("pnpm run pack:lint")).toBeGreaterThan(
+      job.indexOf("pnpm run smoke"),
     );
   });
 });

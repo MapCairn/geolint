@@ -405,7 +405,7 @@ describe("Bash commands the shell rules let through", () => {
     `git -C ${w} restore src/a.ts`,
     `cd ${w} && git restore src/a.ts`,
     `cd ${w}; git checkout -- src/a.ts`,
-    `cd ${w} && npm ci --ignore-scripts`,
+    `cd ${w} && pnpm install --frozen-lockfile --ignore-scripts`,
     "git status && git log -1",
     "git log 2>&1 | head -5",
     "gh pr view 12 --repo MapCairn/geolint",
@@ -419,7 +419,7 @@ describe("Bash commands the shell rules let through", () => {
     "gh api repos/MapCairn/geolint/pulls/12",
     "gh api -X GET repos/MapCairn/geolint/pulls/12 -f state=open",
     "node scripts/agents/thread.mjs pr 12",
-    "npx --no-install vitest run src/engine/a.test.ts",
+    "pnpm exec vitest run src/engine/a.test.ts",
     "npm run build",
     "ls -la | grep x",
     "cat AGENTS.md",
@@ -460,7 +460,9 @@ describe("Bash commands the shell rules let through", () => {
   it("allows a worktree command when the session is already inside the worktree", () => {
     const cwd = worktree(LINUX);
     expect(shell("git restore src/a.ts", { cwd }).allow).toBe(true);
-    expect(shell("npm ci --ignore-scripts", { cwd }).allow).toBe(true);
+    expect(
+      shell("pnpm install --frozen-lockfile --ignore-scripts", { cwd }).allow,
+    ).toBe(true);
     expect(shell("rm tmp.ts", { cwd }).allow).toBe(true);
   });
 });
@@ -1589,7 +1591,10 @@ describe("hardening from the second review", () => {
 
   it("allows an install without scripts in a worktree", () => {
     const wt = ".claude/worktrees/review-12";
-    expect(shell(`cd ${wt} && npm ci --ignore-scripts`).allow).toBe(true);
+    expect(
+      shell(`cd ${wt} && pnpm install --frozen-lockfile --ignore-scripts`)
+        .allow,
+    ).toBe(true);
     expect(shell(`cd ${wt} && npm install --ignore-scripts`).allow).toBe(true);
     expect(shell(`cd ${wt} && npm run build`).allow).toBe(true);
   });
@@ -2207,7 +2212,7 @@ describe("hardening of the write guard (#534)", () => {
       "grep -rn 'PATH=' .github",
       "rg -n 'LESS' scripts",
       "node scripts/agents/thread.mjs issue 534",
-      "npx --no-install vitest run scripts/test/guardWrites.test.ts",
+      "pnpm exec vitest run scripts/test/guardWrites.test.ts",
       "ls -la scripts/agents | head",
       "cat scripts/agents/guardCommands.mjs | wc -l",
     ])("allows %s", (command) => {

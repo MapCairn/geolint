@@ -11,7 +11,7 @@
  *   node scripts/smoke.mjs
  *
  * It needs the npm registry, for the package's two dependencies, which it
- * installs with the repository's seven-day minimum age for a release. It exits
+ * installs with the repository's three-day minimum age for a release. It exits
  * non-zero on the first check that fails, and always removes its temporary
  * directory.
  */
@@ -39,7 +39,7 @@ const SMOKE = path.join(PACKAGE, "scripts", "smoke");
 const FIXTURES = path.join(PACKAGE, "fixtures");
 const NPM = process.platform === "win32" ? "npm.cmd" : "npm";
 
-/** The age, in days, a dependency release must have to be installed. It is the repository's `.npmrc` setting, which the temporary project does not inherit. */
+/** The age, in days, a dependency release must have to be installed. It matches `minimumReleaseAge` in the repository's `pnpm-workspace.yaml`; the temporary project is installed with npm, as users of the package do, and does not inherit that file. */
 const MIN_RELEASE_AGE_DAYS = 3;
 
 function run(command, args, options = {}) {

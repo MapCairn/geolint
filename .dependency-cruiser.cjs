@@ -2,7 +2,7 @@
 // Copyright MapCairn contributors
 /**
  * Enforces geolint's independence and the purity of its lint engine. Run
- * through `npm run depcruise`, part of `npm run lint`.
+ * through `pnpm run depcruise`, part of `pnpm run lint`.
  */
 module.exports = {
   forbidden: [

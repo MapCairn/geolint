@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 
 /** The licences geolint's dependency tree may contain. */
@@ -58,12 +58,16 @@ function readManifest(directory: string): PackageJson {
   ) as PackageJson;
 }
 
-/** Finds `node_modules/<name>` by walking up from a directory, as Node does. */
+/**
+ * Finds `node_modules/<name>` by walking up from a directory, as Node does. The
+ * result is the real path: pnpm links a package into `node_modules` from its
+ * store, and the package's own dependencies sit beside the store copy.
+ */
 function locate(name: string, from: string): string | undefined {
   for (let directory = from; ; directory = path.dirname(directory)) {
     const candidate = path.join(directory, "node_modules", name);
     if (existsSync(path.join(candidate, "package.json"))) {
-      return candidate;
+      return realpathSync(candidate);
     }
     if (path.dirname(directory) === directory) {
       return undefined;

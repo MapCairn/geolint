@@ -40,7 +40,7 @@ Skip a line that does not apply without comment. Each line names the place to lo
 
 **Dependencies and licences**
 
-- A new or upgraded package is at least 3 days old, from a caret range, with the lockfile changed by a real install (`AGENTS.md`, "Dependencies and lockfiles"). A new runtime dependency is the maintainer's call and passes `npm run licence:deps`.
+- A new or upgraded package is at least 3 days old, from a caret range, with the lockfile changed by a real install (`AGENTS.md`, "Dependencies and lockfiles"). A new runtime dependency is the maintainer's call and passes `pnpm run licence:deps`.
 - Check the package's install scripts, new transitive packages, maintainer change and a name close to a known one. A dependency that fetches code or phones home at runtime is a finding.
 
 **GitHub Actions**
@@ -50,7 +50,7 @@ For anything under `.github/workflows` or `scripts/agents`, read the file as an 
 - `pull_request_target`, `workflow_run` and `issue_comment` triggers that check out or run code from a pull request. Untrusted `github.event.*` values (title, body, head ref, branch name, label) interpolated into `run:` instead of passed through `env:` and quoted.
 - `permissions:` at the least needed per job, with `contents: read` as the default, and any write permission only on the job that needs it. A token left in a checkout (`persist-credentials: false`), and a secret echoed, passed to a step that runs pull request code, or reachable from a fork.
 - Every third-party action pinned to a full commit hash with its version in a comment; no unpinned `uses:`, no `@main`, no `curl | sh`, no package installed without a lockfile. Scanner versions stay pinned and equal (`scripts/test/scannerPinsWorkflows.test.ts`).
-- Workflow, shell and YAML text is read by a real parser or by `npm run` scripts in the repository, never by a regular expression written for the review.
+- Workflow, shell and YAML text is read by a real parser or by `pnpm run` scripts in the repository, never by a regular expression written for the review.
 - Read the zizmor result for the pull request (`gh pr checks`) and report a finding once.
 
 **Agents and skills**
@@ -76,7 +76,7 @@ An exploit scenario is a description in words of the steps and the impact. Do no
 - Run an exploit, or a fuzz against anything but local code. A fuzz or property test goes in the change, run with the repository's test runner.
 - Edit files, post on GitHub, change a setting or the ruleset, or settle an "Ask the maintainer first" item. The caller decides what to post.
 - Report a style, taste or performance point that is not a risk, or repeat a rule a linter enforces.
-- Use a command that works on one system only. Use `npm run`, `npx --no-install`, `node scripts/...` and read-only `git` and `gh` commands.
+- Use a command that works on one system only. Use `pnpm run`, `pnpm exec`, `node scripts/...` and read-only `git` and `gh` commands.
 
 ## Report format
 

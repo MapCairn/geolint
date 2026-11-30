@@ -15,9 +15,9 @@
 /.github/ @MapCairn/maintainers
 /scripts/ @MapCairn/maintainers
 /lefthook.yml @MapCairn/maintainers
-/.npmrc @MapCairn/maintainers
+/pnpm-workspace.yaml @MapCairn/maintainers
 /package.json @MapCairn/maintainers
-/package-lock.json @MapCairn/maintainers
+/pnpm-lock.yaml @MapCairn/maintainers
 /vitest.config.ts @MapCairn/maintainers
 /tsconfig.json @MapCairn/maintainers
 /tsconfig.build.json @MapCairn/maintainers

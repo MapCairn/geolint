@@ -10,7 +10,7 @@
   },
   "type": "module",
   "sideEffects": false,
-  "packageManager": "npm@11.19.1",
+  "packageManager": "pnpm@12.23.0",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
@@ -39,15 +39,14 @@
     "ATTRIBUTIONS.md"
   ],
   "engines": {
-    "node": ">=24",
-    "npm": ">=11.0.0"
+    "node": ">=24"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit",
-    "lint": "biome check --error-on-warnings . && npm run depcruise && npm run licence && npm run licence:deps && npm run agents:check && npm run names:check && npm run portability:check",
+    "lint": "biome check --error-on-warnings . && pnpm run depcruise && pnpm run licence && pnpm run licence:deps && pnpm run agents:check && pnpm run names:check && pnpm run portability:check",
     "depcruise": "node scripts/depcruise.mjs",
     "licence": "node scripts/licenceHeaders.mjs",
     "licence:write": "node scripts/licenceHeaders.mjs --write",
@@ -58,9 +57,9 @@
     "portability:check": "node scripts/portability-check.mjs",
     "format": "biome format --write .",
     "prepare": "lefthook install --force",
-    "check": "npm run lint && npm run typecheck && npm run test:coverage && npm run build && npm run smoke && npm run pack:lint",
+    "check": "pnpm run lint && pnpm run typecheck && pnpm run test:coverage && pnpm run build && pnpm run smoke && pnpm run pack:lint",
     "smoke": "node scripts/smoke.mjs",
-    "pack:lint": "npm run build && publint run --pack npm --strict && attw --pack . --profile esm-only",
+    "pack:lint": "pnpm run build && publint run --pack npm --strict && attw --pack . --profile esm-only",
     "build:countries": "node scripts/build-countries.mjs",
     "bench": "node bench/run.mjs",
     "bench:rules": "node bench/rules.mjs"
@@ -82,9 +81,5 @@
     "tinybench": "^6.2.4",
     "typescript": "^7.0.2",
     "vitest": "^5.1.0"
-  },
-  "allowScripts": {
-    "lefthook": true,
-    "@swc/core": false
   }
 }

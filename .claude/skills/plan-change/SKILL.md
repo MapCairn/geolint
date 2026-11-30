@@ -56,7 +56,7 @@ First decide whether the work starts straight away.
 **The work does not start straight away:**
 
 1. Add the plan to the list at the end of `docs/plans/README.md`.
-2. Branch `docs/plan-<short-name>` from the project's `main`, run `npm run lint`, commit as `docs(plans): <title>`, push.
+2. Branch `docs/plan-<short-name>` from the project's `main`, run `pnpm run lint`, commit as `docs(plans): <title>`, push.
 3. Continue with `land-pr`. The description says `Part of #<n>` and asks reviewers for the open questions. A plan is reviewed, not merged on your own authority unless a human authorised it.
 4. Before it merges, a reviewer other than the author verifies the plan against `main`: every file, symbol and call the plan names exists and works as it says, the steps build in the order given, and nothing a step needs is left without a supplier.
 5. After it merges, link the plan from the tracking issue and tick its "Plan" task.

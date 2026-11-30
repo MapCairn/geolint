@@ -45,7 +45,7 @@ jobs:
           # source-available licences that limit commercial use or hosting, for
           # development dependencies as well. geolint's production dependencies
           # must be permissive only, which is stricter: a test
-          # (src/testing/licences.test.ts, run by `npm run lint` as
+          # (src/testing/licences.test.ts, run by `pnpm run lint` as
           # `licence:deps`) checks the installed production tree for that. The
           # action reads GitHub's licence data, so a package with no detected
           # licence is not caught here. CC-BY-NC-3.0-IGO is left out because the

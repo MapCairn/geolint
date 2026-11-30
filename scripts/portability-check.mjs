@@ -4,7 +4,7 @@
  * Fails when a script, skill, agent, instruction file or guide holds text that
  * works on one operating system only: an absolute home or drive path, or a
  * command that differs between macOS, Linux and Windows. Use a Node script run
- * through `npm run` or a relative path instead.
+ * through `pnpm run` or a relative path instead.
  *
  *   node scripts/portability-check.mjs
  */

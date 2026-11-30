@@ -2,7 +2,7 @@
 // Copyright MapCairn contributors
 /**
  * Frontmatter parsing and the rules every skill must meet to work in more than
- * one coding tool. `npm run agents:check` applies them to `.claude/skills`.
+ * one coding tool. `pnpm run agents:check` applies them to `.claude/skills`.
  */
 
 /** The longest skill description the tools that set a limit accept. */

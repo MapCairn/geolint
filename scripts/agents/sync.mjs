@@ -2,8 +2,8 @@
 // Copyright MapCairn contributors
 /**
  * Keeps the other coding tools' skill and agent folders in step with the
- * Claude Code sources. Run through `npm run agents:sync` and
- * `npm run agents:check`.
+ * Claude Code sources. Run through `pnpm run agents:sync` and
+ * `pnpm run agents:check`.
  *
  *   node scripts/agents/sync.mjs           writes the mirror and generated agents
  *   node scripts/agents/sync.mjs --check   fails when a skill breaks a rule or
@@ -77,7 +77,7 @@ if (!check) {
   ];
   if (stale.length > 0) {
     console.error(
-      `agents: ${stale.length} generated file(s) are out of date. Run "npm run agents:sync".\n${stale.join("\n")}`,
+      `agents: ${stale.length} generated file(s) are out of date. Run "pnpm run agents:sync".\n${stale.join("\n")}`,
     );
     process.exit(1);
   }
