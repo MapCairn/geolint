@@ -7,7 +7,7 @@ description: "Review a geolint change for security and privacy risk: threat-mode
 
 The project's security position is in `.github/SECURITY.md`. This skill checks a change against it. It does not repeat CodeQL, zizmor, Dependency review or TruffleHog: run or read their results first, and spend your time on what a scanner cannot decide, such as whether a parser is right and whether a workflow does what its author thinks.
 
-Changes to `.github/SECURITY.md`, `CLA.md` and `NOTICE` stay the maintainer's (`AGENTS.md`, "Ask the maintainer first"). A review may recommend one, never make it.
+Changes to `.github/SECURITY.md` and `NOTICE` stay the maintainer's (`AGENTS.md`, "Ask the maintainer first"). A review may recommend one, never make it.
 
 Example: a pull request adds a reader that parses a new coordinate format with a regular expression. Section 2 lists the file as untrusted, section 3 finds nested quantifiers, and the finding reads `src/engine/reader/example.ts:31 - high - a crafted 5,000-character coordinate takes seconds to match and hangs the command. Fix: bound the length first and read it with a linear scan`.
 

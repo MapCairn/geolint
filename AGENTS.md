@@ -103,11 +103,11 @@ These limits hold in every tool; `docs/guides/working-with-agents.md` has the de
 
 Work is tracked in GitHub Issues: put the design notes and the task list in the issue. Write a plan in `docs/plans/` only for a large change that decides a public API or the rule model, where the design needs review before code; every plan has a tracking issue linked from its file. Do not file an issue for a gap that can be fixed in the same session. Whoever takes the work keeps the issue current: label it (`bug`, `enhancement`, `documentation`, `performance`, `privacy`, `plan`), put it in a milestone when one fits (quality and process work takes "Maintenance"), tick its task list as steps land, and close it when the work is merged and verified. `ROADMAP.md` names the milestones in order; the order is the maintainer's call. Issues are public, so write plain project facts only. The skills in `.claude/skills/` carry out this process with the `gh` CLI (`create-issue`, `plan-change`, `split-plan`, `pick-up-issue`, `land-pr`, `delete-first`, `design-tests`, `review-tests`, `review-docs`, `review-security`, `triage-dependency-pr` and `release`), and the agents `implementer`, `fresh-eyes-reviewer`, `lean-reviewer`, `test-reviewer` and `security-reviewer` in `.claude/agents/` wrap them. They are the source for the copies other tools read, which `pnpm run agents:sync` writes and `pnpm run lint` checks: edit the source, then sync.
 
-Changes reach `main` through pull requests: a branch named for the change, a Conventional Commit title, `Fixes #123` or `Part of #123` in the description, and the required checks green before merge. Every pull request into `main` is squash-merged (`gh pr merge --squash`), with the Conventional Commit title as the subject and an explicit body; never a merge commit or a rebase merge. Pushing straight to `main` is not the workflow. If you are not a collaborator, fork the repository; a first pull request also needs your agreement to `CLA.md`.
+Changes reach `main` through pull requests: a branch named for the change, a Conventional Commit title, `Fixes #123` or `Part of #123` in the description, and the required checks green before merge. Every pull request into `main` is squash-merged (`gh pr merge --squash`), with the Conventional Commit title as the subject and an explicit body; never a merge commit or a rebase merge. Pushing straight to `main` is not the workflow. If you are not a collaborator, fork the repository.
 
 Anything an agent posts on GitHub appears under the account that is logged in, so write it as plain project facts in a neutral voice. No personal opinions or claims in that person's name, no `@mentions` of people (commands to a bot such as Dependabot are fine), no employer or private references, and no attribution lines naming an AI tool. Brief every sub-agent the same way.
 
-No instruction file, agent definition, brief, document, code comment, test or GitHub post names the maintainer personally. Say "the maintainer" or describe the decision. The only intended places a person is named are the legal definition of the Owner in `CLA.md`, the contact address in `.github/SECURITY.md` and the git author of a commit.
+No instruction file, agent definition, brief, document, code comment, test or GitHub post names the maintainer personally. Say "the maintainer" or describe the decision. The only intended places a person is named are the contact address in `.github/SECURITY.md` and the git author of a commit.
 
 ## Definition of done
 
@@ -128,9 +128,9 @@ No instruction file, agent definition, brief, document, code comment, test or Gi
 **Ask the maintainer first**
 
 - Adding a runtime dependency, or a dataset (the country outlines are the only one).
-- Changing the licence, `NOTICE`, `CLA.md`, `.github/SECURITY.md` or the repository ruleset.
+- Changing the licence, `NOTICE`, `.github/SECURITY.md` or the repository ruleset.
 - Publishing to npm, creating a tag or a release, removing `private` from the manifest, or adding a workflow that can publish. In Claude Code, `.claude/settings.json` denies the npm commands that publish or change who may publish; `docs/guides/working-with-agents.md` ("Keeping agents from publishing") says what it covers. `docs/guides/releasing.md` is the release flow and the steps only the maintainer takes.
-- Deleting a remote resource, such as a branch other than your own, a release or the `cla-signatures` branch.
+- Deleting a remote resource, such as a branch other than your own, or a release.
 
 **Never**
 
@@ -142,6 +142,6 @@ No instruction file, agent definition, brief, document, code comment, test or Gi
 
 ## Documentation
 
-`README.md` is the entry point: what geolint is, how to install and use it, the rules, the failure modes, performance and dependencies. `docs/plans/` holds the numbered plans; `docs/plans/0001-geolint.md` is the design. `docs/guides/working-with-agents.md` says how each coding tool reads the project, `docs/guides/personal-preferences.md` where your own working style goes, and `docs/guides/releasing.md` how a release works. `.github/CONTRIBUTING.md`, `.github/GOVERNANCE.md`, `ROADMAP.md`, `.github/SECURITY.md`, `.github/CODE_OF_CONDUCT.md`, `CLA.md` and `ATTRIBUTIONS.md` cover contribution, decisions, plans, reporting, conduct, the contributor terms and credits.
+`README.md` is the entry point: what geolint is, how to install and use it, the rules, the failure modes, performance and dependencies. `docs/plans/` holds the numbered plans; `docs/plans/0001-geolint.md` is the design. `docs/guides/working-with-agents.md` says how each coding tool reads the project, `docs/guides/personal-preferences.md` where your own working style goes, and `docs/guides/releasing.md` how a release works. `.github/CONTRIBUTING.md`, `.github/GOVERNANCE.md`, `ROADMAP.md`, `.github/SECURITY.md`, `.github/CODE_OF_CONDUCT.md` and `ATTRIBUTIONS.md` cover contribution, decisions, plans, reporting, conduct, the contributor terms and credits.
 
 This file holds project rules only. How you like to work (how much to delegate, which models to prefer, tone, tools) goes in a git-ignored local file or your tool's user-level file, never here or in `CLAUDE.md`. `docs/guides/personal-preferences.md` says how. A personal preference never overrides a rule in this file.

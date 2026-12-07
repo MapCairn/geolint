@@ -27,7 +27,6 @@ Unless you ran `gh repo set-default MapCairn/geolint` (see `pick-up-issue`), add
    - That the simplify step was run.
 4. `gh pr create --title "<Conventional Commit title>" --body-file <file>`, from a fork with `--repo MapCairn/geolint --head <your-login>:<branch>` if you do not have write access.
 5. No assistant attribution in the title or body (a `Co-Authored-By` trailer is allowed on commits), no `@mentions` of people, no maintainer name, no names of commercial products used as comparisons, and no name on the maintainer's private list (`pnpm run names:check` and the pull request check refuse them).
-6. A first pull request needs the CLA comment (the sentence at the end of `CLA.md`) from the author's own account. Tell the person if it is missing; do not post it for them.
 
 ## 2. Review it with fresh eyes
 

@@ -81,7 +81,6 @@ The maintainers use AI coding agents. They treat what you write, in an issue, a 
 Before a pull request is merged:
 
 - The required checks must pass. The repository ruleset names them. `build` runs lint, typecheck, the tests with the coverage floors and the build, and `pack and install` runs the smoke test.
-- The `CLA` check must show that the author and every commit author have agreed to [`CLA.md`](../CLA.md).
 - The maintainer reads the diff and the description, and checks the items in the pull request template.
 - A new feature or a bug fix has tests, written first. A change that adds or changes behaviour is not accepted without them, unless the pull request says why none are needed, for example a documentation change.
 - Review threads are resolved. A change can be declined, or sent back for changes, with a reason.
@@ -92,8 +91,6 @@ The project has one maintainer, so the maintainer's own pull requests are checke
 
 Report suspected vulnerabilities privately through [`SECURITY.md`](SECURITY.md). geolint is licensed under [Apache-2.0](../LICENSE), and a contribution is licensed under Apache-2.0 too (inbound equals outbound, as section 5 of that licence provides).
 
-### Contributor licence agreement
+### Your contribution and its licence
 
-You keep the copyright in what you contribute, and you agree to [`CLA.md`](../CLA.md). Add the comment given at the end of that file to your first pull request, from your own account and with the sentence on a line of its own. A pull request is not merged until it is there.
-
-The `CLA` workflow (`.github/workflows/cla.yml`) checks this on every pull request. It needs an agreement from the pull request author and from every commit author, so commit with an email address linked to your GitHub account, or the check cannot find you. Repository administrators and bots such as Dependabot are exempt. The `CLA` status turns green shortly after the comment, and your agreement is recorded in `signatures.json` on the `cla-signatures` branch, so you only comment once. Type or paste the sentence as its own comment: a quote reply to the bot's comment does not count, and nor does a sentence inside a code block. GitHub gives Dependabot's runs a read-only token, so Dependabot pull requests get no `CLA` status, and the run ends with a notice instead of a failure. For that reason `CLA` must not be made a required status on `main` until Dependabot pull requests are handled, for example by a ruleset bypass for Dependabot or a different required-check design. The decision logic is in `scripts/cla`, with its tests in `scripts/test`, and it runs only from the default branch, never from a pull request's own code.
+A contribution is licensed under Apache-2.0, as section 5 of the licence says, and you keep your copyright. By sending it you confirm that you have the right to submit the work. If any part is someone else's, or comes from another project, name it and its licence in the pull request. The template has a checkbox for this.

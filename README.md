@@ -204,4 +204,4 @@ Each rule has a passing and a failing fixture in `fixtures/<rule-id>/`, which on
 
 ## Licence
 
-Apache-2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). Contributions are licensed under Apache-2.0 too, and contributors agree to [`CLA.md`](CLA.md). Report a vulnerability privately as [`.github/SECURITY.md`](.github/SECURITY.md) says.
+Apache-2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). Contributions are licensed under Apache-2.0 too. Report a vulnerability privately as [`.github/SECURITY.md`](.github/SECURITY.md) says.
