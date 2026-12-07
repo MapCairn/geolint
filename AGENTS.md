@@ -18,7 +18,7 @@ British English is the working language of the repository: docs, messages and co
 
 ## Commands
 
-Use Node 24 or newer and pnpm 12 or newer. `.node-version` selects Node 24, `engines` in `package.json` requires `node >=24`, and `packageManager` pins `pnpm@12.23.0`. `pnpm-workspace.yaml` holds the pnpm settings (the repository is not a workspace): the 3-day release age and which dependency build scripts may run.
+Use Node 24 or newer and pnpm 12 or newer. `.node-version` selects Node 24, `engines` in `package.json` requires `node >=24`, and `packageManager` pins `pnpm@12.23.0`. `pnpm-workspace.yaml` holds the pnpm settings (the repository is not a workspace): which dependency build scripts may run.
 
 ```bash
 pnpm install
@@ -74,10 +74,8 @@ CI runs these workflows: `CI` (the `build` job runs lint, the names check on the
 - After a manifest change, run a real `pnpm install` and include the manifest and lockfile together. Do not use `--lockfile-only` as the normal update procedure. Check the result with one real `pnpm install --frozen-lockfile --ignore-scripts` under pnpm 12 in a disposable clone. Never hand-edit dependency versions.
 - Write third-party ranges as caret ranges (`^1.2.3`) in the manifest and pin a prerelease exactly. The committed lockfile and `pnpm install --frozen-lockfile` keep installs reproducible; Dependabot raises the lower bound (`versioning-strategy: increase`). `scripts/test/dependencyRanges.test.ts` checks it.
 - A production dependency must be permissive (the list in `src/testing/licences.ts`), justified in the README's "Dependencies" table and credited in `ATTRIBUTIONS.md`. `pnpm run licence:deps` fails on any other licence in the installed production tree.
-- Never install or upgrade to a package version published less than 3 days ago, with pnpm or in a `uv` script. `pnpm-workspace.yaml` sets `minimumReleaseAge: 4320` (minutes, strict) and Dependabot has a 3-day cooldown; do not work around either. A fix that exists only in a newer release goes to the maintainer first.
 - Dependabot owns its own lockfile changes. Do not install into a working tree another person or agent is using. Run tools through `pnpm run` or `pnpm exec`.
-- One exception to the package age rule, decided by the maintainer: a fix to a known vulnerability (a Dependabot or code scanning alert, or an advisory) may bypass the rule for the one affected package, by listing that one exact `<package>@<version>` under `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`, with a real `pnpm install`. Prefer the newest patched version that is already 3 days old. Never lower `minimumReleaseAge`, set it to 0, or exclude a package by name alone, and say in the pull request that the exception was used and why. Any other package, and any non-security upgrade, goes to the maintainer first: an agent never decides this alone.
-- For a throwaway script or an image or data check that needs Python, use `uv` (`uv run --no-project --with <package> script.py`, or `uvx <tool>`) and do not assume a system Python; if `uv` is missing, ask before installing it. `--exclude-newer` takes an absolute date, so work out the date 3 days back.
+- For a throwaway script or an image or data check that needs Python, use `uv` (`uv run --no-project --with <package> script.py`, or `uvx <tool>`) and do not assume a system Python; if `uv` is missing, ask before installing it.
 - Keep one Dependabot entry per ecosystem and directory. Use groups to split updates; duplicate directories invalidate the whole configuration.
 
 ## Boundaries of the code

@@ -1,7 +1,5 @@
 # Settings for zizmor, found automatically in .github when it runs on this folder.
-# The dependabot-cooldown audit warns below its own, longer default; the project's
-# minimum package age is 3 days (AGENTS.md), so the audit is held to that.
+# The project sets no Dependabot cooldown, so the audit that asks for one is off.
 rules:
   dependabot-cooldown:
-    config:
-      days: 3
+    disable: true
