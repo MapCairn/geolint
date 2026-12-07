@@ -4,7 +4,7 @@ How `@mapcairn/geolint` is released: what the `release` skill and the release wo
 
 ## How a release works
 
-1. A **Release pull request** changes the version in `package.json` and `pnpm-lock.yaml` and adds a `## <version>` section to `CHANGELOG.md`. The `release` skill prepares it; its title is `chore(release): v<version>`. The maintainer merges it.
+1. A **Release pull request** changes the version in `package.json` and `bun.lock` and adds a `## <version>` section to `CHANGELOG.md`. The `release` skill prepares it; its title is `chore(release): v<version>`. The maintainer merges it.
 2. The maintainer pushes the tag `v<version>` on the merge commit. A tag is the only thing that starts `.github/workflows/release.yml`: no merge, pull request or manual run does.
 3. The workflow has three jobs:
    - `verify` reads the tag against `package.json` (`scripts/release/verifyRelease.mjs decide`), checks that the tagged commit is on `main` and that npm is 11.5.1 or later (trusted publishing needs it), runs `npm run check`, packs the tarball once, writes the release notes from `CHANGELOG.md`, checks what it holds (name, version, `private`, files) and records its SHA-256 digest.

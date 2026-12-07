@@ -199,9 +199,10 @@ describe("isScannable", () => {
     expect(isScannable("scripts/a.mjs")).toBe(true);
     expect(isScannable("public/logo.PNG")).toBe(false);
     expect(isScannable("fonts/a.woff2")).toBe(false);
-    expect(isScannable("pnpm-lock.yaml")).toBe(false);
-    expect(isScannable("examples/embed/pnpm-lock.yaml")).toBe(false);
-    expect(isScannable("docs/pnpm-lock.md")).toBe(true);
+    expect(isScannable("bun.lock")).toBe(false);
+    expect(isScannable("examples/embed/bun.lock")).toBe(false);
+    expect(isScannable("bun.lockb")).toBe(false);
+    expect(isScannable("docs/bun.lock.md")).toBe(true);
   });
 });
 

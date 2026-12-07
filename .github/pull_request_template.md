@@ -4,7 +4,7 @@
 
 ## Checks
 
-- [ ] `pnpm run lint`, `pnpm run typecheck`, `pnpm run test:coverage` and `pnpm run build` pass
+- [ ] `bun run lint`, `bun run typecheck`, `bun run test:coverage` and `bun run build` pass
 - [ ] Tests are added or changed for this change, or this description says why none are needed
 - [ ] A new or changed rule has a passing and a failing fixture in `fixtures/<rule-id>/`
 - [ ] I have agreed to [`CLA.md`](../CLA.md) in a comment on this or an earlier pull request

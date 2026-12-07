@@ -119,10 +119,10 @@ describe("productionTree", () => {
     ]);
   });
 
-  it("finds the dependencies of a package linked into node_modules, as pnpm installs it", () => {
+  it("finds the dependencies of a package linked into node_modules, as the isolated linker of Bun installs it", () => {
     const pkg = path.join(root, "linked");
     write(pkg, { name: "linked", dependencies: { a: "1.0.0" } });
-    const store = path.join(pkg, "node_modules", ".pnpm", "a@1.0.0");
+    const store = path.join(pkg, "node_modules", ".bun", "a@1.0.0");
     write(path.join(store, "node_modules", "a"), {
       name: "a",
       license: "MIT",

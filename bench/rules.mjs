@@ -3,9 +3,9 @@
 /**
  * What each rule costs. Parses a 1 MB generated FeatureCollection once, then
  * times every rule on its features with tinybench, so a slow rule shows up by
- * name before anything is optimised. Run `pnpm run build` first.
+ * name before anything is optimised. Run `bun run build` first.
  *
- *   pnpm run bench:rules
+ *   bun run bench:rules
  */
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";

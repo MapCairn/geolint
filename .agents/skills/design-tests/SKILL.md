@@ -34,8 +34,8 @@ Use the lowest level that can fail for the right reason. Most changes use two or
 | Fixture      | A rule: one input it reports and a similar one it does not                                   | `fixtures/<rule-id>/`, read by `src/engine/fixtures.test.ts`                            |
 | Property     | A parser, encoder, fix or round trip over input from outside                                 | fast-check, as in `src/engine/fuzz.test.ts` and `src/engine/fix.test.ts`                |
 | Command      | Options, exit codes, standard input, globs, `--fix` files, report formats                    | `main(argv, io)` in `src/cli`, with a temporary directory and fake streams              |
-| Build output | The packed tarball, the installed command, generated files, scripts in `scripts/`            | `pnpm run smoke`, and tests in `scripts/test`                                            |
-| Benchmark    | A change to a rule's speed                                                                   | `pnpm run bench:rules`, run by hand; the result goes in the pull request                 |
+| Build output | The packed tarball, the installed command, generated files, scripts in `scripts/`            | `bun run smoke`, and tests in `scripts/test`                                            |
+| Benchmark    | A change to a rule's speed                                                                   | `bun run bench:rules`, run by hand; the result goes in the pull request                 |
 
 A heuristic rule also needs the cases that make it wrong (valid data it flags, a mistake it misses), because "Failure modes and limitations" has to say what they are.
 
@@ -59,7 +59,7 @@ For each test, write the wrong implementation it rejects. If you cannot name one
 
 ## 6. The failing-first test
 
-Pick the one test that shows the issue is real. Say the command that runs it (`pnpm exec vitest run src/<file>`) and the failure you expect: an assertion naming the wrong value. A test of a new export fails first on the missing export; add a stub that returns a wrong value and see the assertion fail too, so the test is known to check something. For a refactor with no change in behaviour, the failing-first test is replaced by the existing tests passing before and after; say which.
+Pick the one test that shows the issue is real. Say the command that runs it (`bun run vitest run src/<file>`) and the failure you expect: an assertion naming the wrong value. A test of a new export fails first on the missing export; add a stub that returns a wrong value and see the assertion fail too, so the test is known to check something. For a refactor with no change in behaviour, the failing-first test is replaced by the existing tests passing before and after; say which.
 
 ## 7. Output
 

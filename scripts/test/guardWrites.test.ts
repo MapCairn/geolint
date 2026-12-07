@@ -405,7 +405,7 @@ describe("Bash commands the shell rules let through", () => {
     `git -C ${w} restore src/a.ts`,
     `cd ${w} && git restore src/a.ts`,
     `cd ${w}; git checkout -- src/a.ts`,
-    `cd ${w} && pnpm install --frozen-lockfile --ignore-scripts`,
+    `cd ${w} && bun install --frozen-lockfile --ignore-scripts`,
     "git status && git log -1",
     "git log 2>&1 | head -5",
     "gh pr view 12 --repo MapCairn/geolint",
@@ -419,7 +419,7 @@ describe("Bash commands the shell rules let through", () => {
     "gh api repos/MapCairn/geolint/pulls/12",
     "gh api -X GET repos/MapCairn/geolint/pulls/12 -f state=open",
     "node scripts/agents/thread.mjs pr 12",
-    "pnpm exec vitest run src/engine/a.test.ts",
+    "bun run vitest run src/engine/a.test.ts",
     "npm run build",
     "ls -la | grep x",
     "cat AGENTS.md",
@@ -461,7 +461,7 @@ describe("Bash commands the shell rules let through", () => {
     const cwd = worktree(LINUX);
     expect(shell("git restore src/a.ts", { cwd }).allow).toBe(true);
     expect(
-      shell("pnpm install --frozen-lockfile --ignore-scripts", { cwd }).allow,
+      shell("bun install --frozen-lockfile --ignore-scripts", { cwd }).allow,
     ).toBe(true);
     expect(shell("rm tmp.ts", { cwd }).allow).toBe(true);
   });
@@ -573,6 +573,13 @@ describe("Bash commands the shell rules refuse", () => {
     ["npm install", /npm/],
     ["npm uninstall left-pad", /npm/],
     ["cd src/engine && npm install", /npm/],
+    ["bun install", /bun/],
+    ["bun ci", /bun/],
+    ["bun add left-pad", /bun/],
+    ["bun remove left-pad", /bun/],
+    ["bun update", /bun/],
+    ["bun pm trust lefthook", /bun/],
+    ["cd src/engine && bun install", /bun/],
   ])("blocks %s", (command, reason) => {
     const decision = shell(command);
     expect(decision.allow).toBe(false);
@@ -1585,6 +1592,14 @@ describe("hardening from the second review", () => {
     `cd ${".claude/worktrees/review-12"} && npm ci`,
     `cd ${".claude/worktrees/review-12"} && npm install`,
     `cd ${".claude/worktrees/review-12"} && npm --prefix /x ci --ignore-scripts`,
+    "bun install -g left-pad",
+    "bun add --global left-pad",
+    `cd ${".claude/worktrees/review-12"} && bun install`,
+    `cd ${".claude/worktrees/review-12"} && bun ci`,
+    `cd ${".claude/worktrees/review-12"} && bun install left-pad`,
+    `cd ${".claude/worktrees/review-12"} && bun add left-pad`,
+    `cd ${".claude/worktrees/review-12"} && bun pm trust lefthook`,
+    `cd ${".claude/worktrees/review-12"} && bun pm trust --all`,
   ])("refuses %s", (command) => {
     expect(shell(command).allow).toBe(false);
   });
@@ -1592,8 +1607,7 @@ describe("hardening from the second review", () => {
   it("allows an install without scripts in a worktree", () => {
     const wt = ".claude/worktrees/review-12";
     expect(
-      shell(`cd ${wt} && pnpm install --frozen-lockfile --ignore-scripts`)
-        .allow,
+      shell(`cd ${wt} && bun install --frozen-lockfile --ignore-scripts`).allow,
     ).toBe(true);
     expect(shell(`cd ${wt} && npm install --ignore-scripts`).allow).toBe(true);
     expect(shell(`cd ${wt} && npm run build`).allow).toBe(true);
@@ -2212,7 +2226,7 @@ describe("hardening of the write guard (#534)", () => {
       "grep -rn 'PATH=' .github",
       "rg -n 'LESS' scripts",
       "node scripts/agents/thread.mjs issue 534",
-      "pnpm exec vitest run scripts/test/guardWrites.test.ts",
+      "bun run vitest run scripts/test/guardWrites.test.ts",
       "ls -la scripts/agents | head",
       "cat scripts/agents/guardCommands.mjs | wc -l",
     ])("allows %s", (command) => {

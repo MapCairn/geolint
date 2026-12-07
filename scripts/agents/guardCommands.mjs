@@ -230,8 +230,8 @@ const INSTALLS_PACKAGES = new Set([
   "upgrade",
 ]);
 
-/** Package-manager commands that run install scripts unless told not to. */
-const RUNS_SCRIPTS = new Set(["install", "i", "ci"]);
+/** Package-manager commands that run install scripts unless told not to (`bun pm trust` runs them and takes no option to stop it, so it never passes). */
+const RUNS_SCRIPTS = new Set(["install", "i", "ci", "trust"]);
 
 /** Package-manager commands that change `node_modules` or a lockfile. */
 const PACKAGE_WRITES = new Set([
@@ -253,6 +253,7 @@ const PACKAGE_WRITES = new Set([
   "dedupe",
   "rebuild",
   "rb",
+  "trust",
 ]);
 
 /**

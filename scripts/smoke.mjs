@@ -39,9 +39,6 @@ const SMOKE = path.join(PACKAGE, "scripts", "smoke");
 const FIXTURES = path.join(PACKAGE, "fixtures");
 const NPM = process.platform === "win32" ? "npm.cmd" : "npm";
 
-/** The age, in days, a dependency release must have to be installed. It matches `minimumReleaseAge` in the repository's `pnpm-workspace.yaml`; the temporary project is installed with npm, as users of the package do, and does not inherit that file. */
-const MIN_RELEASE_AGE_DAYS = 3;
-
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, {
     encoding: "utf8",
@@ -107,10 +104,6 @@ try {
   writeFileSync(
     path.join(project, "package.json"),
     JSON.stringify({ name: "geolint-smoke", private: true, type: "module" }),
-  );
-  writeFileSync(
-    path.join(project, ".npmrc"),
-    `min-release-age=${MIN_RELEASE_AGE_DAYS}\n`,
   );
   must(
     run(

@@ -15,7 +15,7 @@ Use the files the person gave. For a pull request, take the changed documents fr
 
 ## 2. Read the lint result
 
-Read the result of `pnpm run lint`, which checks formatting, the agent copies and the names list: for a pull request, from the `build` check (the `CI` workflow) in `gh pr checks <n> --repo MapCairn/geolint`. A review agent leaves running it to CI and its caller; someone auditing their own branch runs it. Report each real hit once and do not repeat the rest of the lint.
+Read the result of `bun run lint`, which checks formatting, the agent copies and the names list: for a pull request, from the `build` check (the `CI` workflow) in `gh pr checks <n> --repo MapCairn/geolint`. A review agent leaves running it to CI and its caller; someone auditing their own branch runs it. Report each real hit once and do not repeat the rest of the lint.
 
 ## 3. Verify every claim against its source
 

@@ -581,7 +581,7 @@ function checkNode(args, context) {
 }
 
 /**
- * `pnpm exec vitest run`, with the options the `review-tests` skill
+ * `bun run vitest run`, with the options the `review-tests` skill
  * names. Vitest runs the worktree's tests and config, which the reviewer may
  * have changed, so this is for `test-reviewer` inside its worktree only.
  *
@@ -590,8 +590,8 @@ function checkNode(args, context) {
  * @returns {string | undefined}
  */
 function checkVitest(args, context) {
-  if (args[0] !== "vitest" || args[1] !== "run") {
-    return "pnpm exec is allowed only as pnpm exec vitest run";
+  if (args[0] !== "run") {
+    return "bun run is allowed only as bun run vitest run";
   }
   return withOptions(
     "vitest run",
@@ -606,7 +606,7 @@ function checkVitest(args, context) {
       },
     },
     each("vitest run", isOperand),
-  )(args.slice(2), context);
+  )(args.slice(1), context);
 }
 
 /** @type {Entry[]} */
@@ -810,16 +810,16 @@ const ENTRIES = [
     ),
   },
   {
-    words: ["pnpm", "install", "--frozen-lockfile", "--ignore-scripts"],
+    words: ["bun", "install", "--frozen-lockfile", "--ignore-scripts"],
     where: "worktree",
     testReviewer: true,
     check: (args) =>
       args.length === 0
         ? undefined
-        : "pnpm install is allowed only as pnpm install --frozen-lockfile --ignore-scripts",
+        : "bun install is allowed only as bun install --frozen-lockfile --ignore-scripts",
   },
   {
-    words: ["pnpm", "exec"],
+    words: ["bun", "run", "vitest"],
     where: "worktree",
     testReviewer: true,
     check: checkVitest,

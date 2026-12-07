@@ -24,7 +24,7 @@ Unless you ran `gh repo set-default MapCairn/geolint`, add `--repo MapCairn/geol
 ## 3. Make the change
 
 1. Edit `version` in `package.json` with an edit. `npm version`, `npm pkg set`, `git tag` and `gh release create` are denied in `.claude/settings.json`, on purpose.
-2. Run a real `pnpm install --ignore-scripts` so `pnpm-lock.yaml` agrees, and commit both files together.
+2. Run a real `bun install --ignore-scripts` so `bun.lock` agrees, and commit both files together.
 3. Add a `## <version>` section at the top of `CHANGELOG.md`: plain, specific facts in British English, grouped as Added, Changed, Fixed and Removed, each item linking its pull request. A section the release workflow cannot read (a missing or empty `## <version>` heading) fails the release, so run `node scripts/release/verifyRelease.mjs notes <version>` and read what it prints.
 4. Do not remove `private`, add a dist-tag or touch the workflow. Removing `private` belongs to the first Release pull request and only when the maintainer says so in words.
 

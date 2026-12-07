@@ -60,8 +60,10 @@ function readManifest(directory: string): PackageJson {
 
 /**
  * Finds `node_modules/<name>` by walking up from a directory, as Node does. The
- * result is the real path: pnpm links a package into `node_modules` from its
- * store, and the package's own dependencies sit beside the store copy.
+ * result is the real path: an isolated install (Bun's `linker = "isolated"`)
+ * links a package into `node_modules` from its store, and the package's own
+ * dependencies sit beside the store copy. The hoisted layout the repository
+ * uses has no links, and the walk reads it the same way.
  */
 function locate(name: string, from: string): string | undefined {
   for (let directory = from; ; directory = path.dirname(directory)) {

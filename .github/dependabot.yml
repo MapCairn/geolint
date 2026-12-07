@@ -1,8 +1,9 @@
 version: 2
 updates:
   # One entry per ecosystem and directory: GitHub rejects the whole file otherwise, and Dependabot keeps using the last valid copy.
-  # The `npm` ecosystem also updates pnpm projects: it reads `pnpm-lock.yaml`.
-  - package-ecosystem: "npm"
+  # The `bun` ecosystem reads `bun.lock`. It has no `versioning-strategy` option, which GitHub supports for the `npm` ecosystem only, so
+  # a manifest range is not raised by the update; the lockfile moves, and a lower bound is raised by hand when the code needs it.
+  - package-ecosystem: "bun"
     directory: "/"
     schedule:
       interval: "weekly"
@@ -10,9 +11,6 @@ updates:
       time: "06:00"
       timezone: "Africa/Johannesburg"
     open-pull-requests-limit: 2
-    versioning-strategy: increase
-    cooldown:
-      default-days: 3
     groups:
       # A pattern without `*` matches that exact name, so each package that must
       # move with one of these is named, or matched with `*`, here. A dependency
@@ -31,8 +29,6 @@ updates:
       day: "thursday"
       time: "12:00"
       timezone: "Africa/Johannesburg"
-    cooldown:
-      default-days: 3
     groups:
       github-actions:
         patterns:

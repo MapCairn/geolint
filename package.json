@@ -10,7 +10,7 @@
   },
   "type": "module",
   "sideEffects": false,
-  "packageManager": "pnpm@12.23.0",
+  "packageManager": "bun@1.4.5",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
@@ -38,6 +38,9 @@
     "README.md",
     "ATTRIBUTIONS.md"
   ],
+  "trustedDependencies": [
+    "lefthook"
+  ],
   "engines": {
     "node": ">=24"
   },
@@ -46,7 +49,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit",
-    "lint": "biome check --error-on-warnings . && pnpm run depcruise && pnpm run licence && pnpm run licence:deps && pnpm run agents:check && pnpm run names:check && pnpm run portability:check",
+    "lint": "biome check --error-on-warnings . && bun run depcruise && bun run licence && bun run licence:deps && bun run agents:check && bun run names:check && bun run portability:check",
     "depcruise": "node scripts/depcruise.mjs",
     "licence": "node scripts/licenceHeaders.mjs",
     "licence:write": "node scripts/licenceHeaders.mjs --write",
@@ -57,9 +60,9 @@
     "portability:check": "node scripts/portability-check.mjs",
     "format": "biome format --write .",
     "prepare": "lefthook install --force",
-    "check": "pnpm run lint && pnpm run typecheck && pnpm run test:coverage && pnpm run build && pnpm run smoke && pnpm run pack:lint",
+    "check": "bun run lint && bun run typecheck && bun run test:coverage && bun run build && bun run smoke && bun run pack:lint",
     "smoke": "node scripts/smoke.mjs",
-    "pack:lint": "pnpm run build && publint run --pack npm --strict && attw --pack . --profile esm-only",
+    "pack:lint": "bun run build && publint run --pack npm --strict && attw --pack . --profile esm-only",
     "build:countries": "node scripts/build-countries.mjs",
     "bench": "node bench/run.mjs",
     "bench:rules": "node bench/rules.mjs"

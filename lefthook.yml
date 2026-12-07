@@ -1,26 +1,26 @@
 pre-commit:
   commands:
     biome:
-      run: pnpm exec biome check --write --error-on-warnings --no-errors-on-unmatched {staged_files}
+      run: bun run biome check --write --error-on-warnings --no-errors-on-unmatched {staged_files}
       stage_fixed: true
     depcruise:
-      run: pnpm run depcruise
+      run: bun run depcruise
     licence:
-      run: pnpm run licence
+      run: bun run licence
     licence-deps:
-      run: pnpm run licence:deps
+      run: bun run licence:deps
     agents:
-      run: pnpm run agents:check
+      run: bun run agents:check
     names:
-      run: pnpm run names:check
+      run: bun run names:check
     portability:
-      run: pnpm run portability:check
+      run: bun run portability:check
 
 pre-push:
   commands:
     typecheck:
       glob: "**/*.{ts,tsx,mjs,cjs,json}"
-      run: pnpm run typecheck
+      run: bun run typecheck
 
 commit-msg:
   commands:

@@ -109,7 +109,7 @@ function main() {
     }
   } else if (missing.length > 0) {
     console.error(
-      `licence headers: ${missing.length} files have no header, or another licence's. Run "pnpm run licence:write" to add a missing one.\n${missing.join("\n")}`,
+      `licence headers: ${missing.length} files have no header, or another licence's. Run "bun run licence:write" to add a missing one.\n${missing.join("\n")}`,
     );
     process.exit(1);
   } else {

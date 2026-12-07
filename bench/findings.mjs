@@ -4,7 +4,7 @@
  * Measures what findings cost. It generates a FeatureCollection in which every
  * polygon is wound the wrong way, so every feature has one finding, lints it,
  * and prints the heap the report keeps alive for each finding and the size of
- * the text, JSON and SARIF output. It builds nothing: run `pnpm run build`
+ * the text, JSON and SARIF output. It builds nothing: run `bun run build`
  * first, and start it with `--expose-gc` so the heap figures are of live data:
  *
  *   node --expose-gc bench/findings.mjs [megabytes]
