@@ -16,7 +16,7 @@ Because geolint is meant to read files from anyone, its input is untrusted. Repo
 
 ## Supported versions
 
-geolint is not published yet. Only the `main` branch is supported. There are no release branches and no backports; fixes land on `main`. When releases start, this section will say which versions are supported.
+Only the latest release of `@mapcairn/geolint` receives security fixes. There are no release branches and no backports; a fix ships as a new release from `main`. Older versions are not patched, so upgrade to the latest.
 
 ## Reporting a vulnerability
 

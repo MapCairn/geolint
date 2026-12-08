@@ -1,5 +1,7 @@
 # geolint
 
+[![npm](https://img.shields.io/npm/v/@mapcairn/geolint)](https://www.npmjs.com/package/@mapcairn/geolint)
+[![licence](https://img.shields.io/npm/l/@mapcairn/geolint)](LICENSE)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/MapCairn/geolint/badge)](https://scorecard.dev/viewer/?uri=github.com/MapCairn/geolint)
 
 A linter for GeoJSON. It finds the mistakes people make that schema validation does not: latitude and longitude swapped, projected coordinates left in a file that claims to be WGS 84, rings wound the wrong way, polygons that cross themselves, shapes that cross the antimeridian without being split, features in the wrong country. It works for any country, and a region hint sharpens the guesses.
@@ -8,21 +10,24 @@ It is a `geolint` command and a library (`@mapcairn/geolint`). The library's lin
 
 It is for anyone who publishes or receives GeoJSON and wants to catch these mistakes before the data reaches a map: people preparing open data, people who review a pull request that changes a `.geojson` file, and tools that check uploads. Findings can be printed for a person, written as JSON, or written as SARIF for a code-scanning tool.
 
-geolint is licensed under [Apache-2.0](LICENSE), so it can be used freely inside other toolchains, and its dependencies are permissive only. It is not published to npm yet.
+geolint is licensed under [Apache-2.0](LICENSE), so it can be used freely inside other toolchains, and its dependencies are permissive only.
 
 ## Install and use
 
-Until it is published, build it from this repository. It needs Node 24 or newer and pnpm 12 or newer.
+geolint needs Node 24 or newer. Run it without installing:
 
 ```bash
-git clone https://github.com/MapCairn/geolint.git
-cd geolint
-pnpm install --frozen-lockfile
-pnpm run build
-node dist/cli/bin.js data.geojson
+npx @mapcairn/geolint data.geojson
 ```
 
-To have a `geolint` command on your path, run `npm link` in the clone after the build, or install the packed tarball into another project (`npm pack`, then `npm install <path to the .tgz>` there). Once it is published, `npx @mapcairn/geolint data.geojson` will do.
+Or install it, as a command for a project or as a library:
+
+```bash
+npm install --save-dev @mapcairn/geolint
+npm install --global @mapcairn/geolint
+```
+
+To build it from a clone instead, see "Developing".
 
 ```bash
 geolint <file|glob|-> [...]
@@ -74,7 +79,7 @@ for (const finding of report.findings) {
 }
 ```
 
-`lintBytes` takes an async iterable of `Uint8Array` and streams it, so it works on a `fetch` body or a file. `formatText`, `formatJson` and `formatSarif` turn reports into one string of output, and `textReportPieces`, `jsonReportPieces` and `sarifReportPieces` give the same bytes as an iterable of pieces of about 64 KB, produced one at a time, which the command uses and which a report of more findings than a string can hold (about 580,000 in SARIF) needs (the command waits for standard output to drain between pieces), `fixBytes` streams a fixed copy of a document, and `rules` lists the rules. The Node helpers (reading files, expanding globs, linting a file, writing a fixed copy beside a file, worker threads) are in `@mapcairn/geolint/node`; the command itself is the `geolint` bin. Until the package is published, install it from a packed tarball as above to import it by name.
+`lintBytes` takes an async iterable of `Uint8Array` and streams it, so it works on a `fetch` body or a file. `formatText`, `formatJson` and `formatSarif` turn reports into one string of output, and `textReportPieces`, `jsonReportPieces` and `sarifReportPieces` give the same bytes as an iterable of pieces of about 64 KB, produced one at a time, which the command uses and which a report of more findings than a string can hold (about 580,000 in SARIF) needs (the command waits for standard output to drain between pieces), `fixBytes` streams a fixed copy of a document, and `rules` lists the rules. The Node helpers (reading files, expanding globs, linting a file, writing a fixed copy beside a file, worker threads) are in `@mapcairn/geolint/node`; the command itself is the `geolint` bin.
 
 A rule is a pure function `(feature, context) => Finding[]`, one file in `src/engine/rules` and one line in the registry. A `Reader` turns bytes into features and the document's own members, so another format (NDJSON, TopoJSON) can be added without touching a rule; only GeoJSON is implemented.
 
@@ -188,7 +193,11 @@ A test (`src/testing/licences.test.ts`, which `pnpm run lint` runs as `licence:d
 
 ## Developing
 
+Building from a clone needs Node 24 or newer and pnpm 12 or newer. After the build, `node dist/cli/bin.js data.geojson` runs the command.
+
 ```bash
+git clone https://github.com/MapCairn/geolint.git
+cd geolint
 pnpm install --frozen-lockfile
 pnpm run build             # tsc, to dist/
 pnpm test
