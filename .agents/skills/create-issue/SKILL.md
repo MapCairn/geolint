@@ -37,6 +37,8 @@ Issues are how geolint tracks work. They are public, so write plain project fact
 
 Apply the labels that fit from: `bug`, `enhancement`, `documentation`, `performance`, `privacy`, `plan`, `good first issue`, `help wanted`. Check `gh label list --repo MapCairn/geolint` and `gh api repos/MapCairn/geolint/milestones --jq ".[].title"`; give the issue a milestone when one fits (quality, process and test-stability work takes "Maintenance") and leave it unassigned only when none does. Do not invent labels.
 
+Label an issue `good first issue` when someone new to the code could finish it in one small pull request: it touches one area, says which files to start in, has a test they can write first (a known input and the expected finding), needs no design decision or change to the public API, and its task list is complete enough to follow without asking. When splitting a larger issue, make the parts that fit this description separate issues so there are always some open. Keep the label honest: remove it when a design question turns up, and put the answer in the issue.
+
 ## File it
 
 Write the body to a temporary file so formatting survives, then:
