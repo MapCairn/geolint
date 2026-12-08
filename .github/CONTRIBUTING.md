@@ -4,7 +4,7 @@ geolint is a GeoJSON linter: a command and a library. Contributions to the rules
 
 ## Getting set up
 
-Use Node 24 or newer and pnpm 12 or newer. `.node-version` selects Node 24, and `package.json` records the supported versions.
+Use Node 22.20 or newer and pnpm 12 or newer. `.node-version` selects Node 24, and `package.json` records the supported versions.
 
 ```bash
 pnpm install

@@ -9,6 +9,7 @@ import {
   formatJson,
   formatText,
   summarise,
+  textReportPieces,
 } from "./report.js";
 import type { Finding, Severity } from "./types.js";
 
@@ -53,6 +54,50 @@ describe("exitCodeFor", () => {
     expect(exitCodeFor([file("a", [finding("error")]), unreadable])).toBe(
       EXIT.unreadable,
     );
+  });
+});
+
+describe("exitCodeFor with failOn", () => {
+  it("ignores warnings when asked to fail on errors only", () => {
+    const warned = [file("a", [finding("warning")])];
+    expect(exitCodeFor(warned, "error")).toBe(EXIT.clean);
+    expect(exitCodeFor(warned, "warning")).toBe(EXIT.warnings);
+    expect(exitCodeFor([file("a", [finding("error")])], "error")).toBe(
+      EXIT.errors,
+    );
+  });
+
+  it("still gives 3 for an unreadable input", () => {
+    const unreadable = file("b", [], { message: "Unexpected end", offset: 10 });
+    expect(exitCodeFor([unreadable], "error")).toBe(EXIT.unreadable);
+  });
+});
+
+describe("textReportPieces with colour", () => {
+  const ESC = String.fromCharCode(27);
+  const reports = [
+    file("a", [finding("error"), finding("warning"), finding("info")]),
+    file("b", [], { message: "Unexpected end", offset: 10 }),
+  ];
+  const text = (color: boolean) =>
+    [...textReportPieces(reports, { color })].join("");
+
+  it("colours each severity word and nothing else", () => {
+    const coloured = text(true);
+    expect(coloured).toContain(`${ESC}[31merror${ESC}[0m winding-order`);
+    expect(coloured).toContain(`${ESC}[33mwarning${ESC}[0m winding-order`);
+    expect(coloured).toContain(`${ESC}[36minfo${ESC}[0m winding-order`);
+    expect(coloured).toContain(`${ESC}[31merror${ESC}[0m invalid-input`);
+  });
+
+  it("is the plain text once the colour codes are removed", () => {
+    const stripped = text(true).replaceAll(
+      new RegExp(`${ESC}\\[\\d+m`, "g"),
+      "",
+    );
+    expect(stripped).toBe(text(false));
+    expect(text(false)).toBe(formatText(reports));
+    expect(text(false)).not.toContain(ESC);
   });
 });
 

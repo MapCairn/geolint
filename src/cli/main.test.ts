@@ -315,8 +315,8 @@ describe("the command", () => {
   });
 
   describe("formats", () => {
-    it("knows text, json and sarif", () => {
-      expect(FORMATS).toEqual(["text", "json", "sarif"]);
+    it("knows text, json, sarif and github", () => {
+      expect(FORMATS).toEqual(["text", "json", "sarif", "github"]);
     });
 
     it("writes JSON with a summary", async () => {

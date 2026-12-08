@@ -100,6 +100,28 @@ jobs:
       - run: pnpm run build
       - run: pnpm run smoke
 
+  # The oldest Node version the package supports (`engines`), so a change that
+  # only works on the newest one fails here. Not required by the ruleset;
+  # `build` stays the required check.
+  node22:
+    name: tests on node 22
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.20.0
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm test
+      - run: pnpm run build
+      - run: pnpm run smoke
+
   # Its own job, so a registry outage or a package that publishes without a
   # signature cannot fail the required `build` check. Nothing depends on it.
   signatures:

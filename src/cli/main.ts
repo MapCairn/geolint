@@ -3,6 +3,8 @@
 import { availableParallelism } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import type { Config, FileOptions } from "../engine/config.js";
+import { githubReportPieces } from "../engine/github.js";
 import {
   activeRules,
   buildContext,
@@ -13,12 +15,20 @@ import { loadCountries } from "../engine/regions/index.js";
 import {
   EXIT,
   exitCodeFor,
+  type FailOn,
   type FileReport,
   jsonReportPieces,
   textReportPieces,
 } from "../engine/report.js";
 import { rules } from "../engine/rules/index.js";
 import { sarifReportPieces } from "../engine/sarif.js";
+import { VERSION } from "../engine/version.js";
+import {
+  type ConfigResolver,
+  createResolver,
+  findConfigFile,
+  loadConfig,
+} from "../node/config.js";
 import { expandInputs, NoMatchError, STDIN } from "../node/files.js";
 import { planFixInputs } from "../node/fixFile.js";
 import { type FileTask, lintFile } from "../node/lintFile.js";
@@ -26,7 +36,10 @@ import { mapInThreads } from "../node/pool.js";
 import { type PieceOutput, writePieces } from "../node/writePieces.js";
 
 /** The output formats the command can write. */
-export const FORMATS = ["text", "json", "sarif"] as const;
+export const FORMATS = ["text", "json", "sarif", "github"] as const;
+
+/** The values `--fail-on` takes. */
+const FAIL_ON_VALUES: readonly FailOn[] = ["error", "warning"];
 
 /** Everything the command needs from its surroundings, so a test can supply fakes. */
 export interface CliIo {
@@ -39,6 +52,8 @@ export interface CliIo {
   readonly cwd: string;
   /** The worker script that lints files for `--jobs`, which the built command keeps beside this file. */
   readonly workerUrl: URL;
+  /** Whether the text report is coloured unless `--color` or `--no-color` says otherwise. Default off. */
+  readonly color?: boolean;
 }
 
 const USAGE = `Usage: geolint [options] <file|glob|-> [...]
@@ -46,17 +61,25 @@ const USAGE = `Usage: geolint [options] <file|glob|-> [...]
 Lints GeoJSON for the mistakes people make beyond schema validation.
 
 Options:
-  --format <text|json|sarif>   How to print findings (default text)
+  --format <text|json|sarif|github>
+                         How to print findings (default text); github writes
+                         workflow annotations
   --region <code>        ISO 3166-1 alpha-2 country the data should be in; repeat for several
   --ignore <rule-id>     Leave a rule out; repeat for several
+  --fail-on <error|warning>
+                         The lowest severity that gives a failing exit code (default warning)
+  --config <file>        Read this configuration file (default: the nearest geolint.config.json)
+  --no-config            Do not read a configuration file
+  --color, --no-color    Colour the severity in text output (default: on for a terminal)
   --jobs <n>             Lint files in n worker threads (default: the number of processors)
   --fix                  Write <name>.fixed.geojson with the safe repairs applied (the original is not changed)
-  --rules                List the rules and exit
-  --help                 Show this help
+  --rules                List the rules and exit (with --format json, as JSON)
+  -v, --version          Show the version
+  -h, --help             Show this help
 
-Use - to read standard input. Exit codes: 0 clean, 1 warnings only, 2 errors,
-3 unreadable or invalid input, a request that could not be understood, or an
-unexpected failure.
+An input is a file, a glob, a directory (every .geojson file under it) or - for
+standard input. Exit codes: 0 clean, 1 warnings only, 2 errors, 3 unreadable or
+invalid input, a request that could not be understood, or an unexpected failure.
 `;
 
 interface Parsed {
@@ -65,9 +88,16 @@ interface Parsed {
   readonly regions: readonly string[];
   readonly ignore: readonly string[];
   readonly jobs: number;
+  readonly failOn: FailOn;
+  /** The configuration file the user named, if any. */
+  readonly config: string | undefined;
+  readonly noConfig: boolean;
+  /** `--color` (true), `--no-color` (false), or neither. */
+  readonly color: boolean | undefined;
   readonly fix: boolean;
   readonly listRules: boolean;
   readonly help: boolean;
+  readonly version: boolean;
 }
 
 function parseJobs(raw: string | undefined): number {
@@ -90,6 +120,25 @@ function parseFormat(raw: string | undefined): Parsed["format"] {
   return format;
 }
 
+function parseFailOn(raw: string | undefined): FailOn {
+  const failOn = FAIL_ON_VALUES.find(
+    (candidate) => candidate === (raw ?? "warning"),
+  );
+  if (failOn === undefined) {
+    throw new LintUsageError(
+      `Unknown --fail-on value ${raw}. Use one of: ${FAIL_ON_VALUES.join(", ")}.`,
+    );
+  }
+  return failOn;
+}
+
+function parseColor(color: boolean, noColor: boolean): boolean | undefined {
+  if (color && noColor) {
+    throw new LintUsageError("--color and --no-color cannot be used together.");
+  }
+  return color || (noColor ? false : undefined);
+}
+
 function parse(argv: readonly string[]): Parsed {
   let values: ReturnType<typeof parseArgs>["values"];
   let positionals: string[];
@@ -102,9 +151,15 @@ function parse(argv: readonly string[]): Parsed {
         region: { type: "string", multiple: true },
         ignore: { type: "string", multiple: true },
         jobs: { type: "string" },
+        "fail-on": { type: "string" },
+        config: { type: "string" },
+        "no-config": { type: "boolean" },
+        color: { type: "boolean" },
+        "no-color": { type: "boolean" },
         fix: { type: "boolean" },
         rules: { type: "boolean" },
-        help: { type: "boolean" },
+        version: { type: "boolean", short: "v" },
+        help: { type: "boolean", short: "h" },
       },
     }));
   } catch (error) {
@@ -117,9 +172,14 @@ function parse(argv: readonly string[]): Parsed {
     regions: (values.region as string[] | undefined) ?? [],
     ignore: (values.ignore as string[] | undefined) ?? [],
     jobs: parseJobs(values.jobs as string | undefined),
+    failOn: parseFailOn(values["fail-on"] as string | undefined),
+    config: values.config as string | undefined,
+    noConfig: values["no-config"] === true,
+    color: parseColor(values.color === true, values["no-color"] === true),
     fix: values.fix === true,
     listRules: values.rules === true,
     help: values.help === true,
+    version: values.version === true,
   };
 }
 
@@ -141,6 +201,34 @@ export function formatRules(): string {
   return `${lines.join("\n")}\n`;
 }
 
+/** The `--rules` listing as JSON: one object for each rule. */
+export function rulesJson(): string {
+  const listed = rules.map((rule) => ({
+    id: rule.id,
+    severity: rule.severity,
+    confidence: rule.confidence,
+    summary: rule.summary,
+    fixable: rule.fixable,
+    needsRegion: rule.needsRegion,
+  }));
+  return `${JSON.stringify(listed, undefined, 2)}\n`;
+}
+
+/** What `--rules` prints in the chosen format; only text and JSON can list rules. */
+function ruleListing(format: Parsed["format"]): string {
+  switch (format) {
+    case "text":
+      return formatRules();
+    case "json":
+      return rulesJson();
+    case "sarif":
+    case "github":
+      throw new LintUsageError(
+        `--rules can print text or json, not ${format}.`,
+      );
+  }
+}
+
 /**
  * Lints the tasks one at a time, so a long list of files never holds more than
  * one open at once (the open-file limit is a real one).
@@ -155,9 +243,76 @@ async function lintInSequence(
   return reports;
 }
 
+/** The configuration for the run, and the name to give it in notes. */
+interface Settings {
+  readonly config: Config;
+  readonly resolver: ConfigResolver;
+  /** The configuration file as the user can recognise it, or undefined when none is read. */
+  readonly file: string | undefined;
+}
+
+/** The configuration file to read: the one `--config` names, else the nearest, else none. */
+async function configFileFor(
+  parsed: Parsed,
+  io: CliIo,
+): Promise<string | undefined> {
+  if (parsed.noConfig) {
+    return undefined;
+  }
+  return parsed.config === undefined
+    ? findConfigFile(io.cwd)
+    : path.resolve(io.cwd, parsed.config);
+}
+
+/**
+ * Finds and reads the configuration: the file named by `--config`, else the
+ * nearest `geolint.config.json`, else none (and none at all for `--no-config`).
+ */
+async function loadSettings(parsed: Parsed, io: CliIo): Promise<Settings> {
+  const file = await configFileFor(parsed, io);
+  if (file === undefined) {
+    return { config: {}, resolver: createResolver({}, io.cwd), file };
+  }
+  const config = await loadConfig(file);
+  return { config, resolver: createResolver(config, path.dirname(file)), file };
+}
+
+/** Every region the configuration names, at the top and in the overrides. */
+function configRegions(config: Config): string[] {
+  return [
+    ...(config.regions ?? []),
+    ...(config.overrides ?? []).flatMap((override) => override.regions ?? []),
+  ];
+}
+
+/**
+ * The options for one file: what the configuration says, then the command line
+ * on top. `--region` replaces the regions of every file, and `--ignore` turns a
+ * rule off whatever the configuration set it to.
+ */
+function optionsFor(
+  file: string | undefined,
+  parsed: Parsed,
+  settings: Settings,
+  io: CliIo,
+): FileOptions {
+  const base = settings.resolver.optionsFor(
+    file === undefined ? undefined : path.resolve(io.cwd, file),
+  );
+  const severity = Object.fromEntries(
+    Object.entries(base.severity).filter(([id]) => !parsed.ignore.includes(id)),
+  );
+  return {
+    regions: parsed.regions.length > 0 ? parsed.regions : base.regions,
+    ignore: [...new Set([...base.ignore, ...parsed.ignore])],
+    severity,
+  };
+}
+
 async function lintAll(
   files: readonly string[],
   parsed: Parsed,
+  settings: Settings,
   io: CliIo,
 ): Promise<FileReport[]> {
   const tasks: FileTask[] = files
@@ -165,8 +320,7 @@ async function lintAll(
     .map((file) => ({
       file,
       path: path.resolve(io.cwd, file),
-      regions: parsed.regions,
-      ignore: parsed.ignore,
+      ...optionsFor(file, parsed, settings, io),
       fix: parsed.fix,
     }));
   const lintedFiles =
@@ -182,8 +336,7 @@ async function lintAll(
   for (const file of files) {
     if (file === STDIN) {
       const report = await lintBytes(io.stdin(), {
-        regions: parsed.regions,
-        ignore: parsed.ignore,
+        ...optionsFor(undefined, parsed, settings, io),
         countries: loadCountries,
       });
       reports.push({ file: "<stdin>", report });
@@ -199,15 +352,40 @@ async function lintAll(
 function reportPieces(
   format: Parsed["format"],
   reports: readonly FileReport[],
+  color: boolean,
 ): Iterable<string> {
   switch (format) {
     case "json":
       return jsonReportPieces(reports);
     case "sarif":
       return sarifReportPieces(reports, rules);
+    case "github":
+      return githubReportPieces(reports);
     case "text":
-      return textReportPieces(reports);
+      return textReportPieces(reports, { color });
   }
+}
+
+/**
+ * Drops the files that an `ignores` glob matches, with a note on standard
+ * error for each. A file found by a glob or a directory is never here: the
+ * expansion already left it out, silently.
+ */
+function withoutIgnored(
+  files: readonly string[],
+  settings: Settings,
+  io: CliIo,
+): readonly string[] {
+  return files.filter((file) => {
+    const ignored =
+      file !== STDIN && settings.resolver.ignored(path.resolve(io.cwd, file));
+    if (ignored) {
+      io.stderr.write(
+        `geolint: skipping ${file}: it matches "ignores" in ${settings.file}.\n`,
+      );
+    }
+    return !ignored;
+  });
 }
 
 /**
@@ -264,8 +442,12 @@ export async function main(
       io.stdout.write(USAGE);
       return EXIT.clean;
     }
+    if (parsed.version) {
+      io.stdout.write(`${VERSION}\n`);
+      return EXIT.clean;
+    }
     if (parsed.listRules) {
-      io.stdout.write(formatRules());
+      io.stdout.write(ruleListing(parsed.format));
       return EXIT.clean;
     }
     if (parsed.inputs.length === 0) {
@@ -278,18 +460,22 @@ export async function main(
       );
     }
     activeRules(rules, parsed.ignore);
-    await buildContext({ regions: parsed.regions, countries: loadCountries });
-    const files = selectInputs(
-      await expandInputs(parsed.inputs, io.cwd),
-      parsed,
-      io,
+    const settings = await loadSettings(parsed, io);
+    await buildContext({
+      regions: [...parsed.regions, ...configRegions(settings.config)],
+      countries: loadCountries,
+    });
+    const found = await expandInputs(parsed.inputs, io.cwd, (file) =>
+      settings.resolver.ignored(file),
     );
-    const reports = await lintAll(files, parsed, io);
+    const files = selectInputs(withoutIgnored(found, settings, io), parsed, io);
+    const reports = await lintAll(files, parsed, settings, io);
     for (const note of reports.flatMap((entry) => entry.notes ?? [])) {
       io.stderr.write(`${note}\n`);
     }
-    await writePieces(reportPieces(parsed.format, reports), io.stdout);
-    return exitCodeFor(reports);
+    const color = parsed.color ?? io.color ?? false;
+    await writePieces(reportPieces(parsed.format, reports, color), io.stdout);
+    return exitCodeFor(reports, parsed.failOn);
   } catch (error) {
     return reportFailure(error, io);
   }

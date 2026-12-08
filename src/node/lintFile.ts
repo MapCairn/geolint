@@ -4,6 +4,7 @@ import { activeRules, buildContext, lintBytes } from "../engine/lint.js";
 import { loadCountries } from "../engine/regions/index.js";
 import type { FileReport } from "../engine/report.js";
 import { rules as allRules } from "../engine/rules/index.js";
+import type { Severity } from "../engine/types.js";
 import { fileChunks } from "./files.js";
 import { fixedPathFor, fixFile } from "./fixFile.js";
 
@@ -15,6 +16,8 @@ export interface FileTask {
   readonly path: string;
   readonly regions: readonly string[];
   readonly ignore: readonly string[];
+  /** A severity to give every finding of a rule, by rule id. Optional, so a task written for 1.0.0 still works. */
+  readonly severity?: Readonly<Record<string, Severity>>;
   /** Write `<name>.fixed.geojson` and lint that copy instead of the original. */
   readonly fix: boolean;
 }
@@ -90,6 +93,7 @@ export async function lintFile(task: FileTask): Promise<FileReport> {
     const report = await lintBytes(fileChunks(target), {
       regions: task.regions,
       ignore: task.ignore,
+      severity: task.severity,
       countries: loadCountries,
     });
     return { file: shown, report, notes };

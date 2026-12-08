@@ -329,3 +329,45 @@ describe("lintText", () => {
     );
   });
 });
+
+describe("lintText with a severity for a rule", () => {
+  const document = JSON.stringify({
+    type: "FeatureCollection",
+    crs: { type: "name", properties: { name: "EPSG:4326" } },
+    features: [point([0, 0]), point([0.12345678901, 5])],
+  });
+  const severities = async (severity: Record<string, "error" | "info">) =>
+    (await lintText(document, { severity })).findings.map(
+      (finding) => `${finding.ruleId}:${finding.severity}`,
+    );
+
+  it("gives every finding of the rule that severity, document-level ones too", async () => {
+    expect(await severities({})).toEqual([
+      "deprecated-crs-member:info",
+      "null-island:warning",
+      "precision:info",
+    ]);
+    expect(
+      await severities({
+        "null-island": "error",
+        "deprecated-crs-member": "error",
+      }),
+    ).toEqual([
+      "deprecated-crs-member:error",
+      "null-island:error",
+      "precision:info",
+    ]);
+  });
+
+  it("leaves the severity of a rule that is not named", async () => {
+    expect(await severities({ precision: "error" })).toContain(
+      "null-island:warning",
+    );
+  });
+
+  it("refuses an id that is not a rule", async () => {
+    await expect(
+      lintText(document, { severity: { nope: "info" } }),
+    ).rejects.toThrow(LintUsageError);
+  });
+});

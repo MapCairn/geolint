@@ -10,6 +10,7 @@ import type {
   Reader,
   Rule,
   RuleContext,
+  Severity,
   SourceFeature,
 } from "./types.js";
 
@@ -22,6 +23,8 @@ export interface LintOptions {
   readonly regions?: readonly string[];
   /** Rule ids to leave out. */
   readonly ignore?: readonly string[];
+  /** A severity to give every finding of a rule, by rule id; a rule not named keeps its own. */
+  readonly severity?: Readonly<Record<string, Severity>>;
   /** The rules to run, in order. Defaults to every rule. */
   readonly rules?: readonly Rule[];
   /** Loads the country outlines. Required when `regions` is not empty. */
@@ -64,6 +67,27 @@ export function activeRules(
   }
   const skipped = new Set(ignore);
   return all.filter((rule) => !skipped.has(rule.id));
+}
+
+/**
+ * A function that gives a finding the severity set for its rule, or the finding
+ * itself when none is. Throws on an id that is not one of the rules.
+ */
+function severityOverride(
+  all: readonly Rule[],
+  severity: Readonly<Record<string, Severity>>,
+): (finding: Finding) => Finding {
+  const known = new Set(all.map((rule) => rule.id));
+  const unknown = Object.keys(severity).filter((id) => !known.has(id));
+  if (unknown.length > 0) {
+    throw new LintUsageError(`Unknown rule id: ${unknown.join(", ")}.`);
+  }
+  return (finding) => {
+    const chosen = severity[finding.ruleId];
+    return chosen === undefined || chosen === finding.severity
+      ? finding
+      : { ...finding, severity: chosen };
+  };
 }
 
 /** Splits a JSON pointer into comparable parts. */
@@ -178,6 +202,10 @@ export async function lintBytes(
   options: LintOptions = {},
 ): Promise<LintReport> {
   const rules = activeRules(options.rules ?? allRules, options.ignore ?? []);
+  const withSeverity = severityOverride(
+    options.rules ?? allRules,
+    options.severity ?? {},
+  );
   const context = await buildContext(options);
   const reader = options.reader ?? geoJsonReader;
   const result = reader.read(chunks);
@@ -187,12 +215,18 @@ export async function lintBytes(
     featureCount += 1;
     appendAll(
       findings,
-      withDocumentPaths(source, lintFeature(source.value, context, rules)),
+      withDocumentPaths(
+        source,
+        lintFeature(source.value, context, rules).map(withSeverity),
+      ),
     );
   }
   const { document, error } = await result.done;
   if (error === undefined) {
-    appendAll(findings, documentFindings(document, context, rules));
+    appendAll(
+      findings,
+      documentFindings(document, context, rules).map(withSeverity),
+    );
   }
   findings.sort(compareFindings);
   return { findings, featureCount, inputError: error };

@@ -48,12 +48,19 @@ export function summarise(reports: readonly FileReport[]): Summary {
   };
 }
 
+/** The lowest severity that makes the command fail: `error` lets warnings through. */
+export type FailOn = "error" | "warning";
+
 /**
  * The exit code for the reports: 3 when any input was unreadable or invalid, 2
  * when there is an error, 1 when there are only warnings, otherwise 0. Findings
- * of `info` severity never change the code.
+ * of `info` severity never change the code, and with `failOn` set to
+ * `error` neither do warnings.
  */
-export function exitCodeFor(reports: readonly FileReport[]): number {
+export function exitCodeFor(
+  reports: readonly FileReport[],
+  failOn: FailOn = "warning",
+): number {
   const summary = summarise(reports);
   if (summary.unreadable > 0) {
     return EXIT.unreadable;
@@ -61,7 +68,9 @@ export function exitCodeFor(reports: readonly FileReport[]): number {
   if (summary.errors > 0) {
     return EXIT.errors;
   }
-  return summary.warnings > 0 ? EXIT.warnings : EXIT.clean;
+  return summary.warnings > 0 && failOn === "warning"
+    ? EXIT.warnings
+    : EXIT.clean;
 }
 
 function plural(amount: number, word: string): string {
@@ -97,7 +106,7 @@ function escapeControl(code: number): string {
  * one go, because adding a character at a time to a string builds a chain of
  * nodes that costs several kilobytes for every finding until it is flattened.
  */
-function printable(text: string): string {
+export function printable(text: string): string {
   const parts: string[] = [];
   let kept = 0;
   for (let index = 0; index < text.length; index++) {
@@ -114,29 +123,68 @@ function printable(text: string): string {
   return parts.join("");
 }
 
-function findingLine(file: string, finding: Finding): string {
-  const place = finding.path === "" ? "(document)" : printable(finding.path);
-  return `${printable(file)}: ${finding.severity} ${finding.ruleId} (${finding.confidence} confidence) ${place} ${printable(finding.message)}`;
+/** How the text report is written. */
+export interface TextOptions {
+  /** Colour the severity of each finding with ANSI escape codes. Off by default. */
+  readonly color?: boolean;
 }
 
-function inputErrorLine(file: string, error: InputError): string {
+const RESET = "\u001b[0m";
+const SEVERITY_COLORS: Readonly<Record<Severity, string>> = {
+  error: "\u001b[31m",
+  warning: "\u001b[33m",
+  info: "\u001b[36m",
+};
+
+function paint(severity: Severity, color: boolean): string {
+  return color ? `${SEVERITY_COLORS[severity]}${severity}${RESET}` : severity;
+}
+
+/** The place a finding names: its JSON pointer, or `(document)` for the root. */
+export function placeOf(finding: Finding): string {
+  return finding.path === "" ? "(document)" : printable(finding.path);
+}
+
+function findingLine(file: string, finding: Finding, color: boolean): string {
+  const place = placeOf(finding);
+  return `${printable(file)}: ${paint(finding.severity, color)} ${finding.ruleId} (${finding.confidence} confidence) ${place} ${printable(finding.message)}`;
+}
+
+/** What an input that could not be read says, after its file name and severity. */
+export function inputErrorText(error: InputError): string {
   const where = error.offset === 0 ? "" : ` past byte ${error.offset}`;
-  return `${printable(file)}: error invalid-input could not be read${where}: ${printable(error.message)}`;
+  return `could not be read${where}: ${printable(error.message)}`;
 }
 
-function* textLines(reports: readonly FileReport[]): Generator<string> {
-  for (const { file, report } of reports) {
-    for (const finding of report.findings) {
-      yield `${findingLine(file, finding)}\n`;
-    }
-    if (report.inputError) {
-      yield `${inputErrorLine(file, report.inputError)}\n`;
-    }
-  }
+function inputErrorLine(
+  file: string,
+  error: InputError,
+  color: boolean,
+): string {
+  return `${printable(file)}: ${paint("error", color)} invalid-input ${inputErrorText(error)}`;
+}
+
+/** The last line of a text report: the counts, with no newline. */
+export function summaryLine(reports: readonly FileReport[]): string {
   const summary = summarise(reports);
   const unreadable =
     summary.unreadable > 0 ? `, ${summary.unreadable} unreadable` : "";
-  yield `${plural(summary.errors, "error")}, ${plural(summary.warnings, "warning")}, ${summary.infos} info${unreadable} in ${plural(summary.files, "file")}.\n`;
+  return `${plural(summary.errors, "error")}, ${plural(summary.warnings, "warning")}, ${summary.infos} info${unreadable} in ${plural(summary.files, "file")}.`;
+}
+
+function* textLines(
+  reports: readonly FileReport[],
+  color: boolean,
+): Generator<string> {
+  for (const { file, report } of reports) {
+    for (const finding of report.findings) {
+      yield `${findingLine(file, finding, color)}\n`;
+    }
+    if (report.inputError) {
+      yield `${inputErrorLine(file, report.inputError, color)}\n`;
+    }
+  }
+  yield `${summaryLine(reports)}\n`;
 }
 
 /**
@@ -146,8 +194,9 @@ function* textLines(reports: readonly FileReport[]): Generator<string> {
  */
 export function textReportPieces(
   reports: readonly FileReport[],
+  options: TextOptions = {},
 ): Generator<string> {
-  return batched(textLines(reports));
+  return batched(textLines(reports, options.color === true));
 }
 
 /**
@@ -156,8 +205,11 @@ export function textReportPieces(
  * confidence, the JSON pointer and the message, so it greps well. A string is
  * limited to about 536 million characters; use `textReportPieces` for more.
  */
-export function formatText(reports: readonly FileReport[]): string {
-  return joined(textReportPieces(reports));
+export function formatText(
+  reports: readonly FileReport[],
+  options: TextOptions = {},
+): string {
+  return joined(textReportPieces(reports, options));
 }
 
 /**

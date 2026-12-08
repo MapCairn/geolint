@@ -1,0 +1,147 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "geolint configuration",
+  "description": "The geolint.config.json file. See the README, section Configuration.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "regions": {
+      "type": "array",
+      "description": "ISO 3166-1 alpha-2 codes of the countries the data should be in, as --region takes them.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ignores": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1,
+      "description": "Globs of files not to lint, relative to the folder of this file."
+    },
+    "rules": {
+      "type": "object",
+      "description": "A rule id to off, or the severity every finding of that rule gets.",
+      "properties": {
+        "structure": {
+          "enum": ["off", "error", "warning", "info"]
+        },
+        "winding-order": {
+          "enum": ["off", "error", "warning", "info"]
+        },
+        "unclosed-ring": {
+          "enum": ["off", "error", "warning", "info"]
+        },
+        "self-intersection": {
+          "enum": ["off", "error", "warning", "info"]
+        },
+        "duplicate-vertices": {
+          "enum": ["off", "error", "warning", "info"]
+        },
+        "coordinate-order": {
+          "enum": ["off", "error", "warning", "info"]
+        },
+        "projected-coords": {
+          "enum": ["off", "error", "warning", "info"]
+        },
+        "deprecated-crs-member": {
+          "enum": ["off", "error", "warning", "info"]
+        },
+        "precision": {
+          "enum": ["off", "error", "warning", "info"]
+        },
+        "antimeridian": {
+          "enum": ["off", "error", "warning", "info"]
+        },
+        "empty-geometry": {
+          "enum": ["off", "error", "warning", "info"]
+        },
+        "null-island": {
+          "enum": ["off", "error", "warning", "info"]
+        },
+        "region-mismatch": {
+          "enum": ["off", "error", "warning", "info"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "overrides": {
+      "type": "array",
+      "description": "Settings for the files that match, applied in order.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "description": "Globs, relative to the folder of this file."
+          },
+          "regions": {
+            "type": "array",
+            "description": "ISO 3166-1 alpha-2 codes of the countries the data should be in, as --region takes them.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rules": {
+            "type": "object",
+            "description": "A rule id to off, or the severity every finding of that rule gets.",
+            "properties": {
+              "structure": {
+                "enum": ["off", "error", "warning", "info"]
+              },
+              "winding-order": {
+                "enum": ["off", "error", "warning", "info"]
+              },
+              "unclosed-ring": {
+                "enum": ["off", "error", "warning", "info"]
+              },
+              "self-intersection": {
+                "enum": ["off", "error", "warning", "info"]
+              },
+              "duplicate-vertices": {
+                "enum": ["off", "error", "warning", "info"]
+              },
+              "coordinate-order": {
+                "enum": ["off", "error", "warning", "info"]
+              },
+              "projected-coords": {
+                "enum": ["off", "error", "warning", "info"]
+              },
+              "deprecated-crs-member": {
+                "enum": ["off", "error", "warning", "info"]
+              },
+              "precision": {
+                "enum": ["off", "error", "warning", "info"]
+              },
+              "antimeridian": {
+                "enum": ["off", "error", "warning", "info"]
+              },
+              "empty-geometry": {
+                "enum": ["off", "error", "warning", "info"]
+              },
+              "null-island": {
+                "enum": ["off", "error", "warning", "info"]
+              },
+              "region-mismatch": {
+                "enum": ["off", "error", "warning", "info"]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": ["files"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

@@ -40,17 +40,19 @@
       "types": "./dist/node/index.d.ts",
       "default": "./dist/node/index.js"
     },
+    "./config.schema.json": "./config.schema.json",
     "./package.json": "./package.json"
   },
   "files": [
     "dist",
+    "config.schema.json",
     "LICENSE",
     "NOTICE",
     "README.md",
     "ATTRIBUTIONS.md"
   ],
   "engines": {
-    "node": ">=24"
+    "node": ">=22.20"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

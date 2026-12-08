@@ -193,6 +193,10 @@ function indexFrom(
   return found === -1 ? end : found;
 }
 
+/** Added to the error for a second value on a new line: geolint reads one document, not one value for each line. */
+const NEWLINE_DELIMITED_HINT =
+  " The input looks like newline-delimited JSON, which geolint does not read: put the features in one FeatureCollection.";
+
 function describeByte(byte: number): string {
   if (byte > SPACE && byte < DELETE) {
     return `'${String.fromCharCode(byte)}'`;
@@ -211,6 +215,8 @@ class Scanner {
   private bomProgress = 0;
   private bomDone = false;
   private failed = false;
+  /** Whether a line break followed the root value: another value after it is then newline-delimited JSON. */
+  private lineBreakAfterRoot = false;
 
   private state: State = State.Start;
   /** The name of the member being read, then of the streamed array. */
@@ -342,6 +348,8 @@ class Scanner {
   private step(chunk: Uint8Array, index: number): number {
     const byte = chunk[index] as number;
     if (isWhitespace(byte)) {
+      this.lineBreakAfterRoot ||=
+        this.state === State.End && byte === LINE_FEED;
       return index + 1;
     }
     switch (this.state) {
@@ -394,7 +402,7 @@ class Scanner {
         return this.unexpected(byte, index, '"," or "]"');
       case State.End:
         this.fail(
-          `Unexpected ${describeByte(byte)} after the end of the root value.`,
+          `Unexpected ${describeByte(byte)} after the end of the root value.${this.lineBreakAfterRoot && byte === OPEN_BRACE ? NEWLINE_DELIMITED_HINT : ""}`,
           this.base + index,
         );
         return index + 1;

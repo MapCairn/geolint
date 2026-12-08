@@ -13,12 +13,53 @@ const GLOB_CHARACTERS = /[*?[\]{}]/;
 /** How much of a file to read at a time. */
 const CHUNK_BYTES = 1024 * 1024;
 
+/** What a directory input is searched for, and the folders it never enters. */
+const DIRECTORY_GLOB = "**/*.geojson";
+const SKIPPED_FOLDER = "node_modules";
+/** The ending of a copy that `--fix` wrote, which a directory input leaves out. */
+const FIXED_COPY = ".fixed.geojson";
+
 /** Thrown when an input argument matches nothing. */
 export class NoMatchError extends Error {
-  constructor(pattern: string) {
-    super(`No file matches ${pattern}.`);
+  constructor(message: string) {
+    super(message);
     this.name = "NoMatchError";
   }
+}
+
+/** Whether the path is a directory, resolved against `cwd`. */
+async function isDirectory(file: string, cwd: string): Promise<boolean> {
+  try {
+    return (await stat(path.resolve(cwd, file))).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/** Whether a path from a glob has a `node_modules` folder in it, whatever separator it uses. */
+function inSkippedFolder(match: string): boolean {
+  return match.split(/[\\/]/).includes(SKIPPED_FOLDER);
+}
+
+/**
+ * The `.geojson` files under a directory, as paths written from the directory
+ * argument, sorted by name. `node_modules`, folders that start with a dot and
+ * fixed copies are left out.
+ */
+async function directoryFiles(
+  directory: string,
+  cwd: string,
+): Promise<string[]> {
+  const matches: string[] = [];
+  for await (const match of glob(DIRECTORY_GLOB, {
+    cwd: path.resolve(cwd, directory),
+    exclude: inSkippedFolder,
+  })) {
+    if (!match.endsWith(FIXED_COPY)) {
+      matches.push(path.join(directory, match));
+    }
+  }
+  return matches.sort();
 }
 
 /** Whether something exists at the path, resolved against `cwd`. */
@@ -39,11 +80,14 @@ async function exists(file: string, cwd: string): Promise<boolean> {
  * never depends on the file system. A plain path is kept as it is, and a missing
  * file is reported when it is read. `-` stays `-`. A file named twice, however the
  * path is written (`ok.geojson` and `./ok.geojson`), is read once, under the
- * first name.
+ * first name. A directory stands for the `.geojson` files under it (see
+ * `directoryFiles`). A file found through a glob or a directory for which
+ * `isIgnored` is true is left out; a file named as a path is kept.
  */
 export async function expandInputs(
   patterns: readonly string[],
   cwd: string,
+  isIgnored: (file: string) => boolean = () => false,
 ): Promise<string[]> {
   const seen = new Set<string>();
   const files: string[] = [];
@@ -54,7 +98,18 @@ export async function expandInputs(
       files.push(file);
     }
   };
+  const addFound = (found: readonly string[]): void => {
+    found.filter((file) => !isIgnored(path.resolve(cwd, file))).forEach(add);
+  };
   for (const pattern of patterns) {
+    if (pattern !== STDIN && (await isDirectory(pattern, cwd))) {
+      const inDirectory = await directoryFiles(pattern, cwd);
+      if (inDirectory.length === 0) {
+        throw new NoMatchError(`No .geojson file in ${pattern}.`);
+      }
+      addFound(inDirectory);
+      continue;
+    }
     if (
       pattern === STDIN ||
       !GLOB_CHARACTERS.test(pattern) ||
@@ -68,9 +123,9 @@ export async function expandInputs(
       matches.push(match);
     }
     if (matches.length === 0) {
-      throw new NoMatchError(pattern);
+      throw new NoMatchError(`No file matches ${pattern}.`);
     }
-    matches.sort().forEach(add);
+    addFound(matches.sort());
   }
   return files;
 }

@@ -6,6 +6,13 @@
  * linting files in worker threads. Import the engine from the package root to
  * lint without Node.
  */
+export {
+  CONFIG_FILE,
+  type ConfigResolver,
+  createResolver,
+  findConfigFile,
+  loadConfig,
+} from "./config.js";
 export { expandInputs, fileChunks, NoMatchError, STDIN } from "./files.js";
 export {
   type FixOutcome,

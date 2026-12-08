@@ -14,7 +14,7 @@ geolint is licensed under [Apache-2.0](LICENSE), so it can be used freely inside
 
 ## Install and use
 
-geolint needs Node 24 or newer. Run it without installing:
+geolint needs Node 22.20 or newer (CI runs the tests on Node 22 and Node 24). Run it without installing:
 
 ```bash
 npx @mapcairn/geolint data.geojson
@@ -33,22 +33,31 @@ To build it from a clone instead, see "Developing".
 geolint <file|glob|-> [...]
 geolint data.geojson
 geolint "data/**/*.geojson" --format sarif > geolint.sarif
+geolint data/                         # every .geojson file under data/
 cat data.geojson | geolint -
 geolint --region ZA --region LS districts.geojson
 geolint --fix data.geojson            # writes data.fixed.geojson, never changes data.geojson
+geolint --fail-on error data/         # warnings do not fail the run
 geolint --rules
 ```
 
-| Option               | What it does                                                                              |
-| -------------------- | ----------------------------------------------------------------------------------------- |
-| `--format <f>`       | `text` (the default), `json` or `sarif`                                                   |
-| `--region <code>`    | An ISO 3166-1 alpha-2 country the data should be in, such as `ZA`. Repeat it for several  |
-| `--ignore <rule-id>` | Leave a rule out. Repeat it for several                                                   |
-| `--fix`              | Write `<name>.fixed.geojson` with the safe repairs applied. The original is never changed |
-| `--jobs <n>`         | Lint files in `n` worker threads. The output is the same for any `n`                      |
-| `--rules`            | List the rules and exit                                                                   |
+| Option                  | What it does                                                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `--format <f>`          | `text` (the default), `json`, `sarif` or `github` (workflow annotations)                                                              |
+| `--region <code>`       | An ISO 3166-1 alpha-2 country the data should be in, such as `ZA`. Repeat it for several                                              |
+| `--ignore <rule-id>`    | Leave a rule out. Repeat it for several                                                                                               |
+| `--fail-on <s>`         | `warning` (the default) or `error`: the lowest severity that gives a failing exit code                                                |
+| `--config <file>`       | Read this configuration file instead of looking for `geolint.config.json`                                                             |
+| `--no-config`           | Read no configuration file                                                                                                            |
+| `--color`, `--no-color` | Colour the severity in text output. The default is colour on a terminal, off in a pipe, and `NO_COLOR` and `FORCE_COLOR` are honoured |
+| `--fix`                 | Write `<name>.fixed.geojson` with the safe repairs applied. The original is never changed                                             |
+| `--jobs <n>`            | Lint files in `n` worker threads. The output is the same for any `n`                                                                  |
+| `--rules`               | List the rules and exit. With `--format json`, print them as JSON                                                                     |
+| `--version`, `-v`       | Print the version                                                                                                                     |
 
-Exit codes: `0` clean, `1` warnings only, `2` errors, `3` an input that could not be read or is not valid JSON, or a request the command could not understand (an unknown option, rule or region), or an unexpected failure (one line on standard error: `geolint: unexpected error: ...`). Findings of `info` severity never change the code.
+An input is a file, a glob, a directory or `-`. A directory stands for every `.geojson` file under it, in name order, leaving out `node_modules`, folders that start with a dot and the `.fixed.geojson` copies that `--fix` writes. Other extensions are not guessed: a folder holds `package.json` and other files that are not GeoJSON, so name a `.json` file or use a glob.
+
+Exit codes: `0` clean, `1` warnings only, `2` errors, `3` an input that could not be read or is not valid JSON, or a request the command could not understand (an unknown option, rule or region), or an unexpected failure (one line on standard error: `geolint: unexpected error: ...`). Findings of `info` severity never change the code, and with `--fail-on error` neither do warnings. A rule's severity can be changed in the configuration file, and the code follows.
 
 A finding names the file, the severity, the rule, how sure the rule is (its confidence), a JSON pointer to the place, and a sentence:
 
@@ -64,9 +73,44 @@ The pointer, not a line number, says where: the linter streams the file and neve
 
 The copy is re-serialised: members other than `features` keep their order and values, a feature that needed nothing keeps its original text, and whitespace between features is not kept.
 
+### Configuration
+
+A `geolint.config.json` says once what the options would say on every run. The command looks for it in the working directory and each folder above it and uses the first it finds; `--config <file>` names one and `--no-config` reads none. One file is used for the whole run, and every glob in it is relative to the folder that holds it.
+
+```json
+{
+  "$schema": "./node_modules/@mapcairn/geolint/config.schema.json",
+  "regions": ["ZA"],
+  "ignores": ["build/**"],
+  "rules": { "precision": "off", "null-island": "error" },
+  "overrides": [
+    { "files": ["fr/**"], "regions": ["FR"], "rules": { "coordinate-order": "off" } }
+  ]
+}
+```
+
+| Key         | What it does                                                                                                                                                                |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `regions`   | The same codes as `--region`                                                                                                                                                |
+| `ignores`   | Globs of files not to lint. A file found through a directory or a glob is left out silently; one named on the command line is skipped with a note on standard error         |
+| `rules`     | A rule id set to `off` (the same as `--ignore`), `error`, `warning` or `info`. A severity replaces the severity of every finding of that rule, and the exit code follows it |
+| `overrides` | Each has `files` (globs) and may set `regions` and `rules`. They apply in order to a file they match: `regions` replaces the regions so far, `rules` merges key by key      |
+
+The command line wins over the file: `--region` replaces the regions of every file, and `--ignore` turns a rule off whatever the file set it to. An unknown key, an unknown rule id or a bad value is an error (exit code 3) that names the key, so a typo is never silently ignored. The file is JSON only: a JavaScript config would run repository code during a lint. `config.schema.json` in the package gives an editor completion and checking for it.
+
+A glob is matched against the path of the file relative to the folder of the configuration file, written with `/` on every system. A file outside that folder matches no glob, and standard input gets the top level only. A name that starts with a dot is not matched by `**`.
+
+In CI, the `github` format turns each finding into an annotation on the file (findings have no line numbers, so the message carries the JSON pointer):
+
+```yaml
+- run: npx @mapcairn/geolint --format github --fail-on error data/
+```
+
+For a pre-commit hook, `geolint --fail-on error <files>` with the changed `.geojson` files lints only those.
+
 ### Output formats
 
-`--format json` writes `{ "version": 1, "files": [...], "summary": {...} }` with every finding. `--format sarif` writes SARIF 2.1.0 for code-scanning tools: the rules are the tool's rule metadata, the JSON pointer is a logical location (findings have no line numbers, so each result's region is line 1 and the logical location is the real place), and the confidence is a property of the result. A Windows drive path becomes a `file:///C:/...` URI. Severity `info` is the SARIF level `note`.
+`--format json` writes `{ "version": 1, "files": [...], "summary": {...} }` with every finding. `--format sarif` writes SARIF 2.1.0 for code-scanning tools: the rules are the tool's rule metadata, the JSON pointer is a logical location (findings have no line numbers, so each result's region is line 1 and the logical location is the real place), and the confidence is a property of the result. A Windows drive path becomes a `file:///C:/...` URI. Severity `info` is the SARIF level `note`. `--format github` writes one GitHub Actions workflow command for each finding (`::error file=a.geojson,title=rule::message`, with `info` as `notice`) and then the summary line.
 
 ## The library
 
@@ -79,7 +123,7 @@ for (const finding of report.findings) {
 }
 ```
 
-`lintBytes` takes an async iterable of `Uint8Array` and streams it, so it works on a `fetch` body or a file. `formatText`, `formatJson` and `formatSarif` turn reports into one string of output, and `textReportPieces`, `jsonReportPieces` and `sarifReportPieces` give the same bytes as an iterable of pieces of about 64 KB, produced one at a time, which the command uses and which a report of more findings than a string can hold (about 580,000 in SARIF) needs (the command waits for standard output to drain between pieces), `fixBytes` streams a fixed copy of a document, and `rules` lists the rules. The Node helpers (reading files, expanding globs, linting a file, writing a fixed copy beside a file, worker threads) are in `@mapcairn/geolint/node`; the command itself is the `geolint` bin.
+`lintBytes` takes an async iterable of `Uint8Array` and streams it, so it works on a `fetch` body or a file. `formatText`, `formatJson`, `formatSarif` and `formatGithub` turn reports into one string of output, and `textReportPieces`, `jsonReportPieces`, `sarifReportPieces` and `githubReportPieces` give the same bytes as an iterable of pieces of about 64 KB, produced one at a time, which the command uses and which a report of more findings than a string can hold (about 580,000 in SARIF) needs (the command waits for standard output to drain between pieces), `fixBytes` streams a fixed copy of a document, `rules` lists the rules, and `parseConfig` and `resolveFileOptions` check a configuration and give the options for one file (`LintOptions.severity` applies a severity to a rule's findings). The Node helpers (reading files, expanding globs, linting a file, writing a fixed copy beside a file, worker threads) are in `@mapcairn/geolint/node`; the command itself is the `geolint` bin.
 
 A rule is a pure function `(feature, context) => Finding[]`, one file in `src/engine/rules` and one line in the registry. A `Reader` turns bytes into features and the document's own members, so another format (NDJSON, TopoJSON) can be added without touching a rule; only GeoJSON is implemented.
 
@@ -139,7 +183,8 @@ Read this before you trust the heuristic rules.
 - **No line numbers.** Findings carry JSON pointers. A malformed file reports a byte offset.
 - **Memory follows the largest single feature and the findings,** not the file: features are read one at a time, but findings are kept until the end so that they can be sorted. A single polygon of a million vertices has to be parsed whole. A file with millions of findings holds them all, at about 170 to 200 bytes each (see "Performance"). The output is written a piece at a time, so its size is not limited by the length of a string. If writing fails partway (a closed pipe, which ends the command with exit code 3), the part already written stays on standard output, so a JSON or SARIF document may be cut short.
 - **`--fix` writes a re-serialised copy** (see above), and fixes only the rules marked fixable.
-- **One format only.** GeoJSON is the only reader. A feature collection must be in one file; there is no NDJSON reader yet.
+- **One format only.** GeoJSON is the only reader. A feature collection must be in one file; there is no NDJSON reader yet, and an input that looks like it (a second value on a new line after the first) says so.
+- **A severity set in the configuration applies to every finding of the rule.** A rule that reports some findings as errors and others as warnings (`self-intersection`, for a touch) reports them all at the severity you chose; `off` removes the rule for the file.
 
 ## Performance
 
@@ -193,7 +238,7 @@ A test (`src/testing/licences.test.ts`, which `pnpm run lint` runs as `licence:d
 
 ## Developing
 
-Building from a clone needs Node 24 or newer and pnpm 12 or newer. After the build, `node dist/cli/bin.js data.geojson` runs the command.
+Building from a clone needs Node 22.20 or newer (`.node-version` selects Node 24) and pnpm 12 or newer. After the build, `node dist/cli/bin.js data.geojson` runs the command.
 
 ```bash
 git clone https://github.com/MapCairn/geolint.git

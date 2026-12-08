@@ -7,6 +7,14 @@
  * `geolint` bin.
  */
 export {
+  type Config,
+  type ConfigOverride,
+  type FileOptions,
+  parseConfig,
+  type RuleSetting,
+  resolveFileOptions,
+} from "./engine/config.js";
+export {
   FIX_ORDER,
   FixError,
   type FixStats,
@@ -14,6 +22,7 @@ export {
   fixFeature,
   MAX_FIX_PASSES,
 } from "./engine/fix.js";
+export { formatGithub, githubReportPieces } from "./engine/github.js";
 export {
   activeRules,
   buildContext,
@@ -36,12 +45,14 @@ export {
 export {
   EXIT,
   exitCodeFor,
+  type FailOn,
   type FileReport,
   formatJson,
   formatText,
   jsonReportPieces,
   type Summary,
   summarise,
+  type TextOptions,
   textReportPieces,
 } from "./engine/report.js";
 export { rules } from "./engine/rules/index.js";

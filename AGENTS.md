@@ -18,7 +18,7 @@ British English is the working language of the repository: docs, messages and co
 
 ## Commands
 
-Use Node 24 or newer and pnpm 12 or newer. `.node-version` selects Node 24, `engines` in `package.json` requires `node >=24`, and `packageManager` pins `pnpm@12.23.0`. `pnpm-workspace.yaml` holds the pnpm settings (the repository is not a workspace): which dependency build scripts may run.
+Use Node 22.20 or newer and pnpm 12 or newer. `.node-version` selects Node 24, `engines` in `package.json` requires `node >=22.20`, and `packageManager` pins `pnpm@12.23.0`. `pnpm-workspace.yaml` holds the pnpm settings (the repository is not a workspace): which dependency build scripts may run.
 
 ```bash
 pnpm install
