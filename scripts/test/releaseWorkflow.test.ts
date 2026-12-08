@@ -104,4 +104,10 @@ describe(".github/workflows/release.yml", () => {
     expect(release).toContain("--notes-file release/notes.md");
     expect(release).toContain("contents: write");
   });
+
+  it("names the repository for gh, because the release job has no checkout", () => {
+    const release = job("github-release");
+    expect(release).not.toContain("actions/checkout");
+    expect(release).toContain("GH_REPO: ${{ github.repository }}");
+  });
 });

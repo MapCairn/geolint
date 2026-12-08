@@ -149,6 +149,8 @@ jobs:
       - name: Create the release from the notes written in verify
         env:
           GH_TOKEN: ${{ github.token }}
+          # This job has no checkout, so gh cannot find the repository from git.
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
           DIST_TAG: ${{ needs.verify.outputs.dist-tag }}
         shell: bash
