@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
-import { mkdtemp, open, rename, rm } from "node:fs/promises";
+import {
+  chmod,
+  mkdtemp,
+  open,
+  realpath,
+  rename,
+  rm,
+  stat,
+} from "node:fs/promises";
 import path from "node:path";
 import { FixError, type FixStats, fixBytes } from "../engine/fix.js";
 import { LintUsageError } from "../engine/lint.js";
@@ -102,18 +110,19 @@ async function writeFixedText(
 }
 
 /**
- * Writes a fixed copy of `file` and leaves the original alone. The copy is
- * written inside a new directory that only this call uses, beside the target,
- * and moved into place only when the whole input was read, so a truncated or
- * invalid input leaves no half-written file and two runs cannot share a
- * temporary file.
+ * Writes the repaired text of `file` to `target`. It is written inside a new
+ * directory that only this call uses, beside the target, and moved into place
+ * only when the whole input was read, so a truncated or invalid input leaves no
+ * half-written file and two runs cannot share a temporary file. With `mode`,
+ * the new file is given those permissions first.
  */
-export async function fixFile(
+async function fixInto(
   file: string,
+  target: string,
+  mode: number | undefined,
   context: RuleContext,
   rules: readonly Rule[],
 ): Promise<FixOutcome> {
-  const target = fixedPathFor(file);
   const workDirectory = await mkdtemp(
     path.join(path.dirname(target), WORK_DIRECTORY_PREFIX),
   );
@@ -123,6 +132,9 @@ export async function fixFile(
     await writeFixedText(temporary, file, context, rules, stats);
     if (stats.changed === 0) {
       return { written: undefined, stats, problem: NOTHING_TO_REPAIR };
+    }
+    if (mode !== undefined) {
+      await chmod(temporary, mode);
     }
     await rename(temporary, target);
     return { written: target, stats, problem: undefined };
@@ -134,4 +146,29 @@ export async function fixFile(
   } finally {
     await rm(workDirectory, { recursive: true, force: true });
   }
+}
+
+/** Writes a fixed copy of `file` beside it and leaves the original alone. */
+export function fixFile(
+  file: string,
+  context: RuleContext,
+  rules: readonly Rule[],
+): Promise<FixOutcome> {
+  return fixInto(file, fixedPathFor(file), undefined, context, rules);
+}
+
+/**
+ * Replaces `file` with its repaired text. A symbolic link is written through,
+ * so the link stays and its target changes, and the file keeps its permissions.
+ * A file in which nothing needed repair, or that could not be read to its end,
+ * is not touched.
+ */
+export async function fixInPlace(
+  file: string,
+  context: RuleContext,
+  rules: readonly Rule[],
+): Promise<FixOutcome> {
+  const real = await realpath(file);
+  const { mode } = await stat(real);
+  return fixInto(real, real, mode, context, rules);
 }

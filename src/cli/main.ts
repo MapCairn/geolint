@@ -73,6 +73,7 @@ Options:
   --color, --no-color    Colour the severity in text output (default: on for a terminal)
   --jobs <n>             Lint files in n worker threads (default: the number of processors)
   --fix                  Write <name>.fixed.geojson with the safe repairs applied (the original is not changed)
+  --write                Apply the safe repairs to the file itself (implies --fix)
   --rules                List the rules and exit (with --format json, as JSON)
   -v, --version          Show the version
   -h, --help             Show this help
@@ -95,6 +96,8 @@ interface Parsed {
   /** `--color` (true), `--no-color` (false), or neither. */
   readonly color: boolean | undefined;
   readonly fix: boolean;
+  /** `--write`: repair the file itself, not a copy. */
+  readonly write: boolean;
   readonly listRules: boolean;
   readonly help: boolean;
   readonly version: boolean;
@@ -157,6 +160,7 @@ function parse(argv: readonly string[]): Parsed {
         color: { type: "boolean" },
         "no-color": { type: "boolean" },
         fix: { type: "boolean" },
+        write: { type: "boolean" },
         rules: { type: "boolean" },
         version: { type: "boolean", short: "v" },
         help: { type: "boolean", short: "h" },
@@ -176,7 +180,8 @@ function parse(argv: readonly string[]): Parsed {
     config: values.config as string | undefined,
     noConfig: values["no-config"] === true,
     color: parseColor(values.color === true, values["no-color"] === true),
-    fix: values.fix === true,
+    fix: values.fix === true || values.write === true,
+    write: values.write === true,
     listRules: values.rules === true,
     help: values.help === true,
     version: values.version === true,
@@ -327,6 +332,7 @@ async function lintAll(
       path: path.resolve(io.cwd, file),
       ...optionsFor(file, parsed, settings, io),
       fix: parsed.fix,
+      write: parsed.write,
     }));
   const lintedFiles =
     parsed.jobs > 1 && tasks.length > 1
@@ -393,16 +399,32 @@ function withoutIgnored(
   });
 }
 
+/** `files` with each file once, whichever way it was named, so one run never writes a file twice at the same time. */
+function uniqueFiles(files: readonly string[], cwd: string): string[] {
+  const byPath = new Map<string, string>();
+  for (const file of files) {
+    const resolved = path.resolve(cwd, file);
+    if (!byPath.has(resolved)) {
+      byPath.set(resolved, file);
+    }
+  }
+  return [...byPath.values()];
+}
+
 /**
- * The files `--fix` will write copies of. An input that is already a fixed copy
+ * The files `--fix` will write copies of, or `--write` will repair. An input that is already a fixed copy
  * is left out with a note, and two inputs that would write the same copy are
- * refused (see `planFixInputs`). Without `--fix` every file is kept.
+ * refused (see `planFixInputs`). With `--write` a fixed copy is an ordinary file
+ * and each file is kept once. Without either every file is kept.
  */
 function selectInputs(
   files: readonly string[],
   parsed: Parsed,
   io: CliIo,
 ): readonly string[] {
+  if (parsed.write) {
+    return uniqueFiles(files, io.cwd);
+  }
   if (!parsed.fix) {
     return files;
   }
@@ -461,7 +483,7 @@ export async function main(
     }
     if (parsed.fix && parsed.inputs.includes(STDIN)) {
       throw new LintUsageError(
-        "--fix writes a file next to the input, so it cannot be used with standard input.",
+        "--fix and --write change a file, so they cannot be used with standard input.",
       );
     }
     activeRules(rules, parsed.ignore);

@@ -21,5 +21,5 @@ The project does not intend to do these, and a pull request that does one will b
 - **Depending on MapCairn's code.** geolint stays Apache-2.0 and independent. MapCairn may depend on geolint; geolint never imports MapCairn.
 - **Non-permissive dependencies.** Every production dependency is permissive (MIT, BSD, ISC, Apache-2.0, Unlicense, CC0, 0BSD).
 - **Guessing fixes.** `--fix` repairs only what has one right answer. A swap, a projection or a country mismatch is reported, never rewritten.
-- **Sending data anywhere.** geolint reads what it is given and writes only the fixed copy beside an input file. It makes no network request.
+- **Sending data anywhere.** geolint reads what it is given and writes only the fixed copy beside an input file, or, with `--write`, the repaired input file itself. It makes no network request.
 - **Becoming a general GIS tool.** Reprojection, format conversion and editing belong to other tools. Another input format is a `Reader`, not a converter.

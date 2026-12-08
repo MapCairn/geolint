@@ -37,6 +37,7 @@ geolint data/                         # every .geojson file under data/
 cat data.geojson | geolint -
 geolint --region ZA --region LS districts.geojson
 geolint --fix data.geojson            # writes data.fixed.geojson, never changes data.geojson
+geolint --write data.geojson          # repairs data.geojson itself
 geolint --fail-on error data/         # warnings do not fail the run
 geolint --rules
 ```
@@ -51,6 +52,7 @@ geolint --rules
 | `--no-config`           | Read no configuration file                                                                                                            |
 | `--color`, `--no-color` | Colour the severity in text output. The default is colour on a terminal, off in a pipe, and `NO_COLOR` and `FORCE_COLOR` are honoured |
 | `--fix`                 | Write `<name>.fixed.geojson` with the safe repairs applied. The original is never changed                                             |
+| `--write`               | Apply the safe repairs to the file itself. Implies `--fix`                                                                            |
 | `--jobs <n>`            | Lint files in `n` worker threads. The output is the same for any `n`                                                                  |
 | `--rules`               | List the rules and exit. With `--format json`, print them as JSON                                                                     |
 | `--version`, `-v`       | Print the version                                                                                                                     |
@@ -70,6 +72,8 @@ The line and column (columns count characters, from 1) are found in a second str
 ### Fixing
 
 `--fix` repairs what has one right answer: it closes an open ring, removes repeated consecutive vertices, rounds coordinates to seven decimals and turns rings the right way round. It writes `<name>.fixed.geojson` beside the input and then lints that copy, so what you see is what is left to repair by hand. It applies the fixes in a fixed order until nothing changes, because one fix can create work for another. It never fixes a guess (a swap, a projection, a country mismatch). If the input is not valid JSON, or no feature needed a repair, nothing is written (and a note says so), and an older `.fixed.geojson` is left as it was. A file named twice, however its path is written, is read once.
+
+`--write` does the same repairs but replaces the input file with the result and writes no copy; the report that follows is of the repaired file. The new text is written beside the file and moved into place only when the whole input was read, so a file that is cut short, is not valid JSON, or needed no repair is not touched. A symbolic link is written through, so the link stays and the file it points to changes, and the file keeps its permissions. Under `--write` a name ending `.fixed.geojson` is an ordinary input. Nothing keeps the old text, so use it on files that are in version control or backed up. Neither option reads standard input.
 
 The copy is re-serialised: members other than `features` keep their order and values, a feature that needed nothing keeps its original text, and whitespace between features is not kept.
 
@@ -182,7 +186,7 @@ Read this before you trust the heuristic rules.
 - **The Natural Earth Sudan outline crosses itself.** It is a known flaw in the source data. It does not harm the lookups (they use an even-odd rule), but linting that outline as a feature reports it.
 - **Positions need a file.** Findings from standard input carry JSON pointers only. A malformed file reports a byte offset.
 - **Memory follows the largest single feature and the findings,** not the file: features are read one at a time, but findings are kept until the end so that they can be sorted. A single polygon of a million vertices has to be parsed whole. A file with millions of findings holds them all, at about 170 to 200 bytes each (see "Performance"). The output is written a piece at a time, so its size is not limited by the length of a string. If writing fails partway (a closed pipe, which ends the command with exit code 3), the part already written stays on standard output, so a JSON or SARIF document may be cut short.
-- **`--fix` writes a re-serialised copy** (see above), and fixes only the rules marked fixable.
+- **`--fix` writes a re-serialised copy** (see above), as does `--write` over the original, and fixes only the rules marked fixable.
 - **One format only.** GeoJSON is the only reader. A feature collection must be in one file; there is no NDJSON reader yet, and an input that looks like it (a second value on a new line after the first) says so.
 - **A severity set in the configuration applies to every finding of the rule.** A rule that reports some findings as errors and others as warnings (`self-intersection`, for a touch) reports them all at the severity you chose; `off` removes the rule for the file.
 

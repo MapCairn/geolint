@@ -379,6 +379,46 @@ describe("the command", () => {
     });
   });
 
+  describe("--write", () => {
+    const messy = '{"type":"Point","coordinates":[1.123456789,2]}';
+
+    it("repairs the file itself, writes no copy and reports on the result", async () => {
+      writeFileSync(path.join(dir, "inplace.geojson"), messy);
+      const result = await run(["--write", "inplace.geojson"]);
+      expect(readFileSync(path.join(dir, "inplace.geojson"), "utf8")).toContain(
+        "1.1234568",
+      );
+      expect(readdirSync(dir)).not.toContain("inplace.fixed.geojson");
+      expect(result.err).toContain("inplace.geojson: wrote inplace.geojson");
+      expect(result.out).not.toContain("precision");
+    });
+
+    it("treats a name ending .fixed.geojson as an ordinary input", async () => {
+      writeFileSync(path.join(dir, "named.fixed.geojson"), messy);
+      const result = await run(["--write", "named.fixed.geojson"]);
+      expect(result.err).not.toContain("already a fixed copy");
+      expect(
+        readFileSync(path.join(dir, "named.fixed.geojson"), "utf8"),
+      ).toContain("1.1234568");
+    });
+
+    it("writes a file once when it is named twice", async () => {
+      writeFileSync(path.join(dir, "twice-named.geojson"), messy);
+      const result = await run([
+        "--write",
+        "twice-named.geojson",
+        "./twice-named.geojson",
+      ]);
+      expect(result.err.match(/wrote/g)).toHaveLength(1);
+    });
+
+    it("refuses standard input", async () => {
+      const result = await run(["--write", "-"]);
+      expect(result.code).toBe(3);
+      expect(result.err).toContain("cannot be used with standard input");
+    });
+  });
+
   describe("--fix", () => {
     it("writes <name>.fixed.geojson, never changes the original, and reports what is left", async () => {
       const original = collection({

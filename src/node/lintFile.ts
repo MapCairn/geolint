@@ -12,7 +12,7 @@ import type { FileReport } from "../engine/report.js";
 import { rules as allRules } from "../engine/rules/index.js";
 import type { Finding, Severity } from "../engine/types.js";
 import { fileChunks } from "./files.js";
-import { fixedPathFor, fixFile } from "./fixFile.js";
+import { fixedPathFor, fixFile, fixInPlace } from "./fixFile.js";
 
 /** One file to lint, as plain data so it can cross to a worker thread. */
 export interface FileTask {
@@ -26,6 +26,8 @@ export interface FileTask {
   readonly severity?: Readonly<Record<string, Severity>>;
   /** Write `<name>.fixed.geojson` and lint that copy instead of the original. */
   readonly fix: boolean;
+  /** With `fix`, replace the file itself with the repaired text instead of writing a copy. Optional, so a task written for 1.1.0 still works. */
+  readonly write?: boolean;
 }
 
 /** The error codes that mean this one file cannot be read, as opposed to a problem with the run (too many open files, say). */
@@ -107,12 +109,16 @@ export async function lintFile(task: FileTask): Promise<FileReport> {
     const notes: string[] = [];
     if (task.fix) {
       const context = await buildContext({});
-      const outcome = await fixFile(task.path, context, active);
+      const outcome = await (task.write ? fixInPlace : fixFile)(
+        task.path,
+        context,
+        active,
+      );
       if (outcome.written === undefined) {
         notes.push(`${task.file}: nothing written: ${outcome.problem}`);
       } else {
         target = outcome.written;
-        shown = fixedPathFor(task.file);
+        shown = task.write ? task.file : fixedPathFor(task.file);
         notes.push(
           `${task.file}: wrote ${shown} (${outcome.stats.changed} of ${outcome.stats.features} features changed)`,
         );
