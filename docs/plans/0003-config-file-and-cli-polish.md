@@ -12,7 +12,7 @@ A repository can say once, in `geolint.config.json`, which countries its data be
 - No new dependency. The file is JSON, read with `JSON.parse`. A JavaScript or TypeScript config is rejected: it would run repository code during a lint.
 - Command-line options win over the file, and an unknown key or rule id in the file is an error, so a typo is never silently ignored.
 - A change to the JSON output shape is a change to the public format, so none is made here. New formats and options are additions.
-- `--fix` keeps its promise: the original is never changed. An in-place `--fix` and line numbers in findings are not part of this plan.
+- `--fix` keeps its promise: the original is never changed. An in-place `--fix` and line numbers in findings are not part of this plan; they followed as `--write` ([#98](https://github.com/MapCairn/geolint/issues/98)) and in plan 0004.
 
 ## Design
 
@@ -107,4 +107,4 @@ Decided on 2026-12-08, at the request of the person asking for the work: JSON on
 Open, with a recommendation:
 
 - An in-place `--fix` (`--write`). The README and ROADMAP say the original is never changed; recommend leaving it to the maintainer. Done afterwards as `--write` ([#98](https://github.com/MapCairn/geolint/issues/98)), with the README and ROADMAP wording changed to match.
-- Line numbers in findings, for editors and annotations that need them. Recommend a plan of its own: it needs a way to turn a JSON pointer into a byte offset without giving up streaming.
+- Line numbers in findings, for editors and annotations that need them. Recommend a plan of its own: it needs a way to turn a JSON pointer into a byte offset without giving up streaming. Done afterwards in plan 0004 ([#96](https://github.com/MapCairn/geolint/issues/96)).
