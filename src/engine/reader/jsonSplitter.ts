@@ -348,8 +348,9 @@ class Scanner {
   private step(chunk: Uint8Array, index: number): number {
     const byte = chunk[index] as number;
     if (isWhitespace(byte)) {
-      this.lineBreakAfterRoot ||=
-        this.state === State.End && byte === LINE_FEED;
+      if (this.state === State.End && byte === LINE_FEED) {
+        this.lineBreakAfterRoot = true;
+      }
       return index + 1;
     }
     switch (this.state) {

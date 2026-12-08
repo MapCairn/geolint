@@ -1,6 +1,6 @@
 # 0003: A configuration file, and the options the command lacks
 
-Status: in progress. Tracking issue: [#94](https://github.com/MapCairn/geolint/issues/94).
+Status: done. Tracking issue: [#94](https://github.com/MapCairn/geolint/issues/94).
 
 ## Goal
 
@@ -56,6 +56,9 @@ Precedence, last wins: the built-in defaults, the file's top level, the matching
 - `--color`, `--no-color`; by default colour on a terminal, off when `NO_COLOR` is set, on when `FORCE_COLOR` is set. Only the severity word is coloured; the line layout is unchanged.
 - `--format github`: one workflow command per finding (`::error file=...,title=rule::message`), with `info` as `notice`. Findings have no line numbers, so an annotation sits on the file and the message carries the JSON pointer.
 - `--rules --format json`: the rules as a JSON array.
+
+The library exports `parseConfig` and the `Config` types, `loadConfig` from `/node`, `formatGithub` and `githubReportPieces`. The glob matching, the per-file option merge and the file discovery stay internal to the command: each export is a commitment after 1.0.
+
 - A hint when the input is newline-delimited JSON: the error after the first value says so.
 
 ### Node 22

@@ -5,16 +5,13 @@ import path from "node:path";
 import { FixError, type FixStats, fixBytes } from "../engine/fix.js";
 import { LintUsageError } from "../engine/lint.js";
 import type { Rule, RuleContext } from "../engine/types.js";
-import { fileChunks } from "./files.js";
+import { FIXED_SUFFIX, fileChunks } from "./files.js";
 
 /** How much fixed text is gathered before it is written, so a large file is not written in tiny pieces. */
 const WRITE_BATCH_CHARACTERS = 1024 * 1024;
 
 /** Why no copy is written for a file in which no feature changed. */
 const NOTHING_TO_REPAIR = "no feature needed a repair";
-
-/** The extension every fixed copy gets. */
-const FIXED_SUFFIX = ".fixed.geojson";
 
 /**
  * Where the fixed copy of `file` goes: next to it, with `.fixed.geojson` in

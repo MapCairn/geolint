@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import {
   type Config,
@@ -14,11 +14,10 @@ import { isFileSystemError } from "./lintFile.js";
 /** The name the command looks for, in the working directory and each folder above it. */
 export const CONFIG_FILE = "geolint.config.json";
 
-/** Whether a regular file can be read at the path. */
-async function readable(file: string): Promise<boolean> {
+/** Whether there is a regular file at the path. */
+async function isFile(file: string): Promise<boolean> {
   try {
-    await readFile(file);
-    return true;
+    return (await stat(file)).isFile();
   } catch {
     return false;
   }
@@ -32,7 +31,7 @@ export async function findConfigFile(cwd: string): Promise<string | undefined> {
   let folder = path.resolve(cwd);
   for (;;) {
     const candidate = path.join(folder, CONFIG_FILE);
-    if (await readable(candidate)) {
+    if (await isFile(candidate)) {
       return candidate;
     }
     const parent = path.dirname(folder);

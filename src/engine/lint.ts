@@ -215,21 +215,16 @@ export async function lintBytes(
     featureCount += 1;
     appendAll(
       findings,
-      withDocumentPaths(
-        source,
-        lintFeature(source.value, context, rules).map(withSeverity),
-      ),
+      withDocumentPaths(source, lintFeature(source.value, context, rules)),
     );
   }
   const { document, error } = await result.done;
   if (error === undefined) {
-    appendAll(
-      findings,
-      documentFindings(document, context, rules).map(withSeverity),
-    );
+    appendAll(findings, documentFindings(document, context, rules));
   }
-  findings.sort(compareFindings);
-  return { findings, featureCount, inputError: error };
+  const reported = findings.map(withSeverity);
+  reported.sort(compareFindings);
+  return { findings: reported, featureCount, inputError: error };
 }
 
 /** Lints text held in memory. A convenience over `lintBytes`, for tests and small inputs. */

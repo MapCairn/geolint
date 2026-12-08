@@ -2,7 +2,16 @@
 // Copyright MapCairn contributors
 import { batched, joined, jsonPieces } from "./jsonWriter.js";
 import type { LintReport } from "./lint.js";
+import {
+  inputErrorText,
+  placeOf,
+  printable,
+  type Summary,
+  summaryLine,
+} from "./reportText.js";
 import type { Finding, InputError, Severity } from "./types.js";
+
+export type { Summary };
 
 /** The report for one named input. */
 export interface FileReport {
@@ -11,16 +20,6 @@ export interface FileReport {
   readonly report: LintReport;
   /** Things to tell the user besides findings, such as where a fixed copy was written. */
   readonly notes?: readonly string[];
-}
-
-/** How many findings there are of each severity. */
-export interface Summary {
-  readonly files: number;
-  readonly errors: number;
-  readonly warnings: number;
-  readonly infos: number;
-  /** How many inputs could not be read to the end. */
-  readonly unreadable: number;
 }
 
 /** The exit codes of the command. */
@@ -73,56 +72,6 @@ export function exitCodeFor(
     : EXIT.clean;
 }
 
-function plural(amount: number, word: string): string {
-  return `${amount} ${word}${amount === 1 ? "" : "s"}`;
-}
-
-const NEWLINE = 0x0a;
-const SPACE = 0x20;
-const DELETE = 0x7f;
-const LAST_C1_CONTROL = 0x9f;
-const TAB = 0x09;
-const HEX = 16;
-
-function isControl(code: number): boolean {
-  return code < SPACE || (code >= DELETE && code <= LAST_C1_CONTROL);
-}
-
-function escapeControl(code: number): string {
-  if (code === NEWLINE) {
-    return "\\n";
-  }
-  if (code === TAB) {
-    return "\\t";
-  }
-  return `\\x${code.toString(HEX).padStart(2, "0")}`;
-}
-
-/**
- * Replaces control characters (an escape sequence in a `crs` name that a message
- * echoes, a newline in a file name) with `\xNN`, `\n` or `\t`, so that text output
- * cannot move the cursor, change colours or split a finding over two lines.
- * A text with none comes back as it is, and one with some is cut and joined in
- * one go, because adding a character at a time to a string builds a chain of
- * nodes that costs several kilobytes for every finding until it is flattened.
- */
-export function printable(text: string): string {
-  const parts: string[] = [];
-  let kept = 0;
-  for (let index = 0; index < text.length; index++) {
-    const code = text.charCodeAt(index);
-    if (isControl(code)) {
-      parts.push(text.slice(kept, index), escapeControl(code));
-      kept = index + 1;
-    }
-  }
-  if (parts.length === 0) {
-    return text;
-  }
-  parts.push(text.slice(kept));
-  return parts.join("");
-}
-
 /** How the text report is written. */
 export interface TextOptions {
   /** Colour the severity of each finding with ANSI escape codes. Off by default. */
@@ -140,20 +89,9 @@ function paint(severity: Severity, color: boolean): string {
   return color ? `${SEVERITY_COLORS[severity]}${severity}${RESET}` : severity;
 }
 
-/** The place a finding names: its JSON pointer, or `(document)` for the root. */
-export function placeOf(finding: Finding): string {
-  return finding.path === "" ? "(document)" : printable(finding.path);
-}
-
 function findingLine(file: string, finding: Finding, color: boolean): string {
   const place = placeOf(finding);
   return `${printable(file)}: ${paint(finding.severity, color)} ${finding.ruleId} (${finding.confidence} confidence) ${place} ${printable(finding.message)}`;
-}
-
-/** What an input that could not be read says, after its file name and severity. */
-export function inputErrorText(error: InputError): string {
-  const where = error.offset === 0 ? "" : ` past byte ${error.offset}`;
-  return `could not be read${where}: ${printable(error.message)}`;
 }
 
 function inputErrorLine(
@@ -162,14 +100,6 @@ function inputErrorLine(
   color: boolean,
 ): string {
   return `${printable(file)}: ${paint("error", color)} invalid-input ${inputErrorText(error)}`;
-}
-
-/** The last line of a text report: the counts, with no newline. */
-export function summaryLine(reports: readonly FileReport[]): string {
-  const summary = summarise(reports);
-  const unreadable =
-    summary.unreadable > 0 ? `, ${summary.unreadable} unreadable` : "";
-  return `${plural(summary.errors, "error")}, ${plural(summary.warnings, "warning")}, ${summary.infos} info${unreadable} in ${plural(summary.files, "file")}.`;
 }
 
 function* textLines(
@@ -184,7 +114,7 @@ function* textLines(
       yield `${inputErrorLine(file, report.inputError, color)}\n`;
     }
   }
-  yield `${summaryLine(reports)}\n`;
+  yield `${summaryLine(summarise(reports))}\n`;
 }
 
 /**

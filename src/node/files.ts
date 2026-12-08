@@ -16,14 +16,22 @@ const CHUNK_BYTES = 1024 * 1024;
 /** What a directory input is searched for, and the folders it never enters. */
 const DIRECTORY_GLOB = "**/*.geojson";
 const SKIPPED_FOLDER = "node_modules";
-/** The ending of a copy that `--fix` wrote, which a directory input leaves out. */
-const FIXED_COPY = ".fixed.geojson";
+/** The ending of a copy that `--fix` wrote: a directory input leaves such files out. */
+export const FIXED_SUFFIX = ".fixed.geojson";
 
 /** Thrown when an input argument matches nothing. */
 export class NoMatchError extends Error {
-  constructor(message: string) {
+  constructor(pattern: string, message = `No file matches ${pattern}.`) {
     super(message);
     this.name = "NoMatchError";
+  }
+}
+
+/** Thrown when a directory input holds no `.geojson` file. A `NoMatchError`, so callers that catch that one catch this. */
+export class EmptyDirectoryError extends NoMatchError {
+  constructor(directory: string) {
+    super(directory, `No .geojson file in ${directory}.`);
+    this.name = "EmptyDirectoryError";
   }
 }
 
@@ -55,7 +63,7 @@ async function directoryFiles(
     cwd: path.resolve(cwd, directory),
     exclude: inSkippedFolder,
   })) {
-    if (!match.endsWith(FIXED_COPY)) {
+    if (!match.endsWith(FIXED_SUFFIX)) {
       matches.push(path.join(directory, match));
     }
   }
@@ -105,7 +113,7 @@ export async function expandInputs(
     if (pattern !== STDIN && (await isDirectory(pattern, cwd))) {
       const inDirectory = await directoryFiles(pattern, cwd);
       if (inDirectory.length === 0) {
-        throw new NoMatchError(`No .geojson file in ${pattern}.`);
+        throw new EmptyDirectoryError(pattern);
       }
       addFound(inDirectory);
       continue;
@@ -123,7 +131,7 @@ export async function expandInputs(
       matches.push(match);
     }
     if (matches.length === 0) {
-      throw new NoMatchError(`No file matches ${pattern}.`);
+      throw new NoMatchError(pattern);
     }
     addFound(matches.sort());
   }

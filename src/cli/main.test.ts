@@ -14,7 +14,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { FORMATS, formatRules, main } from "./main.js";
+import { type Run, runCli } from "../testing/runCli.js";
+import { type CliIo, FORMATS, formatRules, main } from "./main.js";
 
 const point = (coordinates: number[]) => ({
   type: "Feature",
@@ -81,38 +82,11 @@ class FullStream extends EventEmitter {
 /** A worker script that does not exist: the tests that lint several files in one go use `--jobs 1`, or name their own worker. */
 const NO_WORKER = new URL("./no-worker.mjs", import.meta.url);
 
-interface Run {
-  readonly code: number;
-  readonly out: string;
-  readonly err: string;
-}
-
 describe("the command", () => {
   let dir: string;
 
-  async function run(args: string[], stdin = ""): Promise<Run> {
-    let out = "";
-    let err = "";
-    const code = await main(args, {
-      stdout: {
-        write: (text) => {
-          out += text;
-        },
-      },
-      stderr: {
-        write: (text) => {
-          err += text;
-        },
-      },
-      stdin: () =>
-        (async function* () {
-          yield new TextEncoder().encode(stdin);
-        })(),
-      cwd: dir,
-      workerUrl: NO_WORKER,
-    });
-    return { code, out, err };
-  }
+  const run = (args: string[], stdin = ""): Promise<Run> =>
+    runCli(args, dir, stdin);
 
   it("waits for a full standard output to drain before it writes more", async () => {
     const many = collection(
@@ -233,30 +207,8 @@ describe("the command", () => {
   });
 
   describe("an unexpected failure", () => {
-    async function runWith(
-      args: string[],
-      overrides: Partial<Parameters<typeof main>[1]>,
-    ): Promise<Run> {
-      let out = "";
-      let err = "";
-      const code = await main(args, {
-        stdout: {
-          write: (text) => {
-            out += text;
-          },
-        },
-        stderr: {
-          write: (text) => {
-            err += text;
-          },
-        },
-        stdin: () => (async function* () {})(),
-        cwd: dir,
-        workerUrl: NO_WORKER,
-        ...overrides,
-      });
-      return { code, out, err };
-    }
+    const runWith = (args: string[], overrides: Partial<CliIo>): Promise<Run> =>
+      runCli(args, dir, "", overrides);
 
     it("is exit 3 with one line on standard error when standard input cannot be opened", async () => {
       const result = await runWith(["-"], {

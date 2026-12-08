@@ -57,7 +57,6 @@ const ENGINE_EXPORTS = [
   "lintText",
   "loadCountries",
   "parseConfig",
-  "resolveFileOptions",
   "rules",
   "sarifReportPieces",
   "summarise",
@@ -71,13 +70,10 @@ describe("the published package surface", () => {
 
   it("exports only the Node helpers listed here", () => {
     expect(Object.keys(node).sort()).toEqual([
-      "CONFIG_FILE",
       "NoMatchError",
       "STDIN",
-      "createResolver",
       "expandInputs",
       "fileChunks",
-      "findConfigFile",
       "fixFile",
       "fixedPathFor",
       "lintFile",

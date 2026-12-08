@@ -9,10 +9,8 @@
 export {
   type Config,
   type ConfigOverride,
-  type FileOptions,
   parseConfig,
   type RuleSetting,
-  resolveFileOptions,
 } from "./engine/config.js";
 export {
   FIX_ORDER,

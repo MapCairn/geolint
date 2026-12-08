@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
 import { batched, joined } from "./jsonWriter.js";
+import { type FileReport, summarise } from "./report.js";
 import {
-  type FileReport,
   inputErrorText,
   placeOf,
   printable,
   summaryLine,
-} from "./report.js";
+} from "./reportText.js";
 import type { Severity } from "./types.js";
 
 /** The workflow command for each severity: GitHub calls `info` a notice. */
@@ -55,7 +55,7 @@ function* githubLines(reports: readonly FileReport[]): Generator<string> {
       );
     }
   }
-  yield `${summaryLine(reports)}\n`;
+  yield `${summaryLine(summarise(reports))}\n`;
 }
 
 /**
