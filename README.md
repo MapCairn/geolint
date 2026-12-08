@@ -65,7 +65,7 @@ A finding names the file, the line and column, the severity, the rule, how sure 
 parcels.geojson:4817:21: error self-intersection (high confidence) /features/12/geometry/coordinates/0 Ring crosses itself at 18.4, -33.9.
 ```
 
-The line and column (columns count characters, from 1) are found in a second streaming pass over only the files that have findings, so a clean file is read once and no line table is built. Standard input has no position, because it cannot be read twice; its findings keep the pointer. A finding about something missing is placed at the nearest value that exists. A JSON pointer works with `jq` (`jq '.features[12]' parcels.geojson`).
+The line and column (columns count characters, from 1) are found in a second streaming pass over only the files that have findings, so a clean file is read once and no line table is built. Standard input has no position, because it cannot be read twice; its findings keep the pointer. A finding about something missing is placed at the nearest value that exists. Only `\n` ends a line, so a file that uses lone `\r` breaks reports line 1. When a member name is repeated, the position is that of the first one, although `JSON.parse` (and so the rules) keep the last value. The library's `lintText` and `lintBytes` return findings with no `line` or `column`; only the command adds them. A JSON pointer works with `jq` (`jq '.features[12]' parcels.geojson`).
 
 ### Fixing
 
@@ -190,7 +190,7 @@ Read this before you trust the heuristic rules.
 
 The benchmark (`pnpm run bench`, after `pnpm run build`) generates a 1 MB, a 50 MB and a 500 MB FeatureCollection of small polygons (24 vertices each, six decimal places) and one polygon of 1,000,000 vertices, lints each in a fresh process with every rule on, and prints the time, the speed and the peak resident memory. `pnpm run bench:rules` times each rule on its own on a 1 MB input, so a slow rule shows up by name. The small polygons are star-shaped, so `self-intersection` proves them simple in one pass and does not sweep them (see below); the polygon of 1,000,000 vertices is a band between two zigzag edges, which is not star-shaped, so the sweep line does its full work on it.
 
-Finding positions cost a second read of each file that has findings. On a 9 MB pretty-printed collection with 1,200 findings (1 in 50 features) the run took about 0.65 s instead of 0.45 s, measured on 2026-12-08; a file with no findings is read once and costs nothing extra.
+Finding positions cost a second read of each file that has findings. On a 9 MB pretty-printed collection with 1,200 findings (1 in 50 features) the run took about 0.65 s instead of 0.45 s, measured on 2026-12-08; a file with no findings is read once and costs nothing extra. A finding that cannot be placed exactly (a missing member) stops the second pass finishing early, so that pass then reads the whole file.
 
 Targets, set before any profiling: a FeatureCollection lints at 15 MB/s or better on one thread with peak memory under 400 MB whatever its size, and a polygon of 1,000,000 vertices lints in under 10 seconds with under 1 GB.
 

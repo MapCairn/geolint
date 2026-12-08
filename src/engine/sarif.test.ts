@@ -109,6 +109,10 @@ describe("formatSarif", () => {
     });
   });
 
+  it("says its columns count Unicode code points", () => {
+    expect(sarif(reports).runs[0].columnKind).toBe("unicodeCodePoints");
+  });
+
   it("maps findings to results with a logical location and the confidence", () => {
     const [first, second] = sarif(reports).runs[0].results;
     expect(first).toMatchObject({

@@ -147,6 +147,7 @@ export function sarifReportPieces(
     version: "2.1.0",
     runs: [
       {
+        columnKind: "unicodeCodePoints",
         tool: {
           driver: {
             name: "geolint",
