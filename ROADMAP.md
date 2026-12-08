@@ -1,6 +1,6 @@
 # Roadmap
 
-_Last reviewed: 2026-11-17. Reviewed every year, and sooner when a decision below changes._
+_Last reviewed: 2026-12-08. Reviewed every year, and sooner when a decision below changes._
 
 This is what geolint intends to do, and what it will not do. Everything here is a plan, not a promise and not a delivery date. The project has one volunteer maintainer (see [`.github/GOVERNANCE.md`](.github/GOVERNANCE.md)), so the order can change. The [open issues](https://github.com/MapCairn/geolint/issues) are the detailed plan and hold the current state of each item, and [`docs/plans/`](docs/plans/README.md) holds the written plans for large changes.
 
@@ -12,7 +12,7 @@ geolint should be the linter people run on GeoJSON before it reaches a map: it c
 
 The order the work is done in, as GitHub milestones. A milestone is an outcome a release note could carry; the issues in it are the detail and are not listed here. A milestone leaves this list in the pull request that closes its last issue, and the order is the maintainer's call.
 
-1. **[First release](https://github.com/MapCairn/geolint/milestone/1).** `@mapcairn/geolint` is published to npm with a GitHub release, once the maintainer gives explicit permission and a person has checked the licences of what the package contains.
+No milestone is ranked now. The first release is done: `@mapcairn/geolint` 1.0.0 is on npm. Quality and process work sits in the [Maintenance](https://github.com/MapCairn/geolint/milestone/2) milestone, and the maintainer ranks a new milestone here when one is wanted.
 
 ## Non-goals
 
