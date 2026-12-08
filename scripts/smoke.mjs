@@ -87,17 +87,23 @@ const work = mkdtempSync(path.join(tmpdir(), "geolint-smoke-"));
 try {
   must(run(NPM, ["run", "build"], { cwd: PACKAGE }), "npm run build");
   // The repository's `prepare` script installs the git hooks and prints to
-  // standard output, which would break the JSON that `--json` asks for. The
-  // build above is the only preparation the package needs.
-  const packed = must(
-    run(
-      NPM,
-      ["pack", "--ignore-scripts", "--pack-destination", work, "--json"],
-      { cwd: PACKAGE },
-    ),
+  // standard output. npm 11 skips it under `--ignore-scripts`, npm 10 (Node 22)
+  // does not, so the tarball is found in its own empty folder, not in the
+  // output of `npm pack`. The build above is the only preparation the package
+  // needs.
+  must(
+    run(NPM, ["pack", "--ignore-scripts", "--pack-destination", work], {
+      cwd: PACKAGE,
+    }),
     "npm pack",
   );
-  const tarball = path.join(work, JSON.parse(packed.stdout)[0].filename);
+  const [tarballName] = readdirSync(work).filter((name) =>
+    name.endsWith(".tgz"),
+  );
+  if (tarballName === undefined) {
+    throw new Error("npm pack wrote no tarball.");
+  }
+  const tarball = path.join(work, tarballName);
 
   const project = path.join(work, "project");
   mkdirSync(project);
