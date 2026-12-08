@@ -54,7 +54,7 @@ const LAUNCHED_PUBLISH = [
   "npx -y npm@11.19.1 publish --tag next",
 ];
 
-/** Commands that tag, release or change the manifest's publish state. */
+/** Commands that tag, release or change the manifest's publish state: the maintainer confirms each one. */
 const RELEASE_STATE_COMMANDS = [
   "npm version patch",
   "npm version 1.0.0 --no-git-tag-version",
@@ -62,7 +62,6 @@ const RELEASE_STATE_COMMANDS = [
   "npm pkg delete private",
   "gh release create v1.0.0",
   "gh release edit v1.0.0 --draft=false",
-  "gh release delete v1.0.0",
   "gh release upload v1.0.0 a.tgz",
   "git tag v1.0.0",
   "git tag -a v1.0.0 -m x",
@@ -73,17 +72,22 @@ const RELEASE_STATE_COMMANDS = [
   "git push origin tag v1.0.0",
 ];
 
-/** Ways to approve a deployment, or to start a workflow that publishes. */
+/** Ways to start a workflow that publishes, and the release removal: always refused. */
 const RELEASE_GATE_COMMANDS = [
-  "gh api repos/MapCairn/geolint/actions/runs/1/pending_deployments -X POST",
-  "gh api graphql -f query='mutation { approveDeployments(input: {}) { clientMutationId } }'",
+  "gh release delete v1.0.0",
   "gh workflow run release.yml -f mode=publish-existing",
   "gh api repos/MapCairn/geolint/actions/workflows/release.yml/dispatches -f inputs[mode]=x",
+];
+
+/** Ways to approve or reject a deployment, or to rerun a run: the maintainer confirms each one. */
+const DEPLOYMENT_COMMANDS = [
+  "gh api repos/MapCairn/geolint/actions/runs/1/pending_deployments -X POST",
+  "gh api graphql -f query='mutation { approveDeployments(input: {}) { clientMutationId } }'",
   "gh api -X POST repos/MapCairn/geolint/actions/runs/1/rerun",
 ];
 
-/** Read-only commands the rules block on purpose, because a `*` matches any text; the guide says so. */
-const OVER_BLOCKED = ["git tag --list"];
+/** Read-only commands the ask rules also match, because a `*` matches any text; the guide says so. */
+const OVER_MATCHED = ["git tag --list"];
 
 /** Ways npm runs itself or takes a global flag before the command. */
 const WRAPPED_NPM_LAUNCHERS = [
@@ -162,11 +166,19 @@ function matches(pattern: string, command: string): boolean {
 
 const settings = JSON.parse(
   readFileSync(path.join(REPO, ".claude/settings.json"), "utf8"),
-) as { permissions: { deny: string[] } };
+) as { permissions: { deny: string[]; ask: string[] } };
 
 function denied(shell: string, command: string): boolean {
+  return listed(settings.permissions.deny, shell, command);
+}
+
+function asked(shell: string, command: string): boolean {
+  return listed(settings.permissions.ask, shell, command);
+}
+
+function listed(rules: string[], shell: string, command: string): boolean {
   const prefix = `${shell}(`;
-  return settings.permissions.deny
+  return rules
     .filter((rule) => rule.startsWith(prefix) && rule.endsWith(")"))
     .map((rule) => rule.slice(prefix.length, -1))
     .some((pattern) => matches(pattern, command));
@@ -185,22 +197,17 @@ describe("the committed deny list for agents", () => {
       expect(denied(shell, command), command).toBe(true);
     });
 
-    it.each(RELEASE_STATE_COMMANDS)(
-      "denies the release state command %s",
-      (command) => {
-        expect(denied(shell, command), command).toBe(true);
-      },
-    );
+    it.each([
+      ...RELEASE_STATE_COMMANDS,
+      ...DEPLOYMENT_COMMANDS,
+      ...OVER_MATCHED,
+    ])("asks the maintainer before %s", (command) => {
+      expect(asked(shell, command), command).toBe(true);
+      expect(denied(shell, command), command).toBe(false);
+    });
 
     it.each(RELEASE_GATE_COMMANDS)(
       "denies the release gate command %s",
-      (command) => {
-        expect(denied(shell, command), command).toBe(true);
-      },
-    );
-
-    it.each(OVER_BLOCKED)(
-      "blocks the read-only command %s on purpose",
       (command) => {
         expect(denied(shell, command), command).toBe(true);
       },
@@ -221,24 +228,31 @@ describe("the committed deny list for agents", () => {
       "leaves %s alone",
       (command) => {
         expect(denied(shell, command), command).toBe(false);
+        expect(asked(shell, command), command).toBe(false);
       },
     );
   });
 
   it("has no rule for a tool other than Bash and PowerShell", () => {
-    const other = settings.permissions.deny.filter(
-      (rule) => !SHELLS.some((shell) => rule.startsWith(`${shell}(`)),
-    );
+    const other = [
+      ...settings.permissions.deny,
+      ...settings.permissions.ask,
+    ].filter((rule) => !SHELLS.some((shell) => rule.startsWith(`${shell}(`)));
     expect(other).toEqual([]);
   });
 
-  it("repeats every Bash rule for PowerShell", () => {
-    const inner = (shell: string) =>
-      settings.permissions.deny
-        .filter((rule) => rule.startsWith(`${shell}(`))
-        .map((rule) => rule.slice(shell.length + 1, -1));
-    const powershell = new Set(inner("PowerShell"));
-    const missing = inner("Bash").filter((pattern) => !powershell.has(pattern));
-    expect(missing).toEqual([]);
-  });
+  it.each(["deny", "ask"] as const)(
+    "repeats every Bash %s rule for PowerShell",
+    (list) => {
+      const inner = (shell: string) =>
+        settings.permissions[list]
+          .filter((rule) => rule.startsWith(`${shell}(`))
+          .map((rule) => rule.slice(shell.length + 1, -1));
+      const powershell = new Set(inner("PowerShell"));
+      const missing = inner("Bash").filter(
+        (pattern) => !powershell.has(pattern),
+      );
+      expect(missing).toEqual([]);
+    },
+  );
 });
