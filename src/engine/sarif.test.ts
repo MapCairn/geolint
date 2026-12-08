@@ -78,6 +78,37 @@ describe("formatSarif", () => {
     });
   });
 
+  it("gives a located finding its real region, and the first line to one with none", () => {
+    const located = formatSarif(
+      [
+        {
+          file: "a.geojson",
+          report: {
+            findings: [
+              {
+                ...reports[0]?.report.findings[0],
+                line: 9,
+                column: 3,
+              } as never,
+              reports[0]?.report.findings[0] as never,
+            ],
+            featureCount: 1,
+            inputError: undefined,
+          },
+        },
+      ],
+      rules,
+    );
+    const [first, second] = JSON.parse(located).runs[0].results;
+    expect(first.locations[0].physicalLocation.region).toEqual({
+      startLine: 9,
+      startColumn: 3,
+    });
+    expect(second.locations[0].physicalLocation.region).toEqual({
+      startLine: 1,
+    });
+  });
+
   it("maps findings to results with a logical location and the confidence", () => {
     const [first, second] = sarif(reports).runs[0].results;
     expect(first).toMatchObject({

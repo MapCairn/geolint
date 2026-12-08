@@ -64,6 +64,14 @@ export function printable(text: string): string {
   return parts.join("");
 }
 
+/** The file name, followed by `:line:column` when the finding has a place: what an editor or `grep -n` expects. */
+export function fileWithPlace(file: string, finding: Finding): string {
+  const name = printable(file);
+  return finding.line === undefined || finding.column === undefined
+    ? name
+    : `${name}:${finding.line}:${finding.column}`;
+}
+
 /** The place a finding names: its JSON pointer, or `(document)` for the root. */
 export function placeOf(finding: Finding): string {
   return finding.path === "" ? "(document)" : printable(finding.path);

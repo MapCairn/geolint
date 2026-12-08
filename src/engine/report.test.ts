@@ -101,6 +101,30 @@ describe("textReportPieces with colour", () => {
   });
 });
 
+describe("a finding with a line and column", () => {
+  const located = { ...finding("error", "/features/0"), line: 4, column: 17 };
+
+  it("starts the text line with file:line:column when the place is known", () => {
+    expect(formatText([file("a.geojson", [located, finding("warning")])])).toBe(
+      [
+        "a.geojson:4:17: error winding-order (high confidence) /features/0 Something is wrong.",
+        "a.geojson: warning winding-order (high confidence) /features/0 Something is wrong.",
+        "1 error, 1 warning, 0 info in 1 file.",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("has line and column in the JSON, and only on findings that have them", () => {
+    const parsed = JSON.parse(
+      formatJson([file("a.geojson", [located, finding("warning")])]),
+    );
+    expect(parsed.files[0].findings[0]).toMatchObject({ line: 4, column: 17 });
+    expect(parsed.files[0].findings[1]).not.toHaveProperty("line");
+    expect(parsed.files[0].findings[1]).not.toHaveProperty("column");
+  });
+});
+
 describe("summarise", () => {
   it("counts each severity and the unreadable inputs", () => {
     expect(

@@ -44,10 +44,17 @@ export function toUri(file: string): string {
 }
 
 /**
- * Findings have no line numbers, but code-scanning tools want a region, so every
- * result points at the first line; the real place is the logical location.
+ * Code-scanning tools want a region. A finding with no line (standard input)
+ * points at the first line; the logical location is the real place either way.
  */
 const FIRST_LINE = 1;
+
+function regionOf(finding: Finding) {
+  return {
+    startLine: finding.line ?? FIRST_LINE,
+    ...(finding.column === undefined ? {} : { startColumn: finding.column }),
+  };
+}
 
 function ruleDescriptor(rule: Rule) {
   return {
@@ -77,7 +84,7 @@ function result(
       {
         physicalLocation: {
           artifactLocation: { uri: toUri(file) },
-          region: { startLine: FIRST_LINE },
+          region: regionOf(finding),
         },
         logicalLocations: [
           {

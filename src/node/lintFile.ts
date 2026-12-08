@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
-import { activeRules, buildContext, lintBytes } from "../engine/lint.js";
+import {
+  activeRules,
+  buildContext,
+  type LintReport,
+  lintBytes,
+} from "../engine/lint.js";
+import { locatePointers } from "../engine/locate.js";
 import { loadCountries } from "../engine/regions/index.js";
 import type { FileReport } from "../engine/report.js";
 import { rules as allRules } from "../engine/rules/index.js";
-import type { Severity } from "../engine/types.js";
+import type { Finding, Severity } from "../engine/types.js";
 import { fileChunks } from "./files.js";
 import { fixedPathFor, fixFile } from "./fixFile.js";
 
@@ -65,6 +71,28 @@ function unreadable(file: string, error: Error): FileReport {
 }
 
 /**
+ * Gives each finding the line and column of its value, reading `path` a second
+ * time. A file with no findings is not read again.
+ */
+async function withPlaces(
+  path: string,
+  report: LintReport,
+): Promise<LintReport> {
+  if (report.findings.length === 0) {
+    return report;
+  }
+  const places = await locatePointers(
+    fileChunks(path),
+    new Set(report.findings.map((finding) => finding.path)),
+  );
+  const located = (finding: Finding): Finding => {
+    const place = places.get(finding.path);
+    return place === undefined ? finding : { ...finding, ...place };
+  };
+  return { ...report, findings: report.findings.map(located) };
+}
+
+/**
  * Lints one file from disk. With `fix`, it first writes a fixed copy next to
  * the file (never changing the file) and lints the copy, so what is reported is
  * what is left to repair by hand. A file that cannot be opened or read becomes
@@ -90,13 +118,13 @@ export async function lintFile(task: FileTask): Promise<FileReport> {
         );
       }
     }
-    const report = await lintBytes(fileChunks(target), {
+    const linted = await lintBytes(fileChunks(target), {
       regions: task.regions,
       ignore: task.ignore,
       severity: task.severity,
       countries: loadCountries,
     });
-    return { file: shown, report, notes };
+    return { file: shown, report: await withPlaces(target, linted), notes };
   } catch (error) {
     if (isFileSystemError(error)) {
       return unreadable(task.file, error);

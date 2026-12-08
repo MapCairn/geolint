@@ -99,10 +99,10 @@ describe("the configuration file in the command", () => {
   describe("rules", () => {
     it("gives a rule the severity set for it, and the exit code follows", async () => {
       const quiet = await run(["ring.geojson"], "quiet");
-      expect(quiet.out).toContain("ring.geojson: info winding-order");
+      expect(quiet.out).toContain("ring.geojson:1:119: info winding-order");
       expect(quiet.code).toBe(0);
       const strict = await run(["ring.geojson"], "strict");
-      expect(strict.out).toContain("ring.geojson: error winding-order");
+      expect(strict.out).toContain("ring.geojson:1:119: error winding-order");
       expect(strict.code).toBe(2);
     });
 

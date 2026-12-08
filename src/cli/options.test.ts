@@ -214,7 +214,7 @@ describe("more command options", () => {
       const result = await run(["--format", "github", "clockwise.geojson"]);
       expect(result.code).toBe(1);
       expect(result.out).toMatch(
-        /^::warning file=clockwise\.geojson,title=winding-order::/,
+        /^::warning file=clockwise\.geojson,line=1,col=119,title=winding-order::/,
       );
     });
   });

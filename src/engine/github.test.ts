@@ -64,4 +64,17 @@ describe("formatGithub", () => {
     );
     expect(text.split("\n")).toHaveLength(3);
   });
+
+  it("puts the line and column of a located finding in the annotation", () => {
+    const text = formatGithub([
+      report("a.geojson", [finding({ line: 12, column: 7 }), finding()]),
+    ]);
+    const [located, unlocated] = text.split("\n");
+    expect(located).toContain(
+      "::warning file=a.geojson,line=12,col=7,title=winding-order::",
+    );
+    expect(unlocated).toContain(
+      "::warning file=a.geojson,title=winding-order::",
+    );
+  });
 });

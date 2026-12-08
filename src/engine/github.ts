@@ -32,8 +32,13 @@ function annotation(
   file: string,
   title: string,
   message: string,
+  place?: { readonly line?: number; readonly column?: number },
 ): string {
-  return `::${command} file=${escapeProperty(file)},title=${escapeProperty(title)}::${escapeData(message)}\n`;
+  const where =
+    place?.line === undefined || place.column === undefined
+      ? ""
+      : `,line=${place.line},col=${place.column}`;
+  return `::${command} file=${escapeProperty(file)}${where},title=${escapeProperty(title)}::${escapeData(message)}\n`;
 }
 
 function* githubLines(reports: readonly FileReport[]): Generator<string> {
@@ -44,6 +49,7 @@ function* githubLines(reports: readonly FileReport[]): Generator<string> {
         file,
         finding.ruleId,
         `${finding.message} (${placeOf(finding)}, ${finding.confidence} confidence)`,
+        finding,
       );
     }
     if (report.inputError) {
@@ -61,8 +67,8 @@ function* githubLines(reports: readonly FileReport[]): Generator<string> {
 /**
  * GitHub Actions workflow commands (`::error file=...,title=...::message`), one
  * for each finding, then the summary line, as pieces of about 64 KB produced one
- * at a time. Findings have no line numbers, so an annotation sits on the file and
- * the message carries the JSON pointer.
+ * at a time. An annotation sits on the line of a located finding, and on the
+ * file for one with no line (standard input); the message carries the JSON pointer.
  */
 export function githubReportPieces(
   reports: readonly FileReport[],

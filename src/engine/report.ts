@@ -3,6 +3,7 @@
 import { batched, joined, jsonPieces } from "./jsonWriter.js";
 import type { LintReport } from "./lint.js";
 import {
+  fileWithPlace,
   inputErrorText,
   placeOf,
   printable,
@@ -91,7 +92,7 @@ function paint(severity: Severity, color: boolean): string {
 
 function findingLine(file: string, finding: Finding, color: boolean): string {
   const place = placeOf(finding);
-  return `${printable(file)}: ${paint(finding.severity, color)} ${finding.ruleId} (${finding.confidence} confidence) ${place} ${printable(finding.message)}`;
+  return `${fileWithPlace(file, finding)}: ${paint(finding.severity, color)} ${finding.ruleId} (${finding.confidence} confidence) ${place} ${printable(finding.message)}`;
 }
 
 function inputErrorLine(

@@ -59,13 +59,13 @@ An input is a file, a glob, a directory or `-`. A directory stands for every `.g
 
 Exit codes: `0` clean, `1` warnings only, `2` errors, `3` an input that could not be read or is not valid JSON, or a request the command could not understand (an unknown option, rule or region), or an unexpected failure (one line on standard error: `geolint: unexpected error: ...`). Findings of `info` severity never change the code, and with `--fail-on error` neither do warnings. A rule's severity can be changed in the configuration file, and the code follows.
 
-A finding names the file, the severity, the rule, how sure the rule is (its confidence), a JSON pointer to the place, and a sentence:
+A finding names the file, the line and column, the severity, the rule, how sure the rule is (its confidence), a JSON pointer to the place, and a sentence:
 
 ```
-parcels.geojson: error self-intersection (high confidence) /features/12/geometry/coordinates/0 Ring crosses itself at 18.4, -33.9.
+parcels.geojson:4817:21: error self-intersection (high confidence) /features/12/geometry/coordinates/0 Ring crosses itself at 18.4, -33.9.
 ```
 
-The pointer, not a line number, says where: the linter streams the file and never builds a line table. A JSON pointer works with `jq` (`jq '.features[12]' parcels.geojson`).
+The line and column (columns count characters, from 1) are found in a second streaming pass over only the files that have findings, so a clean file is read once and no line table is built. Standard input has no position, because it cannot be read twice; its findings keep the pointer. A finding about something missing is placed at the nearest value that exists. A JSON pointer works with `jq` (`jq '.features[12]' parcels.geojson`).
 
 ### Fixing
 
@@ -100,7 +100,7 @@ The command line wins over the file: `--region` replaces the regions of every fi
 
 A glob is matched against the path of the file relative to the folder of the configuration file, written with `/` on every system. A file outside that folder matches no glob, and standard input gets the top level only. A name that starts with a dot is not matched by `**`.
 
-In CI, the `github` format turns each finding into an annotation on the file (findings have no line numbers, so the message carries the JSON pointer):
+In CI, the `github` format turns each finding into an annotation on the file (the annotation sits on the finding's line; the message carries the JSON pointer):
 
 ```yaml
 - run: npx @mapcairn/geolint --format github --fail-on error data/
@@ -110,7 +110,7 @@ For a pre-commit hook, `geolint --fail-on error <files>` with the changed `.geoj
 
 ### Output formats
 
-`--format json` writes `{ "version": 1, "files": [...], "summary": {...} }` with every finding. `--format sarif` writes SARIF 2.1.0 for code-scanning tools: the rules are the tool's rule metadata, the JSON pointer is a logical location (findings have no line numbers, so each result's region is line 1 and the logical location is the real place), and the confidence is a property of the result. A Windows drive path becomes a `file:///C:/...` URI. Severity `info` is the SARIF level `note`. `--format github` writes one GitHub Actions workflow command for each finding (`::error file=a.geojson,title=rule::message`, with `info` as `notice`) and then the summary line.
+`--format json` writes `{ "version": 1, "files": [...], "summary": {...} }` with every finding, each with `line` and `column` when it has a position. `--format sarif` writes SARIF 2.1.0 for code-scanning tools: the rules are the tool's rule metadata, the JSON pointer is a logical location (each result's region is the finding's line and column, or line 1 for standard input, and the logical location is the JSON pointer), and the confidence is a property of the result. A Windows drive path becomes a `file:///C:/...` URI. Severity `info` is the SARIF level `note`. `--format github` writes one GitHub Actions workflow command for each finding (`::error file=a.geojson,title=rule::message`, with `info` as `notice`) and then the summary line.
 
 ## The library
 
@@ -180,7 +180,7 @@ Read this before you trust the heuristic rules.
 - **`--fix` does not round a feature that rounding would damage.** Rounding to seven decimals can make a feature smaller than a metre cross itself or collapse onto repeated vertices. When that leaves more problems than the other fixes do alone, the feature is repaired without rounding, and its `precision` finding stays. `winding-order` is not judged, and not fixed, for a ring with a step of more than 180 degrees of longitude (`antimeridian` reports it), because the planar test cannot tell which way such a ring goes round the globe.
 - **`--fix` re-serialises a feature that it changes through `JSON.parse` and `JSON.stringify`.** An integer larger than 2^53 (a 64-bit identifier written as a number) loses precision, a number too large for a double becomes `null`, and a repeated key keeps only its last value, but only in a feature that needed a repair. Identifiers written as strings are safe. A feature that needed nothing keeps its original text.
 - **The Natural Earth Sudan outline crosses itself.** It is a known flaw in the source data. It does not harm the lookups (they use an even-odd rule), but linting that outline as a feature reports it.
-- **No line numbers.** Findings carry JSON pointers. A malformed file reports a byte offset.
+- **Positions need a file.** Findings from standard input carry JSON pointers only. A malformed file reports a byte offset.
 - **Memory follows the largest single feature and the findings,** not the file: features are read one at a time, but findings are kept until the end so that they can be sorted. A single polygon of a million vertices has to be parsed whole. A file with millions of findings holds them all, at about 170 to 200 bytes each (see "Performance"). The output is written a piece at a time, so its size is not limited by the length of a string. If writing fails partway (a closed pipe, which ends the command with exit code 3), the part already written stays on standard output, so a JSON or SARIF document may be cut short.
 - **`--fix` writes a re-serialised copy** (see above), and fixes only the rules marked fixable.
 - **One format only.** GeoJSON is the only reader. A feature collection must be in one file; there is no NDJSON reader yet, and an input that looks like it (a second value on a new line after the first) says so.
@@ -189,6 +189,8 @@ Read this before you trust the heuristic rules.
 ## Performance
 
 The benchmark (`pnpm run bench`, after `pnpm run build`) generates a 1 MB, a 50 MB and a 500 MB FeatureCollection of small polygons (24 vertices each, six decimal places) and one polygon of 1,000,000 vertices, lints each in a fresh process with every rule on, and prints the time, the speed and the peak resident memory. `pnpm run bench:rules` times each rule on its own on a 1 MB input, so a slow rule shows up by name. The small polygons are star-shaped, so `self-intersection` proves them simple in one pass and does not sweep them (see below); the polygon of 1,000,000 vertices is a band between two zigzag edges, which is not star-shaped, so the sweep line does its full work on it.
+
+Finding positions cost a second read of each file that has findings. On a 9 MB pretty-printed collection with 1,200 findings (1 in 50 features) the run took about 0.65 s instead of 0.45 s, measured on 2026-12-08; a file with no findings is read once and costs nothing extra.
 
 Targets, set before any profiling: a FeatureCollection lints at 15 MB/s or better on one thread with peak memory under 400 MB whatever its size, and a polygon of 1,000,000 vertices lints in under 10 seconds with under 1 GB.
 
@@ -223,7 +225,7 @@ These are the tools people reach for first. The comparison is from their own doc
 | [check-geojson](https://github.com/placemark/check-geojson) (`@placemarkio/check-geojson`, MIT) | A parser and validator that reports errors with character-level positions. It only reports errors: no warnings for precision or the right-hand rule, and it ignores the `crs` member | The same kind of structure check, plus warnings and information, the heuristic rules, SARIF, `--fix`, a command with exit codes and a library that runs in a Worker                  |
 | `ogrinfo` (GDAL)                                                                                | A general tool that prints a vector file's layers, schema, extent and features, and can run SQL on them. It is not a GeoJSON linter and has no rule set for GeoJSON mistakes         | A rule set for GeoJSON mistakes with stable ids and severities, with no GDAL install                                                                                                 |
 
-What geolint gives up: line numbers (it reports JSON pointers), the character-level parse errors check-geojson gives for invalid JSON (it reports a byte offset), and GDAL's reach across formats.
+What geolint gives up: the character-level parse errors check-geojson gives for invalid JSON (it reports a byte offset), and GDAL's reach across formats.
 
 ## Dependencies
 

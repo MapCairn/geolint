@@ -21,6 +21,14 @@ export interface Finding {
   readonly path: string;
   /** A sentence for a person, in British English, without a trailing newline. */
   readonly message: string;
+  /**
+   * The line, from 1, where the value `path` names starts. The rules do not set
+   * it: the Node helpers add it after linting a file, by reading the file again
+   * (see `locatePointers`). Absent for standard input, which is read once.
+   */
+  readonly line?: number;
+  /** The column, in Unicode code points from 1, that goes with `line`. */
+  readonly column?: number;
   /** Whether `--fix` can repair this finding. */
   readonly fixable: boolean;
   /** Machine-readable detail, such as an intersection point or candidate systems. */
