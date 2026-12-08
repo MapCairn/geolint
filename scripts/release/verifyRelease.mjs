@@ -35,6 +35,7 @@ const DIGEST = /^[0-9a-f]{64}$/;
 /** The files the tarball may hold at its top level, besides the `dist` folder. */
 export const ALLOWED_FILES = [
   "package.json",
+  "config.schema.json",
   "LICENSE",
   "NOTICE",
   "README.md",

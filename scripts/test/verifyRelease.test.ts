@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
 import { createHash } from "node:crypto";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -72,6 +72,7 @@ describe("checkTarball", () => {
     "package/package.json",
     "package/LICENSE",
     "package/README.md",
+    "package/config.schema.json",
     "package/dist/index.js",
     "package/dist/cli/bin.js",
   ];
@@ -108,14 +109,18 @@ describe("checkTarball", () => {
     );
   });
 
-  it("allows exactly the files the manifest ships", () => {
-    expect(ALLOWED_FILES).toEqual([
+  it("allows exactly the files the repository's manifest ships", () => {
+    const manifest = JSON.parse(
+      readFileSync(
+        path.resolve(import.meta.dirname, "../../package.json"),
+        "utf8",
+      ),
+    ) as { files: string[] };
+    const shipped = [
       "package.json",
-      "LICENSE",
-      "NOTICE",
-      "README.md",
-      "ATTRIBUTIONS.md",
-    ]);
+      ...manifest.files.filter((f) => f !== "dist"),
+    ];
+    expect([...ALLOWED_FILES].sort()).toEqual(shipped.sort());
   });
 });
 
