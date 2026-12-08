@@ -698,7 +698,7 @@
       "PowerShell(pnpm * npm ogr *)",
       "PowerShell(pnpm * npm ogr)"
     ],
-    "ask": [
+    "allow": [
       "Bash(gh api *pending_deployments*)",
       "Bash(gh api *approveDeployments*)",
       "Bash(gh api */rerun*)",
@@ -730,7 +730,13 @@
       "PowerShell(git push *--tags*)",
       "PowerShell(git push *--follow-tags*)",
       "PowerShell(git push *refs/tags/*)",
-      "PowerShell(git push * tag *)"
+      "PowerShell(git push * tag *)",
+      "Bash(gh pr *)",
+      "Bash(gh run *)",
+      "Bash(gh release *)",
+      "PowerShell(gh pr *)",
+      "PowerShell(gh run *)",
+      "PowerShell(gh release *)"
     ]
   }
 }

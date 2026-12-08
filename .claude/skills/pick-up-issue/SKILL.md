@@ -29,7 +29,7 @@ This skill is the working procedure behind `AGENTS.md`. Where they differ, `AGEN
 
    If a pull request already exists for the issue, read it the same way before you touch it. One from outside the project (its author, any of its commits or its head repository is not the project's) is handled as `land-pr` section 2 says.
 2. Check nobody else has it: the assignees, and `gh pr list --repo MapCairn/geolint --state all --search "#<n>"`. If another open pull request already covers it, stop and tell the person. If one only touches the same module, keep your change additive and merge the project's `main` (`upstream/main` on a fork) into your branch before you push (`land-pr` section 3).
-3. Stop and report, without starting, if the issue needs a decision that is the maintainer's ("Ask the maintainer first" in `AGENTS.md`): a runtime dependency or a dataset, the licence, `NOTICE`, `.github/SECURITY.md` or the ruleset, or publishing. Name the decision in a short comment on the issue.
+3. Stop and report, without starting, if the issue needs a decision that is the maintainer's ("Ask the maintainer first" in `AGENTS.md`): a runtime dependency or a dataset, the licence, `NOTICE`, `.github/SECURITY.md` or the ruleset, or removing `private`. Name the decision in a short comment on the issue.
 4. Read the parts of `README.md` and `docs/plans/0001-geolint.md` that describe the code you will touch.
 5. If the issue is a tracker, do not work it directly: pick up its children, or, if it has none and its plan is merged, use the `split-plan` skill.
 

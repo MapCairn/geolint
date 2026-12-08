@@ -54,7 +54,7 @@ const LAUNCHED_PUBLISH = [
   "npx -y npm@11.19.1 publish --tag next",
 ];
 
-/** Commands that tag, release or change the manifest's publish state: the maintainer confirms each one. */
+/** Commands that tag, release or change the manifest's publish state: allowed, because a request that names the release step authorises it. */
 const RELEASE_STATE_COMMANDS = [
   "npm version patch",
   "npm version 1.0.0 --no-git-tag-version",
@@ -70,6 +70,10 @@ const RELEASE_STATE_COMMANDS = [
   "git push --follow-tags",
   "git push origin refs/tags/v1.0.0",
   "git push origin tag v1.0.0",
+  "gh pr create --title x --body y",
+  "gh pr merge 1 --squash",
+  "gh run watch 123",
+  "gh release view v1.0.0",
 ];
 
 /** Ways to start a workflow that publishes, and the release removal: always refused. */
@@ -79,14 +83,14 @@ const RELEASE_GATE_COMMANDS = [
   "gh api repos/MapCairn/geolint/actions/workflows/release.yml/dispatches -f inputs[mode]=x",
 ];
 
-/** Ways to approve or reject a deployment, or to rerun a run: the maintainer confirms each one. */
+/** Ways to approve or reject a deployment, or to rerun a run: allowed for the same reason. */
 const DEPLOYMENT_COMMANDS = [
   "gh api repos/MapCairn/geolint/actions/runs/1/pending_deployments -X POST",
   "gh api graphql -f query='mutation { approveDeployments(input: {}) { clientMutationId } }'",
   "gh api -X POST repos/MapCairn/geolint/actions/runs/1/rerun",
 ];
 
-/** Read-only commands the ask rules also match, because a `*` matches any text; the guide says so. */
+/** Read-only commands the allow rules also match, because a `*` matches any text. */
 const OVER_MATCHED = ["git tag --list"];
 
 /** Ways npm runs itself or takes a global flag before the command. */
@@ -112,7 +116,7 @@ const REGISTRY_QUERIES = [
   "npm view @mapcairn/geolint time --json",
 ];
 
-/** Commands the rules must leave alone, so the checks, the smoke test and CI watching keep working. */
+/** Commands the deny rules must leave alone, so the checks, the smoke test and CI watching keep working. */
 const ALLOWED_COMMANDS = [
   "npm install",
   "npm ci --ignore-scripts",
@@ -124,7 +128,6 @@ const ALLOWED_COMMANDS = [
   "npm view @mapcairn/geolint version",
   "npm view @mapcairn/geolint version --json",
   "npm pkg get private",
-  "gh release view v1.0.0",
   "gh release list",
   "git ls-remote --tags origin",
   "git push origin chore/x",
@@ -132,7 +135,6 @@ const ALLOWED_COMMANDS = [
   "npx npm@11 whoami",
   "pnpm run build",
   "corepack enable",
-  "gh pr merge 1 --squash",
   "gh run rerun 123 --failed",
   "gh api repos/MapCairn/geolint/pulls",
 ];
@@ -166,14 +168,14 @@ function matches(pattern: string, command: string): boolean {
 
 const settings = JSON.parse(
   readFileSync(path.join(REPO, ".claude/settings.json"), "utf8"),
-) as { permissions: { deny: string[]; ask: string[] } };
+) as { permissions: { deny: string[]; allow: string[]; ask?: string[] } };
 
 function denied(shell: string, command: string): boolean {
   return listed(settings.permissions.deny, shell, command);
 }
 
-function asked(shell: string, command: string): boolean {
-  return listed(settings.permissions.ask, shell, command);
+function allowed(shell: string, command: string): boolean {
+  return listed(settings.permissions.allow, shell, command);
 }
 
 function listed(rules: string[], shell: string, command: string): boolean {
@@ -201,17 +203,18 @@ describe("the committed deny list for agents", () => {
       ...RELEASE_STATE_COMMANDS,
       ...DEPLOYMENT_COMMANDS,
       ...OVER_MATCHED,
-    ])("asks the maintainer before %s", (command) => {
-      expect(asked(shell, command), command).toBe(true);
+    ])("allows %s", (command) => {
+      expect(allowed(shell, command), command).toBe(true);
       expect(denied(shell, command), command).toBe(false);
     });
 
-    it.each(RELEASE_GATE_COMMANDS)(
-      "denies the release gate command %s",
-      (command) => {
-        expect(denied(shell, command), command).toBe(true);
-      },
-    );
+    it.each([
+      ...RELEASE_GATE_COMMANDS,
+      "gh release delete v1.0.0 --yes",
+      "gh api repos/MapCairn/geolint/dispatches -f event_type=x",
+    ])("denies the release gate command %s", (command) => {
+      expect(denied(shell, command), command).toBe(true);
+    });
 
     it.each(
       FORBIDDEN_NPM_COMMANDS.flatMap((name) =>
@@ -228,7 +231,6 @@ describe("the committed deny list for agents", () => {
       "leaves %s alone",
       (command) => {
         expect(denied(shell, command), command).toBe(false);
-        expect(asked(shell, command), command).toBe(false);
       },
     );
   });
@@ -236,12 +238,16 @@ describe("the committed deny list for agents", () => {
   it("has no rule for a tool other than Bash and PowerShell", () => {
     const other = [
       ...settings.permissions.deny,
-      ...settings.permissions.ask,
+      ...settings.permissions.allow,
     ].filter((rule) => !SHELLS.some((shell) => rule.startsWith(`${shell}(`)));
     expect(other).toEqual([]);
   });
 
-  it.each(["deny", "ask"] as const)(
+  it("asks about nothing: a step is allowed or denied", () => {
+    expect(settings.permissions.ask ?? []).toEqual([]);
+  });
+
+  it.each(["deny", "allow"] as const)(
     "repeats every Bash %s rule for PowerShell",
     (list) => {
       const inner = (shell: string) =>

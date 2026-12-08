@@ -1,11 +1,11 @@
 ---
 name: release
-description: "Prepare a release of @mapcairn/geolint as a Release pull request, with the gh CLI: choose the version, write the CHANGELOG.md section, check readiness, open the pull request with a go/no-go checklist, and stop. Use when someone asks to cut, prepare or check a release or a release candidate. It never publishes, tags, creates a release, removes `private` or approves anything."
+description: "Prepare a release of @mapcairn/geolint as a Release pull request, with the gh CLI: choose the version, write the CHANGELOG.md section, check readiness, open the pull request with a go/no-go checklist, and, when the request says so, follow it through: merge, tag, approve the `npm` deployment and verify. Use when someone asks to cut, prepare, check or ship a release or a release candidate. It never publishes by hand and never removes `private` on its own."
 ---
 
 # Prepare a release
 
-`AGENTS.md` and `docs/guides/releasing.md` are the authority; this is the procedure. A release is a Release pull request that the maintainer merges, followed by steps only the maintainer can take (the tag, the first upload, the approval of the `npm` deployment). You stop at the pull request.
+`AGENTS.md` and `docs/guides/releasing.md` are the authority; this is the procedure. A release is a Release pull request, then the tag, the approval of the `npm` deployment and a check of the result. A request that names a step authorises it and the steps after it, so do not ask again between them. "Cut a release" or "prepare a release" stops at the pull request; "ship it", "release it" or "follow it through" covers the rest (section 6). The first upload by hand and removing `private` stay with the maintainer.
 
 Unless you ran `gh repo set-default MapCairn/geolint`, add `--repo MapCairn/geolint` to every `gh` command here.
 
@@ -23,7 +23,7 @@ Unless you ran `gh repo set-default MapCairn/geolint`, add `--repo MapCairn/geol
 
 ## 3. Make the change
 
-1. Edit `version` in `package.json` with an edit. `npm version` and `npm pkg set` are on the ask list in `.claude/settings.json`, so the maintainer confirms each use; do not use them for a release anyway.
+1. Edit `version` in `package.json` with an edit. `npm version` and `npm pkg set` would also work, but an edit keeps the change plain.
 2. Run a real `pnpm install --ignore-scripts` so `pnpm-lock.yaml` agrees, and commit both files together.
 3. Add a `## <version>` section at the top of `CHANGELOG.md`: plain, specific facts in British English, grouped as Added, Changed, Fixed and Removed, each item linking its pull request. A section the release workflow cannot read (a missing or empty `## <version>` heading) fails the release, so run `node scripts/release/verifyRelease.mjs notes <version>` and read what it prints.
 4. Do not remove `private`, add a dist-tag or touch the workflow. Removing `private` belongs to the first Release pull request and only when the maintainer says so in words.
@@ -40,4 +40,15 @@ Title `chore(release): v<version>`. The body, written to a file, has: the versio
 - [ ] `private` removed (first release only), by the maintainer's decision.
 - [ ] After merge: the tag `v<version>` on the merge commit, the first upload by hand (first release only), the trusted publisher linked, the `npm` deployment approved. `docs/guides/releasing.md` lists each step.
 
-No attribution line. Use `land-pr` to watch CI. Then stop and report the pull request; do not merge it unless the maintainer authorised that merge, and never do anything after the merge.
+No attribution line. Use `land-pr` to watch CI. If the request only asked to prepare the release, stop and report the pull request.
+
+## 6. Follow it through
+
+Only when the request names the merge, the tag or the release (or says to follow it through). Do these in order and report once at the end:
+
+1. Merge the pull request with `land-pr`, when every required check is green.
+2. Push the tag `v<version>` on the merge commit and watch the `Release` run.
+3. Approve the `npm` deployment of that run (`gh api` on its `pending_deployments`), or reject it if `verify` failed or the request says so. Never approve a run of a different tag.
+4. When the run ends, check the package on npm and the GitHub release against the `CHANGELOG.md` section.
+
+If a step fails, stop at it and report the exact result. Do not publish by hand, retry blindly, delete a remote tag or work around a block.
