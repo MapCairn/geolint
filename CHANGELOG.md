@@ -2,6 +2,23 @@
 
 Each release adds a section headed `## <version>` above the previous one, written in the Release pull request (`docs/guides/releasing.md`). The release workflow publishes that section as the release notes, so a version without one cannot be released.
 
+## 1.1.0
+
+A configuration file, line and column numbers in findings, an in-place repair, and the command options people expect. It needs Node 22.20 or newer (1.0.0 needed Node 24).
+
+### Added
+
+- A configuration file, `geolint.config.json`, found by walking up from the working directory, with `--config <file>` and `--no-config`. It sets `regions`, `ignores`, the severity of each rule (`off`, `error`, `warning` or `info`) and per-file `overrides`. Options given on the command line win over the file. `config.schema.json` is shipped and exported for editors, and `parseConfig` and `loadConfig` are in the library ([#95](https://github.com/MapCairn/geolint/pull/95)).
+- A line and column on every finding that comes from a file, found in a second streaming pass over only the files that have findings. Columns count characters. JSON findings gain `line` and `column` (the report `version` stays 1), SARIF results carry the region, and GitHub annotations sit on the line. Findings from standard input keep the JSON pointer only ([#97](https://github.com/MapCairn/geolint/pull/97)).
+- `--write`, which applies the `--fix` repairs to the file itself instead of writing `<name>.fixed.geojson`. It leaves a read-only file, a file that changed while it was repaired and a file in a folder that cannot be written as they were, and says why ([#99](https://github.com/MapCairn/geolint/pull/99)).
+- `--version` and `-v`, `-h`, a directory as an input (every `.geojson` file under it), `--fail-on <error|warning>`, `--color` and `--no-color`, `--format github` (workflow annotations) and `--rules --format json` ([#95](https://github.com/MapCairn/geolint/pull/95)).
+
+### Changed
+
+- Text output now reads `file:line:col: severity rule ...` for a finding that has a position. A script that reads the text output by pattern needs updating; the JSON report is the stable form to parse ([#97](https://github.com/MapCairn/geolint/pull/97)).
+- Node 22.20 and newer are supported, tested in CI alongside Node 24 ([#95](https://github.com/MapCairn/geolint/pull/95)).
+- A `geolint.config.json` in the working directory or a folder above it now changes what a run reports. Use `--no-config` for a run that must ignore it.
+
 ## 1.0.0
 
 The first release of `@mapcairn/geolint`: a `geolint` command and a library that find the mistakes in GeoJSON that schema validation does not, and repair the ones with one right answer. It needs Node 24 or newer, and the lint engine runs in a browser or a Worker as well.
