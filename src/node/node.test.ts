@@ -332,7 +332,7 @@ describe("fixInPlace", () => {
   it("replaces the file with its repaired text and leaves nothing else beside it", async () => {
     const { folder, file } = fresh("in-place");
     const outcome = await fixInPlace(file, await buildContext({}), rules);
-    expect(outcome.written).toBe(realpathSync(file));
+    expect(outcome.written).toBe(realpathSync.native(file));
     expect(readFileSync(file, "utf8")).toContain("1.1234568");
     expect(readdirSync(folder)).toEqual(["a.geojson"]);
   });
