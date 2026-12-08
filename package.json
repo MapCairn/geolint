@@ -3,7 +3,6 @@
   "version": "1.0.0",
   "description": "A linter for GeoJSON: the mistakes people make beyond schema validation, as a command and a library",
   "license": "Apache-2.0",
-  "private": true,
   "homepage": "https://github.com/MapCairn/geolint#readme",
   "bugs": {
     "url": "https://github.com/MapCairn/geolint/issues"
