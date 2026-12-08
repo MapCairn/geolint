@@ -54,7 +54,7 @@ Precedence, last wins: the built-in defaults, the file's top level, the matching
 - A directory input expands to every `*.geojson` under it, sorted, leaving out `node_modules`, folders that start with a dot and `*.fixed.geojson` copies. An empty directory is a `NoMatchError`. `.json` is not read, because a directory holds `package.json` and other files that are not GeoJSON.
 - `--fail-on <error|warning>`: with `error`, a run with only warnings exits 0. The default is `warning`, today's behaviour. An unreadable input is always 3.
 - `--color`, `--no-color`; by default colour on a terminal, off when `NO_COLOR` is set, on when `FORCE_COLOR` is set. Only the severity word is coloured; the line layout is unchanged.
-- `--format github`: one workflow command per finding (`::error file=...,title=rule::message`), with `info` as `notice`. Findings have no line numbers, so an annotation sits on the file and the message carries the JSON pointer.
+- `--format github`: one workflow command per finding (`::error file=...,title=rule::message`), with `info` as `notice`. Findings had no line numbers when this was written, so an annotation sat on the file and the message carried the JSON pointer; plan 0004 added the line.
 - `--rules --format json`: the rules as a JSON array.
 
 The library exports `parseConfig` and the `Config` types, `loadConfig` from `/node`, `formatGithub` and `githubReportPieces`. The glob matching, the per-file option merge and the file discovery stay internal to the command: each export is a commitment after 1.0.
@@ -106,5 +106,5 @@ Decided on 2026-12-08, at the request of the person asking for the work: JSON on
 
 Open, with a recommendation:
 
-- An in-place `--fix` (`--write`). The README and ROADMAP say the original is never changed; recommend leaving it to the maintainer.
+- An in-place `--fix` (`--write`). The README and ROADMAP say the original is never changed; recommend leaving it to the maintainer. Done afterwards as `--write` ([#98](https://github.com/MapCairn/geolint/issues/98)), with the README and ROADMAP wording changed to match.
 - Line numbers in findings, for editors and annotations that need them. Recommend a plan of its own: it needs a way to turn a JSON pointer into a byte offset without giving up streaming.
