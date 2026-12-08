@@ -390,13 +390,14 @@ describe("the command", () => {
       );
       expect(readdirSync(dir)).not.toContain("inplace.fixed.geojson");
       expect(result.err).toContain("inplace.geojson: wrote inplace.geojson");
-      expect(result.out).not.toContain("precision");
+      expect(result.out).toContain("0 errors, 0 warnings");
     });
 
     it("treats a name ending .fixed.geojson as an ordinary input", async () => {
       writeFileSync(path.join(dir, "named.fixed.geojson"), messy);
       const result = await run(["--write", "named.fixed.geojson"]);
       expect(result.err).not.toContain("already a fixed copy");
+      expect(readdirSync(dir)).not.toContain("named.fixed.fixed.geojson");
       expect(
         readFileSync(path.join(dir, "named.fixed.geojson"), "utf8"),
       ).toContain("1.1234568");
@@ -410,6 +411,25 @@ describe("the command", () => {
         "./twice-named.geojson",
       ]);
       expect(result.err.match(/wrote/g)).toHaveLength(1);
+    });
+
+    it("works with --fix, and repairs several files", async () => {
+      writeFileSync(path.join(dir, "j1.geojson"), messy);
+      writeFileSync(path.join(dir, "j2.geojson"), messy);
+      const result = await run([
+        "--fix",
+        "--write",
+        "--jobs",
+        "1",
+        "j1.geojson",
+        "j2.geojson",
+      ]);
+      for (const name of ["j1", "j2"]) {
+        expect(
+          readFileSync(path.join(dir, `${name}.geojson`), "utf8"),
+        ).toContain("1.1234568");
+      }
+      expect(result.err.match(/wrote/g)).toHaveLength(2);
     });
 
     it("refuses standard input", async () => {

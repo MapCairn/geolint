@@ -36,7 +36,7 @@ geolint "data/**/*.geojson" --format sarif > geolint.sarif
 geolint data/                         # every .geojson file under data/
 cat data.geojson | geolint -
 geolint --region ZA --region LS districts.geojson
-geolint --fix data.geojson            # writes data.fixed.geojson, never changes data.geojson
+geolint --fix data.geojson            # writes data.fixed.geojson, leaves data.geojson alone
 geolint --write data.geojson          # repairs data.geojson itself
 geolint --fail-on error data/         # warnings do not fail the run
 geolint --rules
@@ -51,7 +51,7 @@ geolint --rules
 | `--config <file>`       | Read this configuration file instead of looking for `geolint.config.json`                                                             |
 | `--no-config`           | Read no configuration file                                                                                                            |
 | `--color`, `--no-color` | Colour the severity in text output. The default is colour on a terminal, off in a pipe, and `NO_COLOR` and `FORCE_COLOR` are honoured |
-| `--fix`                 | Write `<name>.fixed.geojson` with the safe repairs applied. The original is never changed                                             |
+| `--fix`                 | Write `<name>.fixed.geojson` with the safe repairs applied. The original is never changed (see `--write`)                             |
 | `--write`               | Apply the safe repairs to the file itself. Implies `--fix`                                                                            |
 | `--jobs <n>`            | Lint files in `n` worker threads. The output is the same for any `n`                                                                  |
 | `--rules`               | List the rules and exit. With `--format json`, print them as JSON                                                                     |
@@ -73,7 +73,7 @@ The line and column (columns count characters, from 1) are found in a second str
 
 `--fix` repairs what has one right answer: it closes an open ring, removes repeated consecutive vertices, rounds coordinates to seven decimals and turns rings the right way round. It writes `<name>.fixed.geojson` beside the input and then lints that copy, so what you see is what is left to repair by hand. It applies the fixes in a fixed order until nothing changes, because one fix can create work for another. It never fixes a guess (a swap, a projection, a country mismatch). If the input is not valid JSON, or no feature needed a repair, nothing is written (and a note says so), and an older `.fixed.geojson` is left as it was. A file named twice, however its path is written, is read once.
 
-`--write` does the same repairs but replaces the input file with the result and writes no copy; the report that follows is of the repaired file. The new text is written beside the file and moved into place only when the whole input was read, so a file that is cut short, is not valid JSON, or needed no repair is not touched. A symbolic link is written through, so the link stays and the file it points to changes, and the file keeps its permissions. Under `--write` a name ending `.fixed.geojson` is an ordinary input. Nothing keeps the old text, so use it on files that are in version control or backed up. Neither option reads standard input.
+`--write` does the same repairs but replaces the input file with the result and writes no copy; the report that follows is of the repaired file. The new text is written beside the file and moved into place only when the whole input was read, so a file that is cut short, is not valid JSON, or needed no repair is not touched. A file that is read-only, that changed while it was being repaired, or whose folder cannot be written is left as it was, with a note that says why. A symbolic link is written through, so the link stays and the file it points to changes, and the file keeps its permissions (on Windows, only the read-only attribute). The file is replaced, not rewritten, so a hard link to it keeps the old text, and owner, group and access lists are not carried over. Two names for one file (a link and its target) are not noticed: name each file once. Under `--write` a name ending `.fixed.geojson` is an ordinary input. Nothing keeps the old text, so use it on files that are in version control or backed up. Neither option reads standard input.
 
 The copy is re-serialised: members other than `features` keep their order and values, a feature that needed nothing keeps its original text, and whitespace between features is not kept.
 

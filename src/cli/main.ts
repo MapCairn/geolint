@@ -399,33 +399,18 @@ function withoutIgnored(
   });
 }
 
-/** `files` with each file once, whichever way it was named, so one run never writes a file twice at the same time. */
-function uniqueFiles(files: readonly string[], cwd: string): string[] {
-  const byPath = new Map<string, string>();
-  for (const file of files) {
-    const resolved = path.resolve(cwd, file);
-    if (!byPath.has(resolved)) {
-      byPath.set(resolved, file);
-    }
-  }
-  return [...byPath.values()];
-}
-
 /**
  * The files `--fix` will write copies of, or `--write` will repair. An input that is already a fixed copy
  * is left out with a note, and two inputs that would write the same copy are
- * refused (see `planFixInputs`). With `--write` a fixed copy is an ordinary file
- * and each file is kept once. Without either every file is kept.
+ * refused (see `planFixInputs`). With `--write` a fixed copy is an ordinary
+ * file, so every file is kept, as without `--fix`.
  */
 function selectInputs(
   files: readonly string[],
   parsed: Parsed,
   io: CliIo,
 ): readonly string[] {
-  if (parsed.write) {
-    return uniqueFiles(files, io.cwd);
-  }
-  if (!parsed.fix) {
+  if (parsed.write || !parsed.fix) {
     return files;
   }
   const plan = planFixInputs(files, io.cwd);

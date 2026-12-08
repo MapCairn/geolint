@@ -26,7 +26,7 @@ export interface FileTask {
   readonly severity?: Readonly<Record<string, Severity>>;
   /** Write `<name>.fixed.geojson` and lint that copy instead of the original. */
   readonly fix: boolean;
-  /** With `fix`, replace the file itself with the repaired text instead of writing a copy. Optional, so a task written for 1.1.0 still works. */
+  /** With `fix`, replace the file itself with the repaired text instead of writing a copy. */
   readonly write?: boolean;
 }
 

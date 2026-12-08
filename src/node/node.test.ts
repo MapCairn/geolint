@@ -11,6 +11,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -353,6 +354,52 @@ describe("fixInPlace", () => {
     expect(readdirSync(folder)).toEqual(["a.geojson"]);
   });
 
+  const asRoot = process.platform === "win32" || process.getuid?.() === 0;
+
+  it.skipIf(asRoot)("does not replace a read-only file", async () => {
+    const { folder, file } = fresh("in-place-readonly");
+    chmodSync(file, 0o444);
+    const outcome = await fixInPlace(file, await buildContext({}), rules);
+    expect(outcome.written).toBeUndefined();
+    expect(outcome.problem).toBe("the file is read-only");
+    expect(readFileSync(file, "utf8")).toBe(messy);
+    expect(readdirSync(folder)).toEqual(["a.geojson"]);
+  });
+
+  it.skipIf(asRoot)(
+    "says why, and changes nothing, when the folder cannot be written",
+    async () => {
+      const { folder, file } = fresh("in-place-locked");
+      chmodSync(folder, 0o555);
+      try {
+        const outcome = await fixInPlace(file, await buildContext({}), rules);
+        expect(outcome.written).toBeUndefined();
+        expect(outcome.problem).toMatch(/^cannot replace the file: /);
+        expect(readFileSync(file, "utf8")).toBe(messy);
+      } finally {
+        chmodSync(folder, 0o755);
+      }
+    },
+  );
+
+  it("does not replace a file that changed while it was being repaired", async () => {
+    const { folder, file } = fresh("in-place-race");
+    const touching = rules.map((rule) => ({
+      ...rule,
+      check: (...args: Parameters<typeof rule.check>) => {
+        const later = new Date(Date.now() + 60_000);
+        utimesSync(file, later, later);
+        return rule.check(...args);
+      },
+    }));
+    const outcome = await fixInPlace(file, await buildContext({}), touching);
+    expect(outcome.problem).toBe(
+      "the file changed while it was being repaired",
+    );
+    expect(readFileSync(file, "utf8")).toBe(messy);
+    expect(readdirSync(folder)).toEqual(["a.geojson"]);
+  });
+
   it.skipIf(process.platform === "win32")(
     "keeps the file's permissions",
     async () => {
@@ -458,6 +505,23 @@ describe("the worker's handler", () => {
       index: 4,
       output: { report: { featureCount: 1 } },
     });
+  });
+
+  it("repairs the file itself when the task says to write", async () => {
+    const file = path.join(dir, "worker-write.geojson");
+    writeFileSync(file, '{"type":"Point","coordinates":[1.123456789,2]}');
+    await handle({
+      index: 0,
+      input: {
+        file: "worker-write.geojson",
+        path: file,
+        regions: [],
+        ignore: [],
+        fix: true,
+        write: true,
+      },
+    });
+    expect(readFileSync(file, "utf8")).toContain("1.1234568");
   });
 
   it("answers with a failure message when the lint throws", async () => {
