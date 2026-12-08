@@ -55,28 +55,46 @@ describe(".github/workflows/zizmor.yml", () => {
   });
 });
 
-describe(".github/workflows/secret-scan.yml", () => {
+describe("the TruffleHog scanner pin", () => {
   const source = code("secret-scan.yml");
+  const dockerfile = readFileSync(
+    path.join(REPO, ".github/trufflehog/Dockerfile"),
+    "utf8",
+  );
+  const from = dockerfile.split("\n").filter((line) => /^\s*FROM\s/.test(line));
 
-  it("pins the TruffleHog action by commit SHA", () => {
-    expect(source).toMatch(
-      /uses:\s*trufflesecurity\/trufflehog@[0-9a-f]{40}\b/,
+  it("is one image line in a Dockerfile, by exact tag and digest, never latest", () => {
+    expect(from).toHaveLength(1);
+    expect(from[0]).toMatch(
+      /^FROM ghcr\.io\/trufflesecurity\/trufflehog:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/,
     );
   });
 
-  it("pins the image to an exact tag and digest, never latest or missing", () => {
-    const [version, ...rest] = versions(source);
-    expect(rest).toEqual([]);
-    expect(version).toMatch(/^\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/);
+  it("is the only place the workflow gets the scanner from", () => {
+    expect(source).not.toMatch(/trufflesecurity\/trufflehog/);
+    expect(source).not.toMatch(/^\s+version:/m);
+    expect(source).toContain(".github/trufflehog/Dockerfile");
   });
 
-  it("keeps the image tag equal to the action's own release", () => {
-    const comment =
-      /trufflesecurity\/trufflehog@[0-9a-f]{40}\s*#\s*v(\S+)/.exec(
-        raw("secret-scan.yml"),
-      );
-    expect(comment).not.toBeNull();
-    expect(versions(source)[0]?.split("@")[0]).toBe(comment?.[1]);
+  it("is kept current by one Dependabot docker entry", () => {
+    const dependabot = readFileSync(
+      path.join(REPO, ".github/dependabot.yml"),
+      "utf8",
+    );
+    expect(dependabot).toMatch(
+      /package-ecosystem:\s*"docker"\s+directory:\s*"\/\.github\/trufflehog"/,
+    );
+  });
+
+  it("passes the pull request's commits through the environment, not into the script", () => {
+    const run = source.slice(source.indexOf("docker run"));
+    expect(run).not.toContain("${{");
+    expect(source).toMatch(
+      /BASE:\s*\$\{\{\s*github\.event\.pull_request\.base\.sha/,
+    );
+    expect(source).toMatch(
+      /HEAD:\s*\$\{\{\s*github\.event\.pull_request\.head\.sha/,
+    );
   });
 
   it("still reports verified results only", () => {

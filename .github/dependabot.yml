@@ -33,3 +33,11 @@ updates:
       github-actions:
         patterns:
           - "*"
+  # The TruffleHog scanner image pinned in `.github/trufflehog/Dockerfile`.
+  - package-ecosystem: "docker"
+    directory: "/.github/trufflehog"
+    schedule:
+      interval: "weekly"
+      day: "thursday"
+      time: "12:00"
+      timezone: "Africa/Johannesburg"
