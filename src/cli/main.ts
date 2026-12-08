@@ -256,6 +256,11 @@ async function configFileFor(
   parsed: Parsed,
   io: CliIo,
 ): Promise<string | undefined> {
+  if (parsed.noConfig && parsed.config !== undefined) {
+    throw new LintUsageError(
+      "--config and --no-config cannot be used together.",
+    );
+  }
   if (parsed.noConfig) {
     return undefined;
   }

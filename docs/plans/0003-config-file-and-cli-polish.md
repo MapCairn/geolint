@@ -46,7 +46,7 @@ Precedence, last wins: the built-in defaults, the file's top level, the matching
 
 ### Node
 
-`src/node/config.ts`: `findConfigFile`, `loadConfig` (read, `JSON.parse`, `parseConfig`, a message that names the file) and `matcherFor(config, dir)`, which answers `ignored(path)` and `optionsFor(path)` with `path.posix.matchesGlob` on the path relative to the file's folder. It does not walk the tree: a pattern is tested against the files the run already has. A path outside the folder matches no glob. `FileTask` carries the resolved `regions`, `ignore` and `severity`, which are plain data, so they cross to a worker thread.
+`src/node/config.ts`: `findConfigFile`, `loadConfig` (read, `JSON.parse`, `parseConfig`, a message that names the file) and `createResolver(config, dir)`, which answers `ignored(path)` and `optionsFor(path)` with `path.posix.matchesGlob` on the path relative to the file's folder. It does not walk the tree: a pattern is tested against the files the run already has. A path outside the folder matches no glob. `FileTask` carries the resolved `regions`, `ignore` and `severity`, which are plain data, so they cross to a worker thread.
 
 ### Options and formats
 

@@ -146,6 +146,15 @@ describe("the configuration file in the command", () => {
       expect(result.out).not.toContain("winding-order");
     });
 
+    it("refuses --config together with --no-config", async () => {
+      const result = await run(
+        ["--config", at("elsewhere.json"), "--no-config", "ring.geojson"],
+        "off",
+      );
+      expect(result.code).toBe(3);
+      expect(result.err).toContain("cannot be used together");
+    });
+
     it("is a usage error when the named file is missing", async () => {
       const result = await run(
         ["--config", "nothing.json", "ring.geojson"],

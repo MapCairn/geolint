@@ -83,7 +83,8 @@ function relativeInside(folder: string, file: string): string | undefined {
   const relative = path.relative(folder, file);
   if (
     relative === "" ||
-    relative.startsWith("..") ||
+    relative === ".." ||
+    relative.startsWith(`..${path.sep}`) ||
     path.isAbsolute(relative)
   ) {
     return undefined;

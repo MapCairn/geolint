@@ -113,6 +113,20 @@ describe("the configuration file", () => {
       ]);
     });
 
+    it("treats a folder whose name starts with two dots as inside the folder of the configuration", () => {
+      const named = createResolver(
+        { ignores: ["..cache/*.geojson"] },
+        at("project"),
+      );
+      expect(named.ignored(at("project", "..cache", "x.geojson"))).toBe(true);
+    });
+
+    it("does not let `**` match a folder whose name starts with a dot", () => {
+      const all = createResolver({ ignores: ["**/*.geojson"] }, at("project"));
+      expect(all.ignored(at("project", ".hidden", "x.geojson"))).toBe(false);
+      expect(all.ignored(at("project", "shown", "x.geojson"))).toBe(true);
+    });
+
     it("gives the top level to a file no override matches", () => {
       expect(resolver.optionsFor(inProject("src", "x.geojson"))).toEqual({
         regions: ["ZA"],
