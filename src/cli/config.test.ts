@@ -181,7 +181,7 @@ describe("the configuration file in the command", () => {
   describe("ignores", () => {
     it("leaves out files found through a directory, without a note", async () => {
       const result = await run(["."], "skip");
-      expect(result.out).toContain("keep/ring.geojson");
+      expect(result.out.replaceAll("\\", "/")).toContain("keep/ring.geojson");
       expect(result.out).not.toContain("generated");
       expect(result.err).toBe("");
     });
