@@ -4,9 +4,25 @@
   "description": "A linter for GeoJSON: the mistakes people make beyond schema validation, as a command and a library",
   "license": "Apache-2.0",
   "private": true,
+  "homepage": "https://github.com/MapCairn/geolint#readme",
+  "bugs": {
+    "url": "https://github.com/MapCairn/geolint/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/MapCairn/geolint.git"
+  },
+  "keywords": [
+    "geojson",
+    "lint",
+    "linter",
+    "validation",
+    "gis",
+    "geospatial",
+    "cli"
+  ],
+  "publishConfig": {
+    "access": "public"
   },
   "type": "module",
   "sideEffects": false,
@@ -18,10 +34,6 @@
   },
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    },
-    "./engine": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
