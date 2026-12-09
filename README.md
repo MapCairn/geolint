@@ -2,6 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/@mapcairn/geolint)](https://www.npmjs.com/package/@mapcairn/geolint)
 [![licence](https://img.shields.io/npm/l/@mapcairn/geolint)](LICENSE)
+[![Sponsor MapCairn](https://img.shields.io/badge/sponsor-MapCairn-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/MapCairn)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/MapCairn/geolint/badge)](https://scorecard.dev/viewer/?uri=github.com/MapCairn/geolint)
 
 A linter for GeoJSON. It finds the mistakes people make that schema validation does not: latitude and longitude swapped, projected coordinates left in a file that claims to be WGS 84, rings wound the wrong way, polygons that cross themselves, shapes that cross the antimeridian without being split, features in the wrong country. It works for any country, and a region hint sharpens the guesses.
@@ -261,6 +262,12 @@ pnpm run bench:rules
 ```
 
 Each rule has a passing and a failing fixture in `fixtures/<rule-id>/`, which one test runs through the whole engine. [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md) says how to send a change, [`AGENTS.md`](AGENTS.md) holds the working rules for people and coding agents, [`ATTRIBUTIONS.md`](ATTRIBUTIONS.md) has the data and software credits, [`ROADMAP.md`](ROADMAP.md) says what is planned and what is not, and [`docs/plans/0001-geolint.md`](docs/plans/0001-geolint.md) is the design.
+
+## Sponsor geolint
+
+geolint is free and stays free, and it is built and kept up by one small team. If your company runs it in a pipeline or ships it in a product, please [sponsor MapCairn on GitHub](https://github.com/sponsors/MapCairn). Commercial use is what keeps the project maintained: your sponsorship pays for new rules, fixes, the region data behind the guesses and the documentation. A monthly sponsorship is easy to put on a company card, and GitHub issues a receipt for it. Individuals are just as welcome.
+
+Sponsoring buys no features, priority or access: geolint is the same for everyone.
 
 ## Licence
 

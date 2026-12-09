@@ -7,6 +7,10 @@
   "bugs": {
     "url": "https://github.com/MapCairn/geolint/issues"
   },
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/MapCairn"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/MapCairn/geolint.git"

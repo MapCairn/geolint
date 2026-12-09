@@ -18,6 +18,7 @@ interface Manifest {
   readonly publishConfig?: { readonly access?: string };
   readonly homepage?: string;
   readonly bugs?: { readonly url?: string };
+  readonly funding?: { readonly type?: string; readonly url?: string };
   readonly repository?: { readonly url?: string };
   readonly keywords?: readonly string[];
 }
@@ -104,6 +105,10 @@ describe("the published package surface", () => {
     expect(manifest.bugs?.url).toBe(
       "https://github.com/MapCairn/geolint/issues",
     );
+    expect(manifest.funding).toEqual({
+      type: "github",
+      url: "https://github.com/sponsors/MapCairn",
+    });
     expect(manifest.repository?.url).toBe(
       "git+https://github.com/MapCairn/geolint.git",
     );
