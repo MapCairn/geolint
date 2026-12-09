@@ -12,7 +12,13 @@ geolint should be the linter people run on GeoJSON before it reaches a map: it c
 
 The order the work is done in, as GitHub milestones. A milestone is an outcome a release note could carry; the issues in it are the detail and are not listed here. A milestone leaves this list in the pull request that closes its last issue, and the order is the maintainer's call.
 
-No milestone is ranked now. The first release is done: `@mapcairn/geolint` 1.0.0 is on npm. Quality and process work sits in the [Maintenance](https://github.com/MapCairn/geolint/milestone/2) milestone, and the maintainer ranks a new milestone here when one is wanted.
+The first release is done: `@mapcairn/geolint` 1.0.0 is on npm. In order:
+
+1. [Works on real-world data](https://github.com/MapCairn/geolint/milestone/5): geolint reads newline-delimited GeoJSON and publishes how often its heuristics are wrong on public data, so a reader can judge whether to trust it.
+2. [Easier to adopt](https://github.com/MapCairn/geolint/milestone/4): the comparison with other tools and the documentation a reader needs to run it in a pipeline.
+3. [Name more projected systems](https://github.com/MapCairn/geolint/milestone/3): `projected-coords` names the national grids people meet in GeoJSON exports. Each grid is a small, separate change, so contributors can take them in parallel while the first two milestones are worked on.
+
+Quality and process work sits in the [Maintenance](https://github.com/MapCairn/geolint/milestone/2) milestone. It is not ranked: it is done alongside the list above.
 
 ## Non-goals
 

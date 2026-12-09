@@ -12,9 +12,9 @@ This skill is the working procedure behind `AGENTS.md`. Where they differ, `AGEN
 1. `gh auth status` must succeed. If not, ask the person to run `gh auth login` in their own terminal.
 2. Find out what you may do, naming the repository so a fork cannot be mistaken for it: `gh repo view MapCairn/geolint --json viewerPermission --jq .viewerPermission`.
    - `WRITE`, `MAINTAIN` or `ADMIN`: branch in this repository. The shared remote is `origin`.
-   - Anything else: fork with `gh repo fork MapCairn/geolint --remote` (add `--clone` if you have no clone yet; your fork becomes `origin` and the project `upstream`), then `gh repo set-default MapCairn/geolint`. Work on the fork and open the pull request from it. A first pull request also needs the CLA comment described in `.github/CONTRIBUTING.md`.
+   - Anything else: fork with `gh repo fork MapCairn/geolint --remote` (add `--clone` if you have no clone yet; your fork becomes `origin` and the project `upstream`), then `gh repo set-default MapCairn/geolint`. Work on the fork and open the pull request from it.
    - Add `--repo MapCairn/geolint` to any `gh issue` or `gh pr` command if you have not set the default.
-3. Commit with an email address linked to your GitHub account (check `git log -1 --format=%ae` before you push), or the `CLA` check cannot find you. Use Node 22.20 or newer and pnpm 12 or newer.
+3. Commit with an email address linked to your GitHub account, so the commit is attributed to you (check `git log -1 --format=%ae` before you push). Use Node 22.20 or newer and pnpm 12 or newer.
 4. Read `AGENTS.md` (including "Sub-agents") and your tool's own instruction file, and follow them exactly.
 
 ## 1. Understand the issue

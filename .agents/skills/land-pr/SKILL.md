@@ -50,7 +50,7 @@ gh pr checks <n>
 
 Poll with that one-shot command, with a short sleep between polls. Do not leave `gh pr checks --watch` or any other background watcher running: a running watcher is background work of yours, so you cannot hand in your report while it runs. Report when CI on the final head is green or has failed, or has not started after the approval wait described below.
 
-The required checks are named in the repository ruleset (`gh api repos/MapCairn/geolint/rulesets`), and the `CLA` check must be green for a contributor. A first-time contributor's workflows can wait for a maintainer to approve them: report that and stop instead of waiting. If a check fails, read its log (`gh run view <run-id> --log-failed`), fix the cause in a new commit, and push. Do not retry a failing run blindly, weaken an assertion, or exclude code from coverage.
+The required checks are named in the repository ruleset (`gh api repos/MapCairn/geolint/rulesets`). A first-time contributor's workflows can wait for a maintainer to approve them: report that and stop instead of waiting. If a check fails, read its log (`gh run view <run-id> --log-failed`), fix the cause in a new commit, and push. Do not retry a failing run blindly, weaken an assertion, or exclude code from coverage.
 
 Read what the bots say as well as the check list. A scanner can comment on the pull request without failing a required check, and a failing non-required check (such as `CodeQL`) is still a finding. Once CI has started, and again before you merge:
 
