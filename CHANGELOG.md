@@ -2,6 +2,19 @@
 
 Each release adds a section headed `## <version>` above the previous one, written in the Release pull request (`docs/guides/releasing.md`). The release workflow publishes that section as the release notes, so a version without one cannot be released.
 
+## 1.2.0
+
+`projected-coords` names more national grids: New Zealand, Sweden and the South African Lo zones. A finding for data in one of them now names the system instead of saying that the numbers fit none of the systems geolint tries.
+
+### Added
+
+- NZTM2000 (`EPSG:2193`, New Zealand) and SWEREF99 TM (`EPSG:3006`, Sweden) in `projected-coords`, with and without `--region`. Thanks to @Akhilchary for this contribution ([#117](https://github.com/MapCairn/geolint/pull/117)).
+- The ten Hartebeesthoek94 Lo zones of South Africa, Lo15 to Lo33 (`EPSG:2046` to `EPSG:2055`), in `projected-coords`. A Lo zone's two numbers are read as westing then southing, the axis order the EPSG registry gives, and the numbers repeat in every zone, so with `--region ZA` several zones usually tie. The README's failure modes say what that means for the guess ([#119](https://github.com/MapCairn/geolint/pull/119)).
+
+### Changed
+
+- The README has a sponsor section and badge, and the package manifest has a `funding` field, so commercial users can sponsor the project ([#116](https://github.com/MapCairn/geolint/pull/116)).
+
 ## 1.1.0
 
 A configuration file, line and column numbers in findings, an in-place repair, and the command options people expect. It needs Node 22.20 or newer (1.0.0 needed Node 24).
