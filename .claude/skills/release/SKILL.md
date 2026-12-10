@@ -23,7 +23,7 @@ Unless you ran `gh repo set-default MapCairn/geolint`, add `--repo MapCairn/geol
 
 ## 3. Make the change
 
-1. Edit `version` in `package.json` with an edit. `npm version` and `npm pkg set` would also work, but an edit keeps the change plain.
+1. Edit `version` in `package.json` with an edit, and `VERSION` in `src/engine/version.ts` to the same value (a test fails if they differ). `npm version` and `npm pkg set` would also work for the manifest, but an edit keeps the change plain.
 2. Run a real `pnpm install --ignore-scripts` so `pnpm-lock.yaml` agrees, and commit both files together.
 3. Add a `## <version>` section at the top of `CHANGELOG.md`: plain, specific facts in British English, grouped as Added, Changed, Fixed and Removed, each item linking its pull request. A section the release workflow cannot read (a missing or empty `## <version>` heading) fails the release, so run `node scripts/release/verifyRelease.mjs notes <version>` and read what it prints.
 4. Do not remove `private`, add a dist-tag or touch the workflow. Removing `private` belongs to the first Release pull request and only when the maintainer says so in words.
