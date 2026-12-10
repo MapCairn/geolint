@@ -213,6 +213,67 @@ const sweref99Tm: CandidateSystem = {
     "an easting around 500,000 and a northing around 6,100,000 to 7,700,000",
 };
 
+/** One zone of the South African Lo system: its EPSG code, central meridian and area of use. */
+interface LoZone {
+  readonly code: number;
+  readonly centralMeridian: number;
+  readonly areaOfUse: readonly [number, number, number, number];
+}
+
+/**
+ * The Hartebeesthoek94 Lo zones, EPSG:2046 to EPSG:2055, with the area of use
+ * the registry gives each one. Lo15 covers only Walvis Bay.
+ */
+const LO_ZONES: readonly LoZone[] = [
+  { code: 2046, centralMeridian: 15, areaOfUse: [14.35, -23.15, 14.6, -22.68] },
+  { code: 2047, centralMeridian: 17, areaOfUse: [16.45, -33.1, 18, -28.03] },
+  { code: 2048, centralMeridian: 19, areaOfUse: [17.99, -34.88, 20, -28.38] },
+  {
+    code: 2049,
+    centralMeridian: 21,
+    areaOfUse: [19.99, -34.88, 22.01, -24.76],
+  },
+  { code: 2050, centralMeridian: 23, areaOfUse: [22, -34.26, 24.01, -25.26] },
+  { code: 2051, centralMeridian: 25, areaOfUse: [24, -34.26, 26.01, -24.71] },
+  { code: 2052, centralMeridian: 27, areaOfUse: [26, -33.83, 28, -22.92] },
+  {
+    code: 2053,
+    centralMeridian: 29,
+    areaOfUse: [27.99, -33.03, 30.01, -22.13],
+  },
+  {
+    code: 2054,
+    centralMeridian: 31,
+    areaOfUse: [29.99, -31.38, 32.02, -22.22],
+  },
+  { code: 2055, centralMeridian: 33, areaOfUse: [31.95, -28.94, 32.95, -26.8] },
+];
+
+/**
+ * One Lo zone. The registry gives its axes as westing then southing, so the
+ * first number is metres west of the central meridian and the second is metres
+ * south of the equator: both are the negatives of an ordinary easting and northing.
+ */
+function loSystem(zone: LoZone): CandidateSystem {
+  const projection = {
+    ellipsoid: WGS84,
+    centralMeridian: zone.centralMeridian,
+    latitudeOfOrigin: 0,
+    scale: 1,
+    falseEasting: 0,
+    falseNorthing: 0,
+  };
+  return {
+    code: `EPSG:${zone.code}`,
+    name: `Hartebeesthoek94 / Lo${zone.centralMeridian}`,
+    areaOfUse: zone.areaOfUse,
+    inverse: (westing, southing) =>
+      inverseTransverseMercator(projection, -westing, -southing),
+    describeRange:
+      "a westing within a degree or so of the zone's central meridian and a southing of about 2,400,000 to 3,900,000",
+  };
+}
+
 /**
  * The systems besides UTM that are tried. Adding a national grid is adding an
  * entry here; the rule does not change.
@@ -224,4 +285,5 @@ export const OTHER_SYSTEMS: readonly CandidateSystem[] = [
   lambert93,
   newZealandTransverseMercator,
   sweref99Tm,
+  ...LO_ZONES.map(loSystem),
 ];

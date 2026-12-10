@@ -74,6 +74,43 @@ describe("inverseTransverseMercator", () => {
   });
 });
 
+describe("the South African Lo systems", () => {
+  const lo = (zone: number) =>
+    OTHER_SYSTEMS.find(
+      (system) => system.code === `EPSG:${2046 + (zone - 15) / 2}`,
+    );
+
+  it("has all ten Hartebeesthoek94 Lo zones, EPSG:2046 to EPSG:2055", () => {
+    const zones = OTHER_SYSTEMS.filter((system) =>
+      system.name.startsWith("Hartebeesthoek94 / Lo"),
+    );
+    expect(zones.map((system) => system.code)).toEqual(
+      Array.from({ length: 10 }, (_, index) => `EPSG:${2046 + index}`),
+    );
+    expect(zones.map((system) => system.name)).toEqual(
+      Array.from(
+        { length: 10 },
+        (_, index) => `Hartebeesthoek94 / Lo${15 + index * 2}`,
+      ),
+    );
+  });
+
+  it("puts the central meridian at the origin of its zone", () => {
+    for (const zone of [15, 17, 19, 21, 23, 25, 27, 29, 31, 33]) {
+      close(lo(zone)?.inverse(0, 0) ?? [], [zone, 0], 9);
+    }
+  });
+
+  it("reads the first number as westing and the second as southing", () => {
+    // Values from PROJ (EPSG:4326 to the Lo zone), in the registry's axis order.
+    close(lo(19)?.inverse(53334.74, 3755481.06) ?? [], [18.4232, -33.9249], 5);
+    close(lo(25)?.inverse(-55457.22, 3759386.77) ?? [], [25.6, -33.96], 5);
+    close(lo(27)?.inverse(77877.32, 3220617.41) ?? [], [26.2, -29.1], 5);
+    close(lo(29)?.inverse(95219.42, 2899796.31) ?? [], [28.0473, -26.2041], 5);
+    close(lo(31)?.inverse(-2106.37, 3304450.32) ?? [], [31.0218, -29.8587], 5);
+  });
+});
+
 describe("inverseLambertConformalConic", () => {
   const lambert = {
     ellipsoid: GRS80,

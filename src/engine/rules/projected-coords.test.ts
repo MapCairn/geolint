@@ -127,6 +127,10 @@ describe("projected-coords without a region", () => {
     expect(codes(check(point(830000, 7290000)))).toContain("EPSG:3006");
   });
 
+  it("can name a Lo zone when nothing earlier in the list fits", () => {
+    expect(codes(check(point(53334.74, 3755481.06)))).toContain("EPSG:2048");
+  });
+
   it("never throws on any numbers", () => {
     void fc.assert(
       fc.property(
@@ -224,6 +228,30 @@ describe("projected-coords with a region", () => {
     );
     expect(codes(fi)[0]).not.toBe("EPSG:3006");
     expect(codes(fi)[0]).toBe("EPSG:32635");
+  });
+
+  it("names the South African Lo zone for South African coordinates", async () => {
+    const capeTown = projectedCoordsRule.check(
+      point(53334.74, 3755481.06),
+      await withRegion("ZA"),
+    );
+    expect(codes(capeTown)[0]).toBe("EPSG:2048");
+
+    const walvisBay = projectedCoordsRule.check(
+      point(55000, 2540000),
+      await withRegion("NA"),
+    );
+    expect(codes(walvisBay)[0]).toBe("EPSG:2046");
+  });
+
+  it("leaves the Lo zones out for a country they do not cover", async () => {
+    const found = projectedCoordsRule.check(
+      point(53334.74, 3755481.06),
+      await withRegion("AU"),
+    );
+    expect(
+      codes(found).filter((code) => /^EPSG:20(4[6-9]|5[0-5])$/.test(code)),
+    ).toEqual([]);
   });
 
   it("does nothing special when the countries are missing", () => {
