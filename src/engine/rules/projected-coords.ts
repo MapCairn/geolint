@@ -162,7 +162,7 @@ function describeCandidates(
   if (candidates.length === 0) {
     const where =
       regions.length > 0 ? ` that put them in ${regions.join(" or ")}` : "";
-    return `They fit none of the systems${where} that geolint tries (Web Mercator, UTM, British National Grid, Irish Transverse Mercator, Lambert-93, NZTM2000, SWEREF99 TM, South African Lo zones).`;
+    return `They fit none of the systems${where} that geolint tries (Web Mercator, UTM, British National Grid, Irish Transverse Mercator, Lambert-93, NZTM2000, SWEREF99 TM, ETRS-TM35FIN, Austria Lambert, Belgian Lambert 2008, South African Lo zones).`;
   }
   const [best, ...others] = candidates as [Candidate, ...Candidate[]];
   const more =

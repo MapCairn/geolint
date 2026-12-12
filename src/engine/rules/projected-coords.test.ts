@@ -125,6 +125,8 @@ describe("projected-coords without a region", () => {
     expect(codes(check(point(652000, 6862000)))).toContain("EPSG:2154");
     expect(codes(check(point(1748000, 5427000)))).toContain("EPSG:2193");
     expect(codes(check(point(830000, 7290000)))).toContain("EPSG:3006");
+    expect(codes(check(point(95000, 6700000)))).toContain("EPSG:3067");
+    expect(codes(check(point(780000, 630000)))).toContain("EPSG:3812");
   });
 
   it("can name a Lo zone when nothing earlier in the list fits", () => {
@@ -227,7 +229,124 @@ describe("projected-coords with a region", () => {
       await withRegion("FI"),
     );
     expect(codes(fi)[0]).not.toBe("EPSG:3006");
-    expect(codes(fi)[0]).toBe("EPSG:32635");
+    expect(codes(fi)[0]).toBe("EPSG:3067");
+    expect(codes(fi)).toContain("EPSG:32635");
+  });
+
+  it("ranks ETRS-TM35FIN first for Finnish coordinates, and not for Sweden or Norway", async () => {
+    const fi = projectedCoordsRule.check(
+      point(385726, 6671617),
+      await withRegion("FI"),
+    );
+    expect(codes(fi)[0]).toBe("EPSG:3067");
+
+    const easternFi = projectedCoordsRule.check(
+      point(638000, 6946000),
+      await withRegion("FI"),
+    );
+    expect(codes(easternFi)[0]).toBe("EPSG:3067");
+
+    const se = projectedCoordsRule.check(
+      point(674000, 6580000),
+      await withRegion("SE"),
+    );
+    expect(codes(se)).not.toContain("EPSG:3067");
+
+    const no = projectedCoordsRule.check(
+      point(597600, 6643000),
+      await withRegion("NO"),
+    );
+    expect(codes(no)).not.toContain("EPSG:3067");
+
+    // Tallinn UTM 35N lies inside ETRS-TM35FIN's areaOfUse ([19.08, 58.84, 31.59, 70.09]),
+    // so EPSG:3067 ties with EPSG:32635 and is listed ahead of it.
+    const ee = projectedCoordsRule.check(
+      point(372500, 6590500),
+      await withRegion("EE"),
+    );
+    expect(codes(ee)[0]).toBe("EPSG:3067");
+    expect(codes(ee)).toContain("EPSG:32635");
+  });
+
+  it("ranks Austria Lambert first for Austrian coordinates, and not for neighbouring countries", async () => {
+    const vienna = projectedCoordsRule.check(
+      point(625600, 483500),
+      await withRegion("AT"),
+    );
+    expect(codes(vienna)[0]).toBe("EPSG:31287");
+
+    const innsbruck = projectedCoordsRule.check(
+      point(253300, 378500),
+      await withRegion("AT"),
+    );
+    expect(codes(innsbruck)[0]).toBe("EPSG:31287");
+
+    for (const [region, coords] of [
+      ["DE", [691000, 5335000]],
+      ["CH", [464000, 5246000]],
+      ["CZ", [457000, 5548000]],
+      ["SK", [657000, 5334000]],
+      ["SI", [462000, 5100000]],
+      ["IT", [680000, 5152000]],
+    ] as const) {
+      const found = projectedCoordsRule.check(
+        point(coords[0], coords[1]),
+        await withRegion(region),
+      );
+      expect(codes(found)).not.toContain("EPSG:31287");
+    }
+  });
+
+  it("ranks Belgian Lambert 2008 first for Belgian coordinates, and not for neighbouring countries", async () => {
+    const brussels = projectedCoordsRule.check(
+      point(649300, 670700),
+      await withRegion("BE"),
+    );
+    expect(codes(brussels)[0]).toBe("EPSG:3812");
+
+    const easternBe = projectedCoordsRule.check(
+      point(780000, 630000),
+      await withRegion("BE"),
+    );
+    expect(codes(easternBe)[0]).toBe("EPSG:3812");
+
+    for (const [region, coords] of [
+      ["FR", [652000, 6862000]],
+      ["NL", [629000, 5804000]],
+      ["LU", [290000, 5500000]],
+      ["DE", [356000, 5645000]],
+    ] as const) {
+      const found = projectedCoordsRule.check(
+        point(coords[0], coords[1]),
+        await withRegion(region),
+      );
+      expect(codes(found)).not.toContain("EPSG:3812");
+    }
+  });
+
+  it("requires at least half of sampled positions to land inside the region", async () => {
+    const halfInside = feature({
+      type: "LineString",
+      coordinates: [
+        [625600, 483500],
+        [500000, 2000000],
+      ],
+    });
+    expect(
+      codes(projectedCoordsRule.check(halfInside, await withRegion("AT"))),
+    ).toContain("EPSG:31287");
+
+    const minorityInside = feature({
+      type: "LineString",
+      coordinates: [
+        [625600, 483500],
+        [500000, 2000000],
+        [500000, 2001000],
+      ],
+    });
+    expect(
+      codes(projectedCoordsRule.check(minorityInside, await withRegion("AT"))),
+    ).not.toContain("EPSG:31287");
   });
 
   it("names the South African Lo zone for South African coordinates", async () => {

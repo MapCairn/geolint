@@ -19,6 +19,9 @@ export const GRS80: Ellipsoid = { a: 6378137, f: 1 / 298.257222101 };
 /** The Airy 1830 ellipsoid, which the British National Grid uses. */
 export const AIRY_1830: Ellipsoid = { a: 6377563.396, f: 1 / 299.3249646 };
 
+/** The Bessel 1841 ellipsoid, which Austria Lambert uses. */
+export const BESSEL_1841: Ellipsoid = { a: 6377397.155, f: 1 / 299.1528128 };
+
 const DEGREES = Math.PI / 180;
 
 function eccentricity(ellipsoid: Ellipsoid): number {

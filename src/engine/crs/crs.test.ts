@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import {
   AIRY_1830,
+  BESSEL_1841,
   GRS80,
   inverseLambertConformalConic,
   inverseTransverseMercator,
@@ -72,6 +73,12 @@ describe("inverseTransverseMercator", () => {
     close(sweref?.inverse(500000, 0) ?? [], [15, 0], 9);
     close(sweref?.inverse(674000, 6580000) ?? [], [18.06, 59.33], 1);
   });
+
+  it("finds Helsinki on ETRS-TM35FIN", () => {
+    const tm35fin = OTHER_SYSTEMS.find((system) => system.code === "EPSG:3067");
+    close(tm35fin?.inverse(500000, 0) ?? [], [27, 0], 9);
+    close(tm35fin?.inverse(385726, 6671617) ?? [], [24.94, 60.17], 2);
+  });
 });
 
 describe("the South African Lo systems", () => {
@@ -133,6 +140,25 @@ describe("inverseLambertConformalConic", () => {
       1,
     );
   });
+
+  it("finds Vienna on Austria Lambert, within the datum shift", () => {
+    const austria = OTHER_SYSTEMS.find(
+      (system) => system.code === "EPSG:31287",
+    );
+    close(austria?.inverse(400000, 400000) ?? [], [13 + 20 / 60, 47.5], 9);
+    close(austria?.inverse(625600, 483500) ?? [], [16.37, 48.21], 1);
+    expect(BESSEL_1841.a).toBeLessThan(WGS84.a);
+  });
+
+  it("finds Brussels on Belgian Lambert 2008", () => {
+    const belgium = OTHER_SYSTEMS.find((system) => system.code === "EPSG:3812");
+    close(
+      belgium?.inverse(649328, 665262) ?? [],
+      [4.35921583333333, 50.797815],
+      9,
+    );
+    close(belgium?.inverse(649300, 670700) ?? [], [4.36, 50.85], 1);
+  });
 });
 
 describe("inverseWebMercator", () => {
@@ -186,6 +212,17 @@ describe("the candidate systems", () => {
     expect(fitsArea(zone, [10, -33.9])).toBe(false);
     expect(fitsArea(zone, [18.4, 10])).toBe(false);
     expect(fitsArea(zone, [Number.NaN, -33.9])).toBe(false);
+
+    const austria = OTHER_SYSTEMS.find(
+      (system) => system.code === "EPSG:31287",
+    );
+    expect(austria).toBeDefined();
+    if (austria !== undefined) {
+      expect(fitsArea(austria, [9.03, 46.4])).toBe(true);
+      expect(fitsArea(austria, [9.02, 46.4])).toBe(false);
+      expect(fitsArea(austria, [17.67, 49.52])).toBe(true);
+      expect(fitsArea(austria, [17.68, 49.52])).toBe(false);
+    }
   });
 
   it("describes each other system's range", () => {

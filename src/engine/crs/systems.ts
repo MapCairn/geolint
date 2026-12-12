@@ -2,6 +2,7 @@
 // Copyright MapCairn contributors
 import {
   AIRY_1830,
+  BESSEL_1841,
   GRS80,
   inverseLambertConformalConic,
   inverseTransverseMercator,
@@ -213,6 +214,70 @@ const sweref99Tm: CandidateSystem = {
     "an easting around 500,000 and a northing around 6,100,000 to 7,700,000",
 };
 
+const etrsTm35Fin: CandidateSystem = {
+  code: "EPSG:3067",
+  name: "ETRS89 / TM35FIN(E,N)",
+  areaOfUse: [19.08, 58.84, 31.59, 70.09],
+  inverse: (x, y) =>
+    inverseTransverseMercator(
+      {
+        ellipsoid: GRS80,
+        centralMeridian: 27,
+        latitudeOfOrigin: 0,
+        scale: 0.9996,
+        falseEasting: 500000,
+        falseNorthing: 0,
+      },
+      x,
+      y,
+    ),
+  describeRange:
+    "an easting around 500,000 and a northing around 6,600,000 to 7,800,000",
+};
+
+const austriaLambert: CandidateSystem = {
+  code: "EPSG:31287",
+  name: "MGI / Austria Lambert",
+  areaOfUse: [9.53, 46.4, 17.17, 49.02],
+  inverse: (x, y) =>
+    inverseLambertConformalConic(
+      {
+        ellipsoid: BESSEL_1841,
+        firstParallel: 49,
+        secondParallel: 46,
+        latitudeOfOrigin: 47.5,
+        centralMeridian: 13 + 20 / 60,
+        falseEasting: 400000,
+        falseNorthing: 400000,
+      },
+      x,
+      y,
+    ),
+  describeRange:
+    "an easting around 100,000 to 700,000 and a northing around 270,000 to 580,000",
+};
+
+const belgianLambert2008: CandidateSystem = {
+  code: "EPSG:3812",
+  name: "ETRS89 / Belgian Lambert 2008",
+  areaOfUse: [2.5, 49.5, 6.4, 51.51],
+  inverse: (x, y) =>
+    inverseLambertConformalConic(
+      {
+        ellipsoid: GRS80,
+        firstParallel: 49 + 50 / 60,
+        secondParallel: 51 + 10 / 60,
+        latitudeOfOrigin: 50.797815,
+        centralMeridian: 4.35921583333333,
+        falseEasting: 649328,
+        falseNorthing: 665262,
+      },
+      x,
+      y,
+    ),
+  describeRange: "an easting around 650,000 and a northing around 665,000",
+};
+
 /** One zone of the South African Lo system: its EPSG code, central meridian and area of use. */
 interface LoZone {
   readonly code: number;
@@ -285,5 +350,8 @@ export const OTHER_SYSTEMS: readonly CandidateSystem[] = [
   lambert93,
   newZealandTransverseMercator,
   sweref99Tm,
+  etrsTm35Fin,
+  austriaLambert,
+  belgianLambert2008,
   ...LO_ZONES.map(loSystem),
 ];
