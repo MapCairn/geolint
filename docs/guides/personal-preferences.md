@@ -1,16 +1,16 @@
 # Personal preferences for coding agents
 
-[`AGENTS.md`](../../AGENTS.md) holds the rules every contributor and every coding agent follows: the licence, privacy and security rules, the checks, the boundaries and the limits on sub-agents. It does not hold how you like to work. Whether an agent delegates by default, which models it prefers, how terse it is and which tools it reaches for are your choice, so they live in a file only you read.
+[`AGENTS.md`](../../AGENTS.md) holds the rules every contributor and every coding agent follows: the licence, privacy and security rules, the checks, the boundaries and the sub-agent rules (clean-up, briefs, models). It does not hold how you like to work. Whether an agent delegates by default, which models it prefers, how terse it is and which tools it reaches for are your choice, so they live in a file only you read.
 
 ## What goes where
 
-| Belongs in `AGENTS.md` (shared)                                         | Belongs in your own file (personal)                                  |
-| ----------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Tests first, the checks to run                                          | How much to delegate to sub-agents, and when to ask before doing so  |
-| Clean-up after sub-agents: processes and background commands            | How many sub-agents run at once, and which model or tier for a task  |
-| Merge only with the person's own authorisation                          | Opt-in rules for a tool feature, such as a workflow or planning mode |
-| No assistant attribution, no maintainer name, a plain neutral voice     | Tone, length of replies, the language you chat in                    |
-| A model above the most capable tier only when a human has authorised it | Your editor, shell and terminal habits                               |
+| Belongs in `AGENTS.md` (shared)                                         | Belongs in your own file (personal)                                     |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Tests first, the checks to run                                          | How much to delegate to sub-agents, and when to ask before doing so     |
+| Clean-up after sub-agents: processes and background commands            | Which model or tier you prefer for a task, and how much load you accept |
+| Merge only with the person's own authorisation                          | Opt-in rules for a tool feature, such as a workflow or planning mode    |
+| No assistant attribution, no maintainer name, a plain neutral voice     | Tone, length of replies, the language you chat in                       |
+| A model above the most capable tier only when a human has authorised it | Your editor, shell and terminal habits                                  |
 
 Your file can add to the rules, never relax one. A line in it cannot authorise a merge, an exception to "Ask the maintainer first" or a skipped check: those need your own words in the conversation, as `AGENTS.md` says.
 

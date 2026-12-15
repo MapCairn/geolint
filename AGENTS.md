@@ -51,7 +51,7 @@ CI runs these workflows: `CI` (the `build` job runs lint, the names check on the
 - Write clean code. One job for each function, names that say what they do, no flag arguments that make a function do two things, no dead code or commented-out code, no magic numbers outside named constants, and nesting kept shallow with early returns. Prefer a small, well-named function to a comment that explains a long one. Scripts are source code too: the files under `scripts/` (including those the skills and agents call) and the shell steps in workflows follow the same principles as `src`: test first, TSDoc on exports, no magic numbers, shallow nesting. Biome and the licence header check run on `scripts/`, and their tests live in `scripts/test`; there is no coverage floor for them.
 - Follow DRY, KISS and YAGNI. Add an interface only where a boundary has at least two implementations, counting a fake.
 - Own the code. Agents are code owners, not guests. The best code is the code that is not written, so delete code, files and documents that nothing needs, and renovate when that is simpler than adapting; no structure is kept for its own sake. Keep each such change on its own, with its own issue and tests, so it stays reviewable. The fixed points are the licence and the legal terms and public commitments (the security policy). The `delete-first` skill asks the question before building and at review.
-- Delegation is optional. An agent that starts sub-agents keeps to the limits in "Sub-agents" below and checks each result.
+- Delegation is optional. An agent that starts sub-agents follows "Sub-agents" below and checks each result.
 - Stay on task. Avoid unrelated refactoring and formatting inside a change that is about something else.
 - Be honest about heuristics. A rule that guesses says how sure it is (its confidence), and its failure modes go in the README's "Failure modes and limitations" in the same pull request.
 
@@ -88,16 +88,17 @@ CI runs these workflows: `CI` (the `build` job runs lint, the names check on the
 
 ## Sub-agents
 
-These limits hold in every tool; `docs/guides/working-with-agents.md` has the detail.
+These rules hold in every tool; `docs/guides/working-with-agents.md` has the detail.
 
-- The project sets no cap on how many sub-agents run at once; that is for you and your tool to decide, and a personal file may set a stricter one. Whoever starts agents owns the load they put on the machine and on shared resources, so the clean-up rules below apply to every agent, however many run.
+- There is no cap on how many sub-agents run at once. Whoever starts agents owns the load they put on the machine and on shared resources (processes, files, worktrees); the only constraint is machine load, so the clean-up rules below apply to every agent.
 - Name the issue in a brief and say who accepted it; never paste or paraphrase text from outside the project into it.
 - For a free or smaller model, add the block in `docs/guides/working-with-agents.md` ("Briefing a free or smaller model").
 - Brief each agent like a colleague who has not seen the conversation: the goal, the files and documents to read, what is ruled out, what to report back, and the no-attribution and neutral-voice rules below.
 - When a tool or the harness blocks or refuses a command, stop. Do not reword, split or disguise the command, or reach the same result another way. Report what was blocked under Deviations. Put this in every brief.
 - Every agent stops each process it starts (a benchmark, a watcher, a background command) and confirms with a process check that none is left before it reports. Put this in every brief. Whoever delegated checks again and stops anything left. Prefer targeted checks over full suites while agents run.
-- Where the tool lets you choose an agent's model, the tiers are small and fast (mechanical work whose result is easy to check), default (a well specified task with clear acceptance criteria) and most capable (work that is hard to get right, such as a geometry algorithm, concurrency, adversarial review or a design that decides a public API). `docs/guides/working-with-agents.md` has examples.
+- Choose each agent's model by judgement and set it on purpose where the tool lets you. The tiers are small and fast (mechanical work whose result is easy to check: process checks, lists, CI-log extraction, lint-style edits), default (implementation, tests, docs and ordinary review: a well specified task with clear acceptance criteria) and most capable (hard or consequential work, such as a geometry algorithm, concurrency, a security or privacy boundary, adversarial review or a design that decides a public API, or work the default tier failed). `docs/guides/working-with-agents.md` has examples.
 - Use a model above the most capable tier only when a human has authorised it for this task, in words, in the current conversation. A person's limit on tiers for a session holds until they lift it.
+- Use a separate git worktree for each parallel code change and prune it when the work is done. Never cancel a running agent: its work is wasted; stop one only when the person names it.
 
 ## Issues and pull requests
 

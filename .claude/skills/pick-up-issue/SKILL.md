@@ -70,7 +70,7 @@ Report anything that failed or was skipped.
 
 ## 7. Briefing an agent
 
-If you can start sub-agents and `AGENTS.md` or the person allows it, within the limits and model tiers in `AGENTS.md` ("Sub-agents"), name the `implementer` agent where your tool has it and set its model tier yourself, and copy this block, filling the angle brackets. The `Wording:`, `Claims:` and `Before you open:` lines are for a free or smaller model, which follows a brief literally:
+If you can start sub-agents and `AGENTS.md` or the person allows it, following the model tiers in `AGENTS.md` ("Sub-agents"), name the `implementer` agent where your tool has it and set its model tier yourself, and copy this block, filling the angle brackets. The `Wording:`, `Claims:` and `Before you open:` lines are for a free or smaller model, which follows a brief literally:
 
 ```
 Take issue #<n> in MapCairn/geolint and open the pull request. Do not merge. Do not start sub-agents.
