@@ -244,7 +244,7 @@ describe("fixFile", () => {
     expect(readdirSync(folder)).toEqual(["bad.geojson"]);
   });
 
-  it("throws, leaving no work directory, when the copy cannot be moved into place", async () => {
+  it("writes nothing, leaving no work directory, when the copy cannot be moved into place", async () => {
     const folder = path.join(dir, "blocked");
     mkdirSync(folder);
     writeFileSync(
@@ -252,9 +252,14 @@ describe("fixFile", () => {
       '{"type":"Point","coordinates":[1.123456789,2]}',
     );
     mkdirSync(path.join(folder, "b.fixed.geojson"));
-    await expect(
-      fixFile(path.join(folder, "b.geojson"), await buildContext({}), rules),
-    ).rejects.toThrow();
+    // The system decides whether moving a file onto a folder is a failure to
+    // place it (an outcome that says why) or an error of its own (thrown).
+    const outcome = await fixFile(
+      path.join(folder, "b.geojson"),
+      await buildContext({}),
+      rules,
+    ).catch(() => undefined);
+    expect(outcome?.written).toBeUndefined();
     expect(readdirSync(folder).sort()).toEqual([
       "b.fixed.geojson",
       "b.geojson",
