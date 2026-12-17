@@ -305,6 +305,21 @@ function resolve(root: TrieNode, pointer: string): Place | undefined {
   return best;
 }
 
+/** The places found for the pointers, once the scanner has been fed what there is to read. */
+function placesOf(
+  root: TrieNode,
+  pointers: ReadonlySet<string>,
+): Map<string, Place> {
+  const found = new Map<string, Place>();
+  for (const pointer of pointers) {
+    const place = resolve(root, pointer);
+    if (place !== undefined) {
+      found.set(pointer, place);
+    }
+  }
+  return found;
+}
+
 /**
  * Finds where in a JSON text each of the RFC 6901 pointers points: the line and
  * column of the first byte of the value, counting lines by `\n` and columns in
@@ -330,12 +345,17 @@ export async function locatePointers(
       }
     }
   }
-  const found = new Map<string, Place>();
-  for (const pointer of pointers) {
-    const place = resolve(root, pointer);
-    if (place !== undefined) {
-      found.set(pointer, place);
-    }
+  return placesOf(root, pointers);
+}
+
+/** `locatePointers` for a text already in memory, with no stream to await. */
+export function locatePointersIn(
+  bytes: Uint8Array,
+  pointers: ReadonlySet<string>,
+): Map<string, Place> {
+  const { root, wanted } = buildTrie(pointers);
+  if (wanted > 0) {
+    new Scanner(root, wanted).feed(bytes);
   }
-  return found;
+  return placesOf(root, pointers);
 }

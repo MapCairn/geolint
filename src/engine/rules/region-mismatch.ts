@@ -8,6 +8,7 @@ import {
   listRegions,
   regionLookup,
 } from "./coordinate-order.js";
+import { makeFinding } from "./finding.js";
 import { eachPosition, samplePositions } from "./positionSample.js";
 
 /**
@@ -136,15 +137,11 @@ function check(feature: unknown, context: RuleContext): Finding[] {
     return [];
   }
   return [
-    {
-      ruleId: "region-mismatch",
-      severity: "warning",
-      confidence: "medium",
+    makeFinding(regionMismatchRule, {
       path: populated.pointer,
       message: `${subject(count, checked)} outside ${listRegions(lookup.regions)}, even allowing for a coarse coastline, so the feature may belong to another place.`,
-      fixable: false,
       data: { regions: lookup.regions, positions: count, checked },
-    },
+    }),
   ];
 }
 

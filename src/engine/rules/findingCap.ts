@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
 import { geometryPointer } from "../geometry/walk.js";
-import type { Finding, Rule, Severity } from "../types.js";
+import type { Finding, Severity } from "../types.js";
+import { makeFinding, type RuleFacts } from "./finding.js";
 
 /**
  * The most findings one rule reports for one feature before it counts the rest.
@@ -9,9 +10,6 @@ import type { Finding, Rule, Severity } from "../types.js";
  * with a line for each would be too long to read and too large to hold.
  */
 export const MAX_FINDINGS_PER_FEATURE = 20;
-
-/** The parts of a rule the closing finding borrows. */
-type RuleFacts = Pick<Rule, "id" | "confidence">;
 
 const SEVERITY_RANK: Readonly<Record<Severity, number>> = {
   info: 0,
@@ -52,6 +50,14 @@ export class FindingCap {
   }
 
   /**
+   * Keeps a finding that is built already, or counts it. For a rule that makes
+   * one finding for each geometry, where holding off the build saves nothing.
+   */
+  push(finding: Finding): void {
+    this.add(finding.severity, () => finding);
+  }
+
+  /**
    * The kept findings, then, when any were left out, one more at the feature's
    * geometry that says how many. Its severity is the worst of the ones left out.
    */
@@ -62,31 +68,13 @@ export class FindingCap {
     const many = this.dropped !== 1;
     return [
       ...this.kept,
-      {
-        ruleId: this.rule.id,
+      makeFinding(this.rule, {
         severity: this.worstDropped,
-        confidence: this.rule.confidence,
         path: geometryPointer(this.feature),
         message: `${this.dropped} more ${many ? "findings" : "finding"} from the ${this.rule.id} rule in this feature ${many ? "are" : "is"} not shown.`,
         fixable: false,
         data: { suppressed: this.dropped },
-      },
+      }),
     ];
   }
-}
-
-/**
- * Caps findings that were built already (see `FindingCap`): the first
- * `MAX_FINDINGS_PER_FEATURE`, then one finding that counts the rest.
- */
-export function capFindings(
-  findings: readonly Finding[],
-  rule: RuleFacts,
-  feature: unknown,
-): Finding[] {
-  const cap = new FindingCap(rule, feature);
-  for (const finding of findings) {
-    cap.add(finding.severity, () => finding);
-  }
-  return cap.result();
 }

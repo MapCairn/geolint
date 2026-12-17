@@ -1,71 +1,37 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
+import { GEOMETRY_TYPES } from "../geometry/geometryTypes.js";
 import { MAX_COLLECTION_DEPTH } from "../geometry/walk.js";
 import { isFiniteNumber, isObject, pointer } from "../json.js";
 import type { DocumentInfo, Finding, Rule, Severity } from "../types.js";
-
-/** How many problems are reported for one feature before the rest are counted. */
-export const MAX_PROBLEMS_PER_FEATURE = 20;
+import {
+  BBOX_LENGTHS,
+  MIN_LINE_POSITIONS,
+  MIN_RING_POSITIONS,
+} from "./constants.js";
+import { makeFinding } from "./finding.js";
+import { FindingCap } from "./findingCap.js";
 
 const ROOT_TYPES: ReadonlySet<string> = new Set([
   "FeatureCollection",
   "Feature",
-  "Point",
-  "MultiPoint",
-  "LineString",
-  "MultiLineString",
-  "Polygon",
-  "MultiPolygon",
-  "GeometryCollection",
+  ...GEOMETRY_TYPES,
 ]);
 
-/** The fewest positions a line, and a polygon ring, may have (RFC 7946, sections 3.1.4 and 3.1.6). */
-const MIN_LINE_POSITIONS = 2;
-const MIN_RING_POSITIONS = 4;
 /** Longitude, latitude, and an optional altitude. */
 const MAX_POSITION_ELEMENTS = 3;
 const MIN_POSITION_ELEMENTS = 2;
-/** A bounding box has 2n numbers for n dimensions: two or three. */
-const BBOX_LENGTHS: readonly number[] = [4, 6];
 
-/** Collects findings up to a cap, then only counts what it drops. */
-class Problems {
-  private readonly found: Finding[] = [];
-  private dropped = 0;
-
-  add(path: string, message: string, severity: Severity = "error"): void {
-    if (this.found.length >= MAX_PROBLEMS_PER_FEATURE) {
-      this.dropped += 1;
-      return;
-    }
-    this.found.push({
-      ruleId: "structure",
-      severity,
-      confidence: "high",
-      path,
-      message,
-      fixable: false,
-    });
-  }
-
-  /** The findings, with one last finding that counts the ones left out. */
-  result(): Finding[] {
-    if (this.dropped === 0) {
-      return this.found;
-    }
-    return [
-      ...this.found,
-      {
-        ruleId: "structure",
-        severity: "error",
-        confidence: "high",
-        path: "",
-        message: `${this.dropped} more structure problems in this feature are not shown.`,
-        fixable: false,
-        data: { suppressed: this.dropped },
-      },
-    ];
-  }
+/** Reports a problem of the `structure` rule at `path`, as an error unless `severity` says otherwise. */
+function report(
+  found: FindingCap,
+  path: string,
+  message: string,
+  severity: Severity = "error",
+): void {
+  found.add(severity, () =>
+    makeFinding(structureRule, { severity, path, message }),
+  );
 }
 
 function describe(value: unknown): string {
@@ -146,9 +112,10 @@ function positionProblem(value: unknown): PositionProblem | undefined {
 function reportPosition(
   problem: PositionProblem,
   path: string,
-  problems: Problems,
+  problems: FindingCap,
 ): void {
-  problems.add(
+  report(
+    problems,
     problem.element === undefined ? path : pointer(path, problem.element),
     problem.message,
     problem.severity,
@@ -160,17 +127,19 @@ function checkRun(
   path: string,
   least: number,
   what: string,
-  problems: Problems,
+  problems: FindingCap,
 ): void {
   if (!Array.isArray(value)) {
-    problems.add(
+    report(
+      problems,
       path,
       `${what} must be an array of positions, not ${describe(value)}.`,
     );
     return;
   }
   if (value.length < least) {
-    problems.add(
+    report(
+      problems,
       path,
       `${what} needs at least ${least} positions, but has ${value.length}.`,
     );
@@ -187,11 +156,11 @@ function checkArrayOf(
   value: unknown,
   path: string,
   what: string,
-  problems: Problems,
+  problems: FindingCap,
   checkMember: (member: unknown, memberPath: string) => void,
 ): void {
   if (!Array.isArray(value)) {
-    problems.add(path, `${what} must be an array, not ${describe(value)}.`);
+    report(problems, path, `${what} must be an array, not ${describe(value)}.`);
     return;
   }
   value.forEach((member: unknown, index: number) => {
@@ -199,7 +168,11 @@ function checkArrayOf(
   });
 }
 
-function checkPolygon(value: unknown, path: string, problems: Problems): void {
+function checkPolygon(
+  value: unknown,
+  path: string,
+  problems: FindingCap,
+): void {
   checkArrayOf(
     value,
     path,
@@ -215,7 +188,7 @@ function checkCoordinates(
   type: string,
   coordinates: unknown,
   path: string,
-  problems: Problems,
+  problems: FindingCap,
 ): void {
   switch (type) {
     case "Point": {
@@ -258,13 +231,13 @@ function checkCoordinates(
   }
 }
 
-function checkBbox(value: unknown, path: string, problems: Problems): void {
+function checkBbox(value: unknown, path: string, problems: FindingCap): void {
   const valid =
     Array.isArray(value) &&
     BBOX_LENGTHS.includes(value.length) &&
     value.every(isFiniteNumber);
   if (!valid) {
-    problems.add(path, "A bbox must be an array of four or six numbers.");
+    report(problems, path, "A bbox must be an array of four or six numbers.");
   }
 }
 
@@ -272,10 +245,11 @@ function checkGeometry(
   geometry: unknown,
   path: string,
   depth: number,
-  problems: Problems,
+  problems: FindingCap,
 ): void {
   if (!isObject(geometry)) {
-    problems.add(
+    report(
+      problems,
       path,
       `A geometry must be an object, not ${describe(geometry)}.`,
     );
@@ -287,7 +261,11 @@ function checkGeometry(
   }
   if (type === "GeometryCollection") {
     if (depth >= MAX_COLLECTION_DEPTH) {
-      problems.add(path, "GeometryCollections are nested too deeply to check.");
+      report(
+        problems,
+        path,
+        "GeometryCollections are nested too deeply to check.",
+      );
       return;
     }
     checkArrayOf(
@@ -302,18 +280,16 @@ function checkGeometry(
     return;
   }
   if (typeof type !== "string") {
-    problems.add(
+    report(
+      problems,
       pointer(path, "type"),
       "A geometry needs a type member that is a string.",
     );
     return;
   }
-  if (
-    !ROOT_TYPES.has(type) ||
-    type === "Feature" ||
-    type === "FeatureCollection"
-  ) {
-    problems.add(
+  if (!GEOMETRY_TYPES.has(type)) {
+    report(
+      problems,
       pointer(path, "type"),
       `${JSON.stringify(type)} is not a geometry type. Use Point, MultiPoint, LineString, MultiLineString, Polygon, MultiPolygon or GeometryCollection.`,
     );
@@ -329,15 +305,17 @@ function checkGeometry(
 
 function checkMembers(
   feature: Record<string, unknown>,
-  problems: Problems,
+  problems: FindingCap,
 ): void {
   if (!("properties" in feature)) {
-    problems.add(
+    report(
+      problems,
       "",
       "A Feature needs a properties member (an object, or null).",
     );
   } else if (feature.properties !== null && !isObject(feature.properties)) {
-    problems.add(
+    report(
+      problems,
       "/properties",
       `properties must be an object or null, not ${describe(feature.properties)}.`,
     );
@@ -347,29 +325,35 @@ function checkMembers(
     typeof feature.id !== "string" &&
     !isFiniteNumber(feature.id)
   ) {
-    problems.add("/id", "A Feature id must be a string or a number.");
+    report(problems, "/id", "A Feature id must be a string or a number.");
   }
   if ("bbox" in feature) {
     checkBbox(feature.bbox, "/bbox", problems);
   }
 }
 
-function checkFeatureShape(feature: unknown, problems: Problems): void {
+function checkFeatureShape(feature: unknown, problems: FindingCap): void {
   if (!isObject(feature)) {
-    problems.add("", `A feature must be an object, not ${describe(feature)}.`);
+    report(
+      problems,
+      "",
+      `A feature must be an object, not ${describe(feature)}.`,
+    );
     return;
   }
   if (feature.type !== "Feature") {
     const found =
       typeof feature.type === "string" ? feature.type : describe(feature.type);
-    problems.add(
+    report(
+      problems,
       "/type",
       `A feature's type must be "Feature", not ${JSON.stringify(found)}. A bare geometry has to be wrapped in a Feature.`,
     );
     return;
   }
   if (!("geometry" in feature)) {
-    problems.add(
+    report(
+      problems,
       "",
       "A Feature needs a geometry member (an object, or null for no location).",
     );
@@ -380,20 +364,13 @@ function checkFeatureShape(feature: unknown, problems: Problems): void {
 }
 
 function check(feature: unknown): Finding[] {
-  const problems = new Problems();
+  const problems = new FindingCap(structureRule, feature);
   checkFeatureShape(feature, problems);
   return problems.result();
 }
 
 function documentFinding(path: string, message: string): Finding {
-  return {
-    ruleId: "structure",
-    severity: "error",
-    confidence: "high",
-    path,
-    message,
-    fixable: false,
-  };
+  return makeFinding(structureRule, { path, message });
 }
 
 /** The first thing wrong with the root's own shape, as a list of at most one finding. */

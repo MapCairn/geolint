@@ -58,7 +58,35 @@ describe("linting newline-delimited input", () => {
         ["2", 3],
       ]),
     );
-    expect(actual.findings.every((f) => f.column === 1)).toBe(true);
+  });
+
+  it("places each finding at the value inside its line", async () => {
+    const actual = await lintText(lines, { reader: ndjsonReader });
+    const winding = actual.findings.find((f) => f.ruleId === "winding-order");
+    expect(winding?.path).toBe("/features/1/geometry/coordinates/0");
+    expect([winding?.line, winding?.column]).toEqual([
+      2,
+      (lines.split("\n")[1] ?? "").indexOf("[[[") + 2,
+    ]);
+  });
+
+  it("places a finding about a member at that member's value", async () => {
+    const report = await lintText('{"type":"Point","coordinates":[1,2]}\n', {
+      reader: ndjsonReader,
+    });
+    expect(report.findings.map((f) => [f.path, f.line, f.column])).toEqual([
+      ["/features/0/type", 1, 9],
+    ]);
+  });
+
+  it("counts the column from the start of a line that has leading white space and a byte order mark", async () => {
+    const line = JSON.stringify(features[1]);
+    const report = await lintText(`\ufeff  ${line}\n`, {
+      reader: ndjsonReader,
+    });
+    expect(report.findings.map((f) => [f.line, f.column])).toEqual([
+      [1, 2 + line.indexOf("[[[") + 2],
+    ]);
   });
 
   it("gives the same findings for a text sequence", async () => {
@@ -68,6 +96,20 @@ describe("linting newline-delimited input", () => {
     const expected = await lintText(collection);
     const actual = await lintText(sequence, { reader: geoJsonSequenceReader });
     expect(bare(actual)).toEqual(bare(expected));
+  });
+
+  it("places a finding inside a record that runs over several lines", async () => {
+    const record = JSON.stringify(features[1], null, 1);
+    const report = await lintText(`${RS}${record}\n`, {
+      reader: geoJsonSequenceReader,
+    });
+    const rows = record.split("\n");
+    const row = rows.findIndex((text) => text.includes('"coordinates": [')) + 1;
+    const finding = report.findings.find((f) => f.ruleId === "winding-order");
+    expect([finding?.line, finding?.column]).toEqual([
+      row + 1,
+      (rows[row] ?? "").indexOf("[") + 1,
+    ]);
   });
 
   it("reads an empty input as a collection with no features", async () => {

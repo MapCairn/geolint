@@ -8,7 +8,8 @@ import {
 } from "../crs/systems.js";
 import { leafGeometries, matchingPositions } from "../geometry/walk.js";
 import type { Finding, Rule, RuleContext } from "../types.js";
-import { capFindings } from "./findingCap.js";
+import { makeFinding } from "./finding.js";
+import { FindingCap } from "./findingCap.js";
 
 /** The valid range of latitude, in degrees. */
 const LATITUDE_LIMIT = 90;
@@ -201,13 +202,14 @@ function describeCandidates(
 }
 
 function check(feature: unknown, context: RuleContext): Finding[] {
-  const found = leafGeometries(feature).flatMap((leaf) => {
+  const found = new FindingCap(projectedCoordsRule, feature);
+  for (const leaf of leafGeometries(feature)) {
     const { positions: projected, first } = matchingPositions(
       leaf,
       isProjected,
     );
     if (first === undefined) {
-      return [];
+      continue;
     }
     const points = sample(projected, SAMPLE_SIZE);
     const candidates = (
@@ -216,14 +218,10 @@ function check(feature: unknown, context: RuleContext): Finding[] {
         : candidatesWithoutRegion(points)
     ).slice(0, MAX_CANDIDATES);
     const command = reprojectionCommand(candidates);
-    return [
-      {
-        ruleId: "projected-coords",
-        severity: "error",
-        confidence: "high",
+    found.push(
+      makeFinding(projectedCoordsRule, {
         path: first.pointer,
         message: `${projected.length === 1 ? "A position is" : `${projected.length} positions are`} outside the range of longitude (-180 to 180) and latitude (-90 to 90), so the coordinates are probably projected and not WGS 84. ${describeCandidates(candidates, context.regions, command)}`,
-        fixable: false,
         data: {
           count: projected.length,
           candidates: candidates.map(({ code, name, reason }) => ({
@@ -233,10 +231,10 @@ function check(feature: unknown, context: RuleContext): Finding[] {
           })),
           ...(command === undefined ? {} : { command }),
         },
-      } satisfies Finding,
-    ];
-  });
-  return capFindings(found, projectedCoordsRule, feature);
+      }),
+    );
+  }
+  return found.result();
 }
 
 /** Reports coordinates outside longitude and latitude range, and names the projected systems they most likely come from. */

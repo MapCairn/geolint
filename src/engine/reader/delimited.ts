@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
+import { locatePointersIn, type Place } from "../locate.js";
 import type {
   DocumentInfo,
   InputError,
@@ -37,6 +38,7 @@ interface Span {
 
 /** A span that holds text: the piece that is one JSON value, and where its text starts. */
 interface Piece {
+  /** The text, from its first character that is not white space. */
   readonly bytes: Uint8Array;
   /** The byte offset of its first character that is not white space. */
   readonly offset: number;
@@ -155,7 +157,7 @@ async function* piecesOf(
       const lead = bytes.subarray(0, start);
       const lastLineFeed = lead.lastIndexOf(LINE_FEED);
       yield {
-        bytes,
+        bytes: bytes.subarray(start),
         offset: span.offset + skipped + start,
         line: line + countLineFeeds(lead),
         column:
@@ -168,6 +170,30 @@ async function* piecesOf(
     line += countLineFeeds(bytes) + endsLine;
     beforeFirstDelimiter = false;
   }
+}
+
+/**
+ * Where pointers into a record are in the input: the places in the record's
+ * text, moved by the line and column the text starts at.
+ */
+function locateInRecord(
+  record: Piece,
+): (pointers: ReadonlySet<string>) => Map<string, Place> {
+  const start: Place = { line: record.line, column: record.column };
+  return (pointers) => {
+    const places = locatePointersIn(record.bytes, pointers);
+    for (const [pointer, place] of places) {
+      places.set(pointer, shifted(place, start));
+    }
+    return places;
+  };
+}
+
+/** A place counted from the start of a text, as a place in the input the text starts at `origin` in. */
+function shifted(place: Place, origin: Place): Place {
+  return place.line === 1
+    ? { line: origin.line, column: origin.column + place.column - 1 }
+    : { line: origin.line + place.line - 1, column: place.column };
 }
 
 /** Parses each record and yields it as a feature, stopping at the first problem. */
@@ -198,6 +224,7 @@ async function* featuresOf(
       value: parsed.value,
       toDocumentPointer: (relative) => `/features/${featureIndex}${relative}`,
       place: { line: record.line, column: record.column },
+      locate: locateInRecord(record),
     };
   }
 }
@@ -231,8 +258,8 @@ function readerFor(layout: Layout): Reader {
  * Blank lines are skipped. A line that is not a Feature (a bare geometry, an
  * array) goes to the rules as it is, and `structure` reports it. Findings use
  * the pointers of the equivalent FeatureCollection (`/features/<n>/...`, where
- * n counts the values and not the lines) and carry the line the feature starts
- * on. A line that is not JSON ends the read with an input error that names it.
+ * n counts the values and not the lines) and carry the line and column of the
+ * value they are about. A line that is not JSON ends the read with an input error that names it.
  * Memory follows the longest line.
  */
 export const ndjsonReader: Reader = readerFor({

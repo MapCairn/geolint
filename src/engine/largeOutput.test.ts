@@ -14,6 +14,7 @@ import type { Finding, Rule } from "./types.js";
 /** The longest string V8 allows, in characters (`buffer.constants.MAX_STRING_LENGTH` on Node 24). */
 const MAX_STRING_LENGTH = 536_870_888;
 const MORE_THAN_A_STRING_HOLDS = 700_000;
+/** The tests build reports larger than a string can hold and assert on their length, not their speed; the timeout leaves room for a busy machine. */
 const SLOW_TEST_MS = 120_000;
 
 const RULES: readonly Rule[] = [

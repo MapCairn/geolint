@@ -66,10 +66,9 @@ describe("deprecated-crs-member", () => {
         }),
       )[0]?.data,
     ).toEqual({ crs: "http://x/y.prj" });
-    expect(check(feature(null, { crs: {} }))[0]).toMatchObject({
-      severity: "warning",
-      data: undefined,
-    });
+    const bare = check(feature(null, { crs: {} }))[0];
+    expect(bare).toMatchObject({ severity: "warning" });
+    expect(bare?.data).toBeUndefined();
     expect(check(feature(null, { crs: null }))[0]?.severity).toBe("info");
     expect(
       check(feature(null, { crs: { properties: { name: 4 } } }))[0]?.severity,

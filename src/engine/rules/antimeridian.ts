@@ -9,10 +9,10 @@ import {
 } from "../geometry/walk.js";
 import { pointer } from "../json.js";
 import type { Finding, Rule } from "../types.js";
-import { capFindings } from "./findingCap.js";
+import { ANTIMERIDIAN_JUMP_DEGREES } from "./constants.js";
+import { makeFinding } from "./finding.js";
+import { FindingCap } from "./findingCap.js";
 
-/** A step between consecutive positions that is longer than this in longitude went the long way round. */
-const JUMP_DEGREES = 180;
 /** The full turn of longitude. A step of exactly this much along one latitude does not move at all. */
 const FULL_TURN = 360;
 /** Beyond this latitude (in magnitude) the meridians meet, so a long step in longitude is a step along the pole. */
@@ -46,18 +46,16 @@ function jumps(leaf: LeafGeometry): Finding[] {
         Math.abs(from[1] as number) >= POLAR_LATITUDE &&
         Math.abs(to[1] as number) >= POLAR_LATITUDE;
       const sameMeridian = step === FULL_TURN && from[1] === to[1];
-      if (step <= JUMP_DEGREES || polar || sameMeridian) {
+      if (step <= ANTIMERIDIAN_JUMP_DEGREES || polar || sameMeridian) {
         continue;
       }
-      found.push({
-        ruleId: "antimeridian",
-        severity: "warning",
-        confidence: "medium",
-        path: pointer(run.pointer, i),
-        message: `The longitude jumps from ${format(from[0] as number)} to ${format(to[0] as number)}, which crosses the antimeridian the long way round. Split the shape at 180 degrees, as RFC 7946 section 3.1.9 says.`,
-        fixable: false,
-        data: { from: [from[0], from[1]], to: [to[0], to[1]], step },
-      });
+      found.push(
+        makeFinding(antimeridianRule, {
+          path: pointer(run.pointer, i),
+          message: `The longitude jumps from ${format(from[0] as number)} to ${format(to[0] as number)}, which crosses the antimeridian the long way round. Split the shape at 180 degrees, as RFC 7946 section 3.1.9 says.`,
+          data: { from: [from[0], from[1]], to: [to[0], to[1]], step },
+        }),
+      );
       if (found.length >= MAX_JUMPS_PER_GEOMETRY) {
         return found;
       }
@@ -79,27 +77,22 @@ function unwrapped(leaf: LeafGeometry): Finding[] {
     return [];
   }
   return [
-    {
-      ruleId: "antimeridian",
-      severity: "warning",
-      confidence: "medium",
+    makeFinding(antimeridianRule, {
       path: first.pointer,
       message: `${hits.length === 1 ? "A longitude is" : `${hits.length} longitudes are`} beyond 180 degrees (${format(first.position[0] as number)}). That is either a 0 to 360 scale or a shape drawn straight across the antimeridian; GeoJSON wants longitudes from -180 to 180, with the shape split at 180.`,
-      fixable: false,
       data: { count: hits.length },
-    },
+    }),
   ];
 }
 
 function check(feature: unknown): Finding[] {
-  return capFindings(
-    leafGeometries(feature).flatMap((leaf) => [
-      ...jumps(leaf),
-      ...unwrapped(leaf),
-    ]),
-    antimeridianRule,
-    feature,
-  );
+  const found = new FindingCap(antimeridianRule, feature);
+  for (const leaf of leafGeometries(feature)) {
+    for (const finding of [...jumps(leaf), ...unwrapped(leaf)]) {
+      found.push(finding);
+    }
+  }
+  return found.result();
 }
 
 /** Reports shapes that cross the antimeridian without being split, and longitudes beyond plus or minus 180. */

@@ -34,3 +34,12 @@ export function isInputFormat(name: string): name is InputFormat {
 export function inputFormatOf(file: string): InputFormat {
   return FORMAT_BY_EXTENSION[path.extname(file).toLowerCase()] ?? "geojson";
 }
+
+/** The extension of a plain GeoJSON document, which `FORMAT_BY_EXTENSION` leaves to the default. */
+const GEOJSON_EXTENSION = ".geojson";
+
+/** Whether the extension of `file` names a format geolint reads, so a directory input includes the file. */
+export function isReadableByExtension(file: string): boolean {
+  const extension = path.extname(file).toLowerCase();
+  return extension === GEOJSON_EXTENSION || extension in FORMAT_BY_EXTENSION;
+}

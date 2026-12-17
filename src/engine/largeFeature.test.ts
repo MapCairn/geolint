@@ -6,6 +6,9 @@ import { lintText } from "./lint.js";
 import { MAX_FINDINGS_PER_FEATURE } from "./rules/findingCap.js";
 import { rules } from "./rules/index.js";
 
+/** The two tests lint and repair 200,000 parts; they assert behaviour, not speed, so the timeout only leaves room for coverage instrumentation on a busy machine. */
+const TEST_TIMEOUT_MS = 120_000;
+
 /** More findings than `push(...findings)` can pass as arguments (the limit is about 125,000). */
 const PARTS = 200_000;
 
@@ -19,7 +22,7 @@ const windingFindings = (report: Awaited<ReturnType<typeof lintText>>) =>
 
 describe("a feature with 200,000 problems", () => {
   it("is linted without an error, and reports the cap and the count of the rest", {
-    timeout: 120_000,
+    timeout: TEST_TIMEOUT_MS,
   }, async () => {
     const report = await lintText(feature);
     expect(report.inputError).toBeUndefined();
@@ -33,7 +36,7 @@ describe("a feature with 200,000 problems", () => {
   });
 
   it("is still repaired in every part, so the fixed feature has no winding finding", {
-    timeout: 120_000,
+    timeout: TEST_TIMEOUT_MS,
   }, async () => {
     const fixed = fixFeature(
       JSON.parse(feature),

@@ -696,7 +696,16 @@
       "PowerShell(pnpm * npm author *)",
       "PowerShell(pnpm * npm author)",
       "PowerShell(pnpm * npm ogr *)",
-      "PowerShell(pnpm * npm ogr)"
+      "PowerShell(pnpm * npm ogr)",
+      "Read(//**/.env)",
+      "Read(//**/.env.*)",
+      "Read(//**/.npmrc)",
+      "Read(~/.ssh/**)",
+      "Read(~/.git-credentials)",
+      "Read(~/.netrc)",
+      "Read(~/_netrc)",
+      "Read(~/.config/gh/**)",
+      "Read(~/AppData/Roaming/GitHub CLI/**)"
     ],
     "allow": [
       "Bash(gh api *pending_deployments*)",

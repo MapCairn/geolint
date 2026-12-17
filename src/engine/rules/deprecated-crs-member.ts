@@ -2,6 +2,7 @@
 // Copyright MapCairn contributors
 import { isObject } from "../json.js";
 import type { DocumentInfo, Finding, Rule } from "../types.js";
+import { makeFinding } from "./finding.js";
 
 /** The names a legacy `crs` member uses for WGS 84, the only system RFC 7946 allows. */
 const WGS84_NAME = /(^|:)(EPSG:{1,2}4326|CRS84|OGC:1\.3:CRS84)$/i;
@@ -30,15 +31,12 @@ function crsFinding(crs: unknown, path: string): Finding {
   const message = harmless
     ? `The crs member${named} was removed from GeoJSON by RFC 7946, which fixes the system as WGS 84. Remove it.`
     : `The crs member${named} was removed from GeoJSON by RFC 7946, which fixes the system as WGS 84. If the coordinates are not in WGS 84 they will be read wrongly: reproject them and remove the member.`;
-  return {
-    ruleId: "deprecated-crs-member",
+  return makeFinding(deprecatedCrsMemberRule, {
     severity: harmless ? "info" : "warning",
-    confidence: "high",
     path,
     message,
-    fixable: false,
     data: name === undefined ? undefined : { crs: name },
-  };
+  });
 }
 
 function checkFeature(feature: unknown): Finding[] {
