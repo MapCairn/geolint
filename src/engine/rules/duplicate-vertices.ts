@@ -3,18 +3,16 @@
 import type { Position } from "../geometry/predicates.js";
 import { leafGeometries, linesOf, ringsOf } from "../geometry/walk.js";
 import { pointer } from "../json.js";
-import type { Finding, Rule } from "../types.js";
+import type { Rule } from "../types.js";
+import { MIN_LINE_POSITIONS, MIN_RING_POSITIONS } from "./constants.js";
+import { makeFinding } from "./finding.js";
 import { FindingCap } from "./findingCap.js";
 import {
   fixLeaves,
   identicalPositions,
-  MIN_LINE_POSITIONS,
-  MIN_RING_POSITIONS,
   mapRuns,
   type RunKind,
 } from "./fixSupport.js";
-
-const RULE_ID = "duplicate-vertices";
 
 const MINIMUM_POSITIONS: Readonly<Record<RunKind, number>> = {
   line: MIN_LINE_POSITIONS,
@@ -91,7 +89,7 @@ function messageFor(count: number): string {
  * and the rest are counted, but the fix removes every repeat.
  */
 export const duplicateVerticesRule: Rule = {
-  id: RULE_ID,
+  id: "duplicate-vertices",
   severity: "warning",
   confidence: "high",
   summary: "A line or ring repeats a position straight after itself.",
@@ -108,12 +106,8 @@ export const duplicateVerticesRule: Rule = {
       for (const { run, kind } of runs) {
         const fixable = canRemoveRepeats(run.positions, kind);
         for (const { index, count } of repeatsIn(run.positions)) {
-          found.add(
-            "warning",
-            (): Finding => ({
-              ruleId: RULE_ID,
-              severity: "warning",
-              confidence: "high",
+          found.add("warning", () =>
+            makeFinding(duplicateVerticesRule, {
               path: pointer(run.pointer, index),
               message: messageFor(count),
               fixable,

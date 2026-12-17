@@ -11,12 +11,9 @@ import {
 import { leafGeometries, type RingRef, ringsOf } from "../geometry/walk.js";
 import { pointer } from "../json.js";
 import type { Finding, Rule } from "../types.js";
+import { MIN_RING_POSITIONS } from "./constants.js";
+import { makeFinding } from "./finding.js";
 import { FindingCap } from "./findingCap.js";
-
-const RULE_ID = "self-intersection";
-
-/** A ring needs a start, three more positions and a close to enclose anything; fewer is for the `structure` rule. */
-const MIN_RING_POSITIONS = 4;
 
 /** How many intersections one ring, or the crossings between a polygon's rings, may report. */
 const MAX_REPORTED = 10;
@@ -66,20 +63,17 @@ function describe(spot: Spot): string {
 }
 
 function toFinding(path: string, spot: Spot, note: string): Finding {
-  return {
-    ruleId: RULE_ID,
+  return makeFinding(selfIntersectionRule, {
     severity: spot.kind === "cross" ? "error" : "warning",
-    confidence: "high",
     path,
     message: `${describe(spot)}${note}`,
-    fixable: false,
     data: {
       point: [...spot.point],
       kind: spot.kind,
       edges: [...spot.edges],
       ...(spot.rings === undefined ? {} : { rings: [...spot.rings] }),
     },
-  };
+  });
 }
 
 function spotKey(spot: Spot): string {
@@ -288,7 +282,7 @@ function checkPolygon(rings: readonly RingRef[]): Finding[] {
  * repairing first.
  */
 export const selfIntersectionRule: Rule = {
-  id: RULE_ID,
+  id: "self-intersection",
   severity: "error",
   confidence: "high",
   summary:

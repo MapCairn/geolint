@@ -2,14 +2,15 @@
 // Copyright MapCairn contributors
 import { describe, expect, it } from "vitest";
 import type { Finding, Rule, RuleContext } from "../types.js";
-import {
-  capFindings,
-  FindingCap,
-  MAX_FINDINGS_PER_FEATURE,
-} from "./findingCap.js";
+import { FindingCap, MAX_FINDINGS_PER_FEATURE } from "./findingCap.js";
 import { rules } from "./index.js";
 
-const FACTS = { id: "sample-rule", confidence: "medium" } as const;
+const FACTS = {
+  id: "sample-rule",
+  severity: "warning",
+  confidence: "medium",
+  fixable: false,
+} as const;
 const FEATURE = { type: "Feature", properties: {}, geometry: null };
 
 const finding = (index: number, severity: Finding["severity"]): Finding => ({
@@ -90,21 +91,32 @@ describe("FindingCap", () => {
   });
 });
 
-describe("capFindings", () => {
-  it("returns findings that are within the cap as they are", () => {
+describe("FindingCap.push", () => {
+  it("keeps findings that are within the cap as they are", () => {
     const found = [finding(0, "info"), finding(1, "error")];
-    expect(capFindings(found, FACTS, FEATURE)).toEqual(found);
+    const cap = new FindingCap(FACTS, FEATURE);
+    for (const entry of found) {
+      cap.push(entry);
+    }
+    expect(cap.result()).toEqual(found);
   });
 
-  it("keeps the first findings and counts the rest", () => {
+  it("keeps the first findings, counts the rest and reports the worst severity left out", () => {
     const found = Array.from({ length: 45 }, (_, index) =>
-      finding(index, "warning"),
+      finding(index, index === 30 ? "error" : "warning"),
     );
-    const result = capFindings(found, FACTS, FEATURE);
+    const cap = new FindingCap(FACTS, FEATURE);
+    for (const entry of found) {
+      cap.push(entry);
+    }
+    const result = cap.result();
     expect(result.slice(0, MAX_FINDINGS_PER_FEATURE)).toEqual(
       found.slice(0, MAX_FINDINGS_PER_FEATURE),
     );
-    expect(result.at(-1)?.data).toEqual({ suppressed: 25 });
+    expect(result.at(-1)).toMatchObject({
+      severity: "error",
+      data: { suppressed: 25 },
+    });
   });
 });
 

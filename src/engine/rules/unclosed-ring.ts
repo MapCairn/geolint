@@ -2,11 +2,10 @@
 // Copyright MapCairn contributors
 import { type Position, samePosition } from "../geometry/predicates.js";
 import { leafGeometries, ringsOf } from "../geometry/walk.js";
-import type { Finding, Rule } from "../types.js";
+import type { Rule } from "../types.js";
+import { makeFinding } from "./finding.js";
 import { FindingCap } from "./findingCap.js";
 import { fixLeaves, identicalPositions, mapRuns } from "./fixSupport.js";
-
-const RULE_ID = "unclosed-ring";
 
 /** Fewer positions than this is not a ring at all, and is for the `structure` rule. */
 const MIN_CHECKED_POSITIONS = 3;
@@ -40,7 +39,7 @@ function closed(positions: readonly Position[]): readonly Position[] {
  * the fix closes every one.
  */
 export const unclosedRingRule: Rule = {
-  id: RULE_ID,
+  id: "unclosed-ring",
   severity: "error",
   confidence: "high",
   summary: "A polygon ring must end at the position where it starts.",
@@ -52,16 +51,11 @@ export const unclosedRingRule: Rule = {
     for (const leaf of leafGeometries(feature)) {
       for (const ring of ringsOf(leaf)) {
         if (isOpen(ring.positions)) {
-          found.add(
-            "error",
-            (): Finding => ({
-              ruleId: RULE_ID,
-              severity: "error",
-              confidence: "high",
+          found.add("error", () =>
+            makeFinding(unclosedRingRule, {
               path: ring.pointer,
               message:
                 "The ring is not closed: its last position is not the same as its first.",
-              fixable: true,
             }),
           );
         }

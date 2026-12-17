@@ -55,16 +55,21 @@ export class LintUsageError extends Error {
   }
 }
 
+/** Throws a `LintUsageError` naming each of `ids` that is not the id of one of the rules. */
+function assertKnownIds(all: readonly Rule[], ids: readonly string[]): void {
+  const known = new Set(all.map((rule) => rule.id));
+  const unknown = ids.filter((id) => !known.has(id));
+  if (unknown.length > 0) {
+    throw new LintUsageError(`Unknown rule id: ${unknown.join(", ")}.`);
+  }
+}
+
 /** The rules left after removing the ignored ids. Throws on an id that is not a rule. */
 export function activeRules(
   all: readonly Rule[],
   ignore: readonly string[],
 ): readonly Rule[] {
-  const known = new Set(all.map((rule) => rule.id));
-  const unknown = ignore.filter((id) => !known.has(id));
-  if (unknown.length > 0) {
-    throw new LintUsageError(`Unknown rule id: ${unknown.join(", ")}.`);
-  }
+  assertKnownIds(all, ignore);
   const skipped = new Set(ignore);
   return all.filter((rule) => !skipped.has(rule.id));
 }
@@ -77,11 +82,7 @@ function severityOverride(
   all: readonly Rule[],
   severity: Readonly<Record<string, Severity>>,
 ): (finding: Finding) => Finding {
-  const known = new Set(all.map((rule) => rule.id));
-  const unknown = Object.keys(severity).filter((id) => !known.has(id));
-  if (unknown.length > 0) {
-    throw new LintUsageError(`Unknown rule id: ${unknown.join(", ")}.`);
-  }
+  assertKnownIds(all, Object.keys(severity));
   return (finding) => {
     const chosen = severity[finding.ruleId];
     return chosen === undefined || chosen === finding.severity

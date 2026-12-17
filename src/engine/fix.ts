@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
+import { GEOMETRY_TYPES } from "./geometry/geometryTypes.js";
 import { splitJson } from "./reader/jsonSplitter.js";
 import type { Rule, RuleContext } from "./types.js";
 
@@ -157,16 +158,6 @@ function parse(text: string, offset: number): unknown {
 
 const NOT_AN_OBJECT =
   "The document root is not a JSON object, so there is nothing to fix.";
-
-const GEOMETRY_TYPES: ReadonlySet<string> = new Set([
-  "Point",
-  "MultiPoint",
-  "LineString",
-  "MultiLineString",
-  "Polygon",
-  "MultiPolygon",
-  "GeometryCollection",
-]);
 
 /** Fixes a root that has no `features` array: a Feature, or a bare geometry that is wrapped to be fixed. */
 function fixRoot(

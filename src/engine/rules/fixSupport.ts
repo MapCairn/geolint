@@ -8,12 +8,6 @@ import {
 } from "../geometry/walk.js";
 import { isObject, isPosition, pointer } from "../json.js";
 
-/** The fewest positions a polygon ring has: three corners and the closing position. */
-export const MIN_RING_POSITIONS = 4;
-
-/** The fewest positions a line has. */
-export const MIN_LINE_POSITIONS = 2;
-
 /** What a run of positions is: a line, or a ring of a polygon. */
 export type RunKind = "line" | "ring";
 

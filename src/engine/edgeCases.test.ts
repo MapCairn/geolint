@@ -2105,7 +2105,7 @@ describe("each rule, with inputs a sensible person would expect to be handled", 
     const found = only(report, "structure");
     expect(found).toHaveLength(21);
     expect(found.find((finding) => finding.data !== undefined)).toMatchObject({
-      path: "/features/0",
+      path: "/features/0/geometry",
       data: { suppressed: 10 },
     });
   });
