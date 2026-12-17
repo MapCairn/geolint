@@ -17,8 +17,8 @@
  *
  * Each entry names the program and its subcommand, the options it accepts
  * (with a check on each value), the operands it accepts, where it may run
- * (anywhere, the project folder only, or inside a worktree under
- * `.claude/worktrees/<name>/` that git registered, see `isRegisteredWorktree`)
+ * (anywhere, the project folder only, or the root of a worktree under
+ * `.claude/worktrees/<name>/` that git registered, see `isWorktreeRoot`)
  * and whether only `test-reviewer` may run it.
  * An option that is not listed is refused, so a new option of git, gh or
  * Vitest that runs a program is refused until someone adds it on purpose.
@@ -518,6 +518,22 @@ function isWorktreeFolder(raw, context) {
 }
 
 /**
+ * Whether a folder is the root of a worktree git registered for the project,
+ * never a folder below it: a pull request controls those, and git or pnpm run
+ * there could pick up a nested repository or configuration it holds.
+ *
+ * @param {import("./guardPaths.mjs").Resolved | undefined} place
+ * @param {Walk} walk
+ * @returns {boolean}
+ */
+function isWorktreeRoot(place, walk) {
+  return (
+    !isInside(place, walk.context, 2) &&
+    isRegisteredWorktree(place, walk.context)
+  );
+}
+
+/**
  * Whether a path is inside a worktree git registered for the project (the
  * worktree itself or below it), and is not pathspec magic (`:/`, `:(top)`),
  * which git reads from the top of the repository instead.
@@ -590,7 +606,7 @@ function checkNode(args, context) {
 /**
  * `pnpm exec vitest run`, with the options the `review-tests` skill
  * names. Vitest runs the worktree's tests and config, which the reviewer may
- * have changed, so this is for `test-reviewer` inside its worktree only.
+ * have changed, so this is for `test-reviewer` at the root of its worktree only.
  *
  * @param {string[]} args
  * @param {Context} context
@@ -861,17 +877,16 @@ function placeProblem(entry, walk) {
   if (entry.where === "project" && !isProjectRoot(here, walk.context)) {
     return `${entry.words.join(" ")} runs only from the project folder, so the project's own copy runs`;
   }
-  if (entry.where === "worktree" && !isRegisteredWorktree(here, walk.context)) {
-    return `${entry.words.join(" ")} runs only inside a worktree under .claude/worktrees/<name>/ (use cd <worktree> && ...)`;
+  if (entry.where === "worktree" && !isWorktreeRoot(here, walk)) {
+    return `${entry.words.join(" ")} runs only from the root of a worktree under .claude/worktrees/<name> (use cd <worktree> && ...)`;
   }
   return undefined;
 }
 
 /**
  * Takes a leading `cd <worktree> &&` off the command, for `test-reviewer`, and
- * moves the walk there. The folder must be the root of a registered worktree,
- * never a folder below it: a pull request controls those, and git or pnpm run
- * there could pick up a nested repository or configuration it holds.
+ * moves the walk there. The folder must be the root of a registered worktree
+ * (see `isWorktreeRoot`).
  *
  * @param {Lexeme[]} lexemes
  * @param {string} agent
@@ -900,11 +915,7 @@ function takeCd(lexemes, agent, walk) {
   }
   const target = words[1] ?? "";
   const place = resolvePath(target, walk.cwd, walk.context.platform);
-  if (
-    place === undefined ||
-    !isWorktreeFolder(target, { walk }) ||
-    !isRegisteredWorktree(place, walk.context)
-  ) {
+  if (place === undefined || !isWorktreeRoot(place, walk)) {
     return {
       reason: `cd ${target} is not the root of a worktree under .claude/worktrees/<name>`,
     };

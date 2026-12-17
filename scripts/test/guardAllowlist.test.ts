@@ -147,7 +147,6 @@ const FOR_TEST_REVIEWER: [string, string][] = [
   ],
   [`cd ${WORKTREE}/ && git status`, ROOT],
   [`cd ${WORKTREE}/src/.. && git status`, ROOT],
-  ["pnpm exec vitest run src/a.test.ts", `${WORKTREE}/src/engine`],
   [
     `cd ${WORKTREE} && git restore --source=${SHA} -- src/engine/src/a.ts`,
     ROOT,
@@ -626,6 +625,26 @@ describe("what the allowlist refuses", () => {
       WORKTREE,
     ],
     [
+      "vitest run from a folder below a worktree",
+      "pnpm exec vitest run src/a.test.ts",
+      `${WORKTREE}/src/engine`,
+    ],
+    [
+      "an install run from a folder below a worktree",
+      "pnpm install --frozen-lockfile --ignore-scripts",
+      `${WORKTREE}/src`,
+    ],
+    [
+      "git restore run from a folder below a worktree",
+      "git restore -- a.ts",
+      `${WORKTREE}/src`,
+    ],
+    [
+      "a worktree command run from a dot folder below a worktree",
+      "pnpm exec vitest run a.test.ts",
+      `${WORKTREE}/.hidden`,
+    ],
+    [
       "a project script run from a worktree",
       "node scripts/agents/thread.mjs pr 12",
       WORKTREE,
@@ -709,16 +728,17 @@ describe("what the allowlist refuses", () => {
     });
   });
 
-  it("refuses cd to a link that leads below a worktree root", () => {
+  it("refuses cd to, or a command run from, a link that leads below a worktree root", () => {
+    const INSTALL = "pnpm install --frozen-lockfile --ignore-scripts";
     const link = `${ROOT}/.claude/worktrees/link`;
     const realpath = (p: string) =>
       p.startsWith(link) ? `${WORKTREE}/src${p.slice(link.length)}` : p;
-    const run = (command: string) =>
+    const run = (command: string, cwd = ROOT) =>
       decide(
         {
           tool_name: "Bash",
           tool_input: { command },
-          cwd: ROOT,
+          cwd,
           agent_type: "test-reviewer",
         },
         {
@@ -731,6 +751,8 @@ describe("what the allowlist refuses", () => {
       ).allow;
     expect(run(`cd ${WORKTREE} && git status`)).toBe(true);
     expect(run(`cd ${link} && git status`)).toBe(false);
+    expect(run(INSTALL, WORKTREE)).toBe(true);
+    expect(run(INSTALL, link)).toBe(false);
   });
 
   it.each([
