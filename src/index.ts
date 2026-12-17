@@ -56,7 +56,7 @@ export {
   type TextOptions,
   textReportPieces,
 } from "./engine/report.js";
-export { rules } from "./engine/rules/index.js";
+export { FIX_ORDER, rules } from "./engine/rules/index.js";
 export { formatSarif, sarifReportPieces } from "./engine/sarif.js";
 export type {
   Confidence,

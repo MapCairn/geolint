@@ -33,6 +33,7 @@ const manifest = JSON.parse(
  */
 const ENGINE_EXPORTS = [
   "EXIT",
+  "FIX_ORDER",
   "FixError",
   "LintUsageError",
   "MAX_FIX_PASSES",

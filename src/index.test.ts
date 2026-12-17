@@ -32,6 +32,15 @@ describe("the package entry", () => {
     }
   });
 
+  it("keeps the deprecated FIX_ORDER export, in the order --fix applies the fixes", () => {
+    expect(geolint.FIX_ORDER).toEqual([
+      "unclosed-ring",
+      "duplicate-vertices",
+      "precision",
+      "winding-order",
+    ]);
+  });
+
   it("lints a document without Node", async () => {
     const report = await geolint.lintText(
       JSON.stringify({ type: "Point", coordinates: [0, 0] }),
