@@ -109,6 +109,7 @@ Contributors use macOS, Linux and Windows, so the scripts, skills and agents are
 - Tool limits on agents (their `tools` lists).
 - The write guard hook that keeps the reviewers read-only (see "Keeping reviewers read-only" below).
 - The deny list in `.claude/settings.json` that keeps agents from publishing (see "Keeping agents from publishing" below).
+- The `Read` deny rules in `.claude/settings.json` that keep the file tools away from credential files (see "Keeping agents from reading credentials" below).
 
 ## Keeping reviewers read-only
 
@@ -118,10 +119,10 @@ The hook input names the calling subagent in `agent_type`. The guard acts only o
 
 For a reviewer:
 
-- `Edit`, `Write`, `MultiEdit` and `NotebookEdit` are allowed only on a path inside `.claude/worktrees/<name>/` of the project or inside the session scratchpad, and never on a path with a `.git` segment. Paths are read as macOS, Linux and Windows write them (backslashes, drive letters, Git Bash `/c/` paths, `.` and `..`, case-insensitive file systems, symbolic links), and a path that depends on `$VAR`, `~` or a glob is blocked rather than guessed. The scratchpad is not allowed on Windows, where its folder is not known.
-- A `Bash` command runs only if it is on the default-deny allowlist in `scripts/agents/guardAllowlist.mjs`: plain words with no shell syntax (no pipe, `;`, redirection, `$`, backtick, glob or here-document), matching a listed command and its listed options. A reviewer that needs another command reports it under Deviations, and the maintainer decides whether it joins the list. In practice a reviewer reads files with `Glob`, `Grep` and `Read` instead of `ls`, `cat` or a pipe, and runs one command per call (no `git -C <folder>`).
+- `Edit`, `Write`, `MultiEdit` and `NotebookEdit` are allowed only on a path inside `.claude/worktrees/<name>/` of the project or inside the session scratchpad, and never on a path with a `.git` segment. Paths are read as macOS, Linux and Windows write them (backslashes, drive letters, Git Bash `/c/` paths, `.` and `..`, case-insensitive file systems, symbolic links), and a path that names a variable (`$VAR`, `%VAR%`) or starts with `~` is blocked rather than guessed. The scratchpad is not allowed on Windows, where its folder is not known.
+- A `Bash` command runs only if it is on the default-deny allowlist in `scripts/agents/guardAllowlist.mjs`: plain words with no shell syntax (no pipe, `;`, redirection, `$`, backtick, glob or here-document), matching a listed command and its listed options. A reviewer that needs another command reports it under Deviations, and the maintainer decides whether it joins the list. In practice a reviewer reads files with `Glob`, `Grep` and `Read` instead of `ls`, `cat` or a pipe, and runs one command per call (no `git -C <folder>`). `test-reviewer` may put one `cd <worktree> &&` in front of a command, and only to the root of its worktree: a folder below it belongs to the pull request, which could plant a repository or configuration there for git or pnpm to pick up.
 
-It is a tripwire, not a sandbox: the allowed commands run with the agent's own permissions, `git fetch` and `gh` reach the network, and the guard reads the text of a command, not what a program does (Vitest, for `test-reviewer`, runs whatever the worktree's tests do). Other tools do not run the hook, so the role text states the same limits as an instruction. `scripts/test/guardWrites.test.ts` covers the paths, the hook and the committed configuration, and `scripts/test/guardAllowlist.test.ts` covers the allowlist, including a corpus of attack commands (`scripts/test/guardRefusals.ts`: wrappers, redirections, here-documents, nested shells, git and gh writes, file commands and Windows path forms) that it must refuse for every reviewer.
+It is a tripwire, not a sandbox: the allowed commands run with the agent's own permissions, `git fetch` and `gh` reach the network, and the guard reads the text of a command, not what a program does (Vitest, for `test-reviewer`, runs whatever the worktree's tests do). Other tools do not run the hook, so the role text states the same limits as an instruction. `scripts/test/guardWrites.test.ts` covers the paths, the hook and the committed configuration, and `scripts/test/guardAllowlist.test.ts` covers the allowlist, including a corpus of attack commands (`scripts/test/guardRefusals.ts`: wrappers, redirections, here-documents, nested shells, git and gh writes, file commands and Windows path forms) that it must refuse for every reviewer. `scripts/test/guardLexer.test.ts` checks the strict reading on seeded random commands (any it accepts holds shell syntax only inside plain quoted text), and loosens the lexer on purpose, one character or check at a time, to show the check would catch it.
 
 ### Asking for a command
 
@@ -131,7 +132,7 @@ A refused command gets a message that names `scripts/agents/guardAllowlist.mjs` 
 
 The guard is a tripwire for tools that run hooks, not a sandbox:
 
-- The allowed commands run with the agent's own permissions. `grep`, `rg`, `git show` and the `Read` tool can read any file the person can read.
+- The allowed commands run with the agent's own permissions. `git show` and `node` can read any file the person can read, including the credential files the `Read` deny rules keep from the file tools (see "Keeping agents from reading credentials" below).
 - `git fetch` and `gh` reach the network. `git fetch` also writes objects, `FETCH_HEAD` and remote-tracking refs into the shared repository, and `git worktree add` writes the worktree's records under `.git`.
 - `pnpm exec vitest run` for `test-reviewer` runs whatever the worktree's tests and configuration do, and `test-reviewer` can write those files, so inside its worktree the limits in its role text are all there is.
 - The person's own configuration is trusted: shell aliases and functions in their profile, git configuration (a pager, `core.fsmonitor`, diff drivers) and `RIPGREP_CONFIG_PATH`. A reviewer cannot change them through the guard, because `git config`, assignments and writes to a `.git` folder are refused.
@@ -155,8 +156,22 @@ A rule matches any text in place of its `*`, so it also catches harmless command
 
 A deny list matches the text of a command, so it is a tripwire, not a lock. npm accepts any unambiguous prefix of a command name and reads camelCase as kebab-case (`deref` in npm's `lib/utils/cmd-list.js`), so spellings such as `npm publis`, `npm pub`, `npm tru`, `npm distTags`, `npm addUser` and the typo `npm verison` reach the same command and are not on the list. That gap is accepted: a prefix rule such as `npm pub*` would also block harmless commands, and the written rule above is what binds an agent. Likewise `sh -c 'npm publish'`, a full path to the program, a wrapper script or a command built in a variable gets past it. Other tools have no committed list here, so `AGENTS.md` is all they have. The package itself stays `private` until the maintainer releases it.
 
+## Keeping agents from reading credentials
+
+A prompt-injected issue, pull request or file could steer an agent to read a credential file and write what it finds into a comment. In Claude Code, `permissions.deny` in `.claude/settings.json` holds `Read` rules for the credential files of the tools this project uses:
+
+- `.env` and `.env.*` files and `.npmrc` files anywhere (`//**/` anchors at the root of the file system, so another checkout named by its full path is covered too). The rule also blocks a `.env.example`, which this repository does not have.
+- In the home folder: `.ssh`, git's `.git-credentials`, `.netrc` and the Windows `_netrc`, and the `gh` configuration in `.config/gh` (macOS and Linux) and `AppData/Roaming/GitHub CLI` (Windows).
+
+Claude Code applies a `Read` deny rule to the `Read` tool, makes a best-effort attempt to apply it to `Grep` and `Glob`, and also refuses `Edit` and `Write` on the same path. In a Bash command it can apply the rule to redirections and to file commands it recognises, such as `cat`, `head` and `tail`. It matches Windows paths after turning them into POSIX form, so the same rules serve every system. `Grep(path)` and `Glob(path)` rules are accepted but never matched, so the list has none. The rules bind every agent and the main session, not only the reviewers: no task here needs to read those files.
+
+The limit is accepted. A command that reads files without naming them (`grep -r` or `rg` over a folder above the file), a program that opens files itself (`node`, a test) and `git show` of a file committed to a repository are not stopped, and the reviewer allowlist permits `git show` from any folder and `node` for the listed scripts. Only an operating system sandbox would close that, and the written rule in `AGENTS.md` (never access secrets) is what binds an agent there. This repository does not turn on Claude Code's sandbox. If you do, it applies `Read` deny rules to sandboxed shell commands too, so `git` over SSH and a `gh` that keeps its login in `.config/gh` cannot read those files inside it, and on Linux and WSL2 a rule that starts with `//**/` covers nothing there. Other credential stores (cloud, container or package registries other than npm) are not listed; add them in your own user settings if you keep them. Other tools have no committed list here.
+
+`scripts/test/credentialReadDeny.test.ts` fails if a rule is dropped, if a rule takes a shape it does not model, if a `Grep` or `Glob` path rule appears, or if a rule would block a file tracked in the repository.
+
 ## What has not been checked
 
+- Whether the `Read` deny rules block a read in a live session. They follow Claude Code's permissions documentation, and were not tried against real credential files. The documentation gives v2.1.228 as the first version that applies them to the `Write` tool.
 - Whether the wildcard matcher in `scripts/test/agentDenyList.test.ts` agrees with Claude Code's own for every rule. It models the documented behaviour, including a trailing ` *` matching the bare command.
 - No skill has been run end to end in another tool in this repository.
 - Whether opencode, Copilot and Cursor deduplicate a skill present in both `.claude/skills` and `.agents/skills`.

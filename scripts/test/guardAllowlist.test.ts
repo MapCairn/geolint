@@ -121,10 +121,7 @@ const FOR_EVERY_REVIEWER = [
   "git ls-files scripts/agents",
   "git blame -L 10,20 scripts/agents/guardWrites.mjs",
   "git worktree list",
-  "grep -rn 'write guard' docs",
-  "grep -rn --include='*.md' -e guardWrites docs AGENTS.md",
-  "rg -n --hidden guardWrites scripts",
-  "rg -n -g '*.mjs' -e 'node -e' scripts",
+  "git log --grep='write guard' -- docs",
   "node scripts/agents/thread.mjs issue 561",
   "node scripts/agents/thread.mjs pr 12",
   "node ./scripts/agents/thread.mjs issue 561",
@@ -143,11 +140,13 @@ const FOR_TEST_REVIEWER: [string, string][] = [
     ROOT,
   ],
   ["pnpm install --frozen-lockfile --ignore-scripts", WORKTREE],
-  [`cd ${WORKTREE}/src/engine && pnpm exec vitest run src/a.test.ts`, ROOT],
+  [`cd ${WORKTREE} && pnpm exec vitest run src/engine/a.test.ts`, ROOT],
   [
-    `cd ${WORKTREE}/src/engine && pnpm exec vitest run --coverage --coverage.include=src/a.ts --coverage.reporter=text`,
+    `cd ${WORKTREE} && pnpm exec vitest run --coverage --coverage.include=src/a.ts --coverage.reporter=text`,
     ROOT,
   ],
+  [`cd ${WORKTREE}/ && git status`, ROOT],
+  [`cd ${WORKTREE}/src/.. && git status`, ROOT],
   ["pnpm exec vitest run src/a.test.ts", `${WORKTREE}/src/engine`],
   [
     `cd ${WORKTREE} && git restore --source=${SHA} -- src/engine/src/a.ts`,
@@ -244,15 +243,15 @@ const REFUSED: [string, string[]][] = [
       'git log $"a"',
       "git log ’x’",
       "git log x y",
-      // Each of these passes grep's own checks, so only the strict reading refuses it.
-      'grep -rn "$HOME" docs',
-      'grep -rn "a`id`b" docs',
-      "grep -rn '' docs",
-      'grep -rn "" docs',
-      "grep -rn x =ls",
-      "grep -rn 'a''b' docs",
-      "grep -rn x docs~",
-      "grep -rn x 'docs'\"\"",
+      // Each of these passes git log's own checks, so only the strict reading refuses it.
+      'git log --grep "$HOME" -- docs',
+      'git log --grep "a`id`b" -- docs',
+      "git log --grep '' -- docs",
+      'git log --grep "" -- docs',
+      "git log --grep x -- =ls",
+      "git log --grep 'a''b' -- docs",
+      "git log --grep x -- docs~",
+      "git log --grep x -- 'docs'\"\"",
     ],
   ],
   [
@@ -482,8 +481,12 @@ const REFUSED: [string, string[]][] = [
     ],
   ],
   [
-    "grep and rg",
+    "grep and rg, which reviewers replace with the Grep tool",
     [
+      "grep -rn 'write guard' docs",
+      "grep -rn --include='*.md' -e guardWrites docs AGENTS.md",
+      "rg -n --hidden guardWrites scripts",
+      "rg -n -g '*.mjs' -e 'node -e' scripts",
       "grep x",
       "grep -r x",
       "grep -f x y",
@@ -558,6 +561,26 @@ describe("what the allowlist refuses", () => {
       ROOT,
     ],
     ["cd with a variable", "cd $HOME && git status", ROOT],
+    [
+      "cd into a folder below a worktree",
+      `cd ${WORKTREE}/src && git status`,
+      ROOT,
+    ],
+    [
+      "cd into a folder below a worktree, by a relative path",
+      "cd .claude/worktrees/review-12/src/engine && pnpm exec vitest run a.test.ts",
+      ROOT,
+    ],
+    [
+      "cd into a folder below a worktree, from inside it",
+      "cd src && pnpm install --frozen-lockfile --ignore-scripts",
+      WORKTREE,
+    ],
+    [
+      "cd into a dot folder a pull request could hold",
+      `cd ${WORKTREE}/.hidden && git status`,
+      ROOT,
+    ],
     ["cd with no command", `cd ${WORKTREE}`, ROOT],
     ["cd with an option", `cd -P ${WORKTREE} && git status`, ROOT],
     ["two cd forms", `cd ${WORKTREE} && cd x && git status`, ROOT],
@@ -625,7 +648,7 @@ describe("what the allowlist refuses", () => {
         `cd ${tree} && git status`,
         `cd ${tree} && git restore -- a.ts`,
         `cd ${tree} && pnpm install --frozen-lockfile --ignore-scripts`,
-        `cd ${tree}/src/engine && pnpm exec vitest run src/a.test.ts`,
+        `cd ${tree} && pnpm exec vitest run src/a.test.ts`,
       ]) {
         expect(bash(command, "test-reviewer").allow, command).toBe(false);
       }
@@ -686,6 +709,30 @@ describe("what the allowlist refuses", () => {
     });
   });
 
+  it("refuses cd to a link that leads below a worktree root", () => {
+    const link = `${ROOT}/.claude/worktrees/link`;
+    const realpath = (p: string) =>
+      p.startsWith(link) ? `${WORKTREE}/src${p.slice(link.length)}` : p;
+    const run = (command: string) =>
+      decide(
+        {
+          tool_name: "Bash",
+          tool_input: { command },
+          cwd: ROOT,
+          agent_type: "test-reviewer",
+        },
+        {
+          projectDir: ROOT,
+          platform: "linux",
+          realpath,
+          tempDirs: [],
+          readText,
+        },
+      ).allow;
+    expect(run(`cd ${WORKTREE} && git status`)).toBe(true);
+    expect(run(`cd ${link} && git status`)).toBe(false);
+  });
+
   it.each([
     `git restore --source=${SHA} -- :/scripts/agents/guardAllowlist.mjs`,
     "git restore -- ':(top)AGENTS.md'",
@@ -707,9 +754,9 @@ describe("what the allowlist refuses", () => {
     "git log -U 3",
     "git log -n --output=x",
     "git log --author --output=x",
-    "grep -e -x docs",
+    "git log --grep -x",
     `gh pr view 12 ${REPO_OPTION} --json --web`,
-    "rg -g --pre=cat x .",
+    "git log --since --output=x",
   ])("refuses an option whose value is another option: %s", (command) => {
     expect(bash(command).allow).toBe(false);
   });
@@ -719,6 +766,8 @@ describe("what the allowlist refuses", () => {
     "git diff --unified=3",
     "git diff -U3",
     "git log -n 5 --author dev",
+    "git log --grep x -- docs ls docs",
+    "git log --grep 'a b' -- docs",
   ])("still takes %s", (command) => {
     expect(bash(command)).toEqual({ allow: true });
   });
