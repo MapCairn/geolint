@@ -11,7 +11,7 @@ import { locatePointers } from "../engine/locate.js";
 import { loadCountries } from "../engine/regions/index.js";
 import type { FileReport } from "../engine/report.js";
 import { rules as allRules } from "../engine/rules/index.js";
-import type { Finding, Severity } from "../engine/types.js";
+import type { Finding, Rule, Severity } from "../engine/types.js";
 import { fileChunks } from "./files.js";
 import { fixedPathFor, fixFile, fixInPlace } from "./fixFile.js";
 import {
@@ -74,6 +74,73 @@ async function withPlaces(
   return { ...report, findings: report.findings.map(located) };
 }
 
+/** How `--fix` repairs a file: a copy beside it, or the file itself. */
+type FixMode = "copy" | "in-place";
+
+/** The fix mode a task asks for, or undefined when it only lints. */
+function fixModeOf(task: FileTask): FixMode | undefined {
+  if (!task.fix) {
+    return undefined;
+  }
+  return task.write === true ? "in-place" : "copy";
+}
+
+/** What `applyFix` leaves to lint: the file to read, the name to show for it, and a note on standard error. */
+interface Applied {
+  readonly target: string;
+  readonly shown: string;
+  readonly note: string;
+}
+
+/**
+ * Repairs the file as `mode` says. When nothing is written the original is
+ * linted, and the note says why.
+ */
+async function applyFix(
+  task: FileTask,
+  mode: FixMode,
+  rules: readonly Rule[],
+): Promise<Applied> {
+  const context = await buildContext({});
+  const repair = mode === "in-place" ? fixInPlace : fixFile;
+  const outcome = await repair(task.path, context, rules);
+  if (outcome.written === undefined) {
+    return {
+      target: task.path,
+      shown: task.file,
+      note: `${task.file}: nothing written: ${outcome.problem}`,
+    };
+  }
+  const shown = mode === "in-place" ? task.file : fixedPathFor(task.file);
+  return {
+    target: outcome.written,
+    shown,
+    note: `${task.file}: wrote ${shown} (${outcome.stats.changed} of ${outcome.stats.features} features changed)`,
+  };
+}
+
+/**
+ * Repairs the file when the task asks for it and the input is GeoJSON, which
+ * is all `--fix` repairs. Anything else is linted as it is, with a note.
+ */
+async function repairIfAsked(
+  task: FileTask,
+  inputFormat: InputFormat,
+): Promise<Applied | undefined> {
+  const mode = fixModeOf(task);
+  if (mode === undefined) {
+    return undefined;
+  }
+  if (inputFormat !== "geojson") {
+    return {
+      target: task.path,
+      shown: task.file,
+      note: `${task.file}: nothing written: --fix repairs GeoJSON documents, not ${inputFormat}.`,
+    };
+  }
+  return applyFix(task, mode, activeRules(allRules, task.ignore));
+}
+
 /**
  * Lints one file from disk. With `fix`, it first writes a fixed copy next to
  * the file (never changing the file) and lints the copy, so what is reported is
@@ -84,32 +151,9 @@ async function withPlaces(
  */
 export async function lintFile(task: FileTask): Promise<FileReport> {
   try {
-    const active = activeRules(allRules, task.ignore);
-    let target = task.path;
-    let shown = task.file;
-    const notes: string[] = [];
     const inputFormat = task.inputFormat ?? inputFormatOf(task.file);
-    if (task.fix && inputFormat !== "geojson") {
-      notes.push(
-        `${task.file}: nothing written: --fix repairs GeoJSON documents, not ${inputFormat}.`,
-      );
-    } else if (task.fix) {
-      const context = await buildContext({});
-      const outcome = await (task.write ? fixInPlace : fixFile)(
-        task.path,
-        context,
-        active,
-      );
-      if (outcome.written === undefined) {
-        notes.push(`${task.file}: nothing written: ${outcome.problem}`);
-      } else {
-        target = outcome.written;
-        shown = task.write ? task.file : fixedPathFor(task.file);
-        notes.push(
-          `${task.file}: wrote ${shown} (${outcome.stats.changed} of ${outcome.stats.features} features changed)`,
-        );
-      }
-    }
+    const applied = await repairIfAsked(task, inputFormat);
+    const target = applied?.target ?? task.path;
     const linted = await lintBytes(fileChunks(target), {
       regions: task.regions,
       ignore: task.ignore,
@@ -119,7 +163,11 @@ export async function lintFile(task: FileTask): Promise<FileReport> {
     });
     const report =
       inputFormat === "geojson" ? await withPlaces(target, linted) : linted;
-    return { file: shown, report, notes };
+    return {
+      file: applied?.shown ?? task.file,
+      report,
+      notes: applied === undefined ? [] : [applied.note],
+    };
   } catch (error) {
     if (error instanceof LintUsageError) {
       throw error;

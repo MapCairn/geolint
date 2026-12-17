@@ -162,11 +162,10 @@ function parseColor(color: boolean, noColor: boolean): boolean | undefined {
   return color || (noColor ? false : undefined);
 }
 
-function parse(argv: readonly string[]): Parsed {
-  let values: ReturnType<typeof parseArgs>["values"];
-  let positionals: string[];
+/** Reads the arguments with `parseArgs`; the options it knows are the ones the usage text lists. */
+function readArgs(argv: readonly string[]) {
   try {
-    ({ values, positionals } = parseArgs({
+    return parseArgs({
       args: [...argv],
       allowPositionals: true,
       options: {
@@ -186,20 +185,24 @@ function parse(argv: readonly string[]): Parsed {
         version: { type: "boolean", short: "v" },
         help: { type: "boolean", short: "h" },
       },
-    }));
+    });
   } catch (error) {
     // parseArgs only ever throws an Error that says what is wrong with the arguments.
     throw new LintUsageError((error as Error).message);
   }
+}
+
+function parse(argv: readonly string[]): Parsed {
+  const { values, positionals } = readArgs(argv);
   return {
     inputs: positionals,
-    format: parseFormat(values.format as string | undefined),
-    inputFormat: parseInputFormat(values["input-format"] as string | undefined),
-    regions: (values.region as string[] | undefined) ?? [],
-    ignore: (values.ignore as string[] | undefined) ?? [],
-    jobs: parseJobs(values.jobs as string | undefined),
-    failOn: parseFailOn(values["fail-on"] as string | undefined),
-    config: values.config as string | undefined,
+    format: parseFormat(values.format),
+    inputFormat: parseInputFormat(values["input-format"]),
+    regions: values.region ?? [],
+    ignore: values.ignore ?? [],
+    jobs: parseJobs(values.jobs),
+    failOn: parseFailOn(values["fail-on"]),
+    config: values.config,
     noConfig: values["no-config"] === true,
     color: parseColor(values.color === true, values["no-color"] === true),
     fix: values.fix === true || values.write === true,
@@ -341,6 +344,36 @@ function optionsFor(
   };
 }
 
+/** Lints the files on disk, in worker threads when there is more than one file and more than one job. */
+function lintFiles(
+  tasks: readonly FileTask[],
+  parsed: Parsed,
+  io: CliIo,
+): Promise<FileReport[]> {
+  return parsed.jobs > 1 && tasks.length > 1
+    ? mapInThreads<FileTask, FileReport>(io.workerUrl, tasks, parsed.jobs)
+    : lintInSequence(tasks);
+}
+
+/** Lints standard input as the file `<stdin>`. */
+async function lintStdin(
+  parsed: Parsed,
+  settings: Settings,
+  io: CliIo,
+): Promise<FileReport> {
+  const report = await lintBytes(io.stdin(), {
+    ...optionsFor(undefined, parsed, settings, io),
+    countries: loadCountries,
+    reader: INPUT_FORMATS[parsed.inputFormat ?? "geojson"],
+  });
+  return { file: "<stdin>", report };
+}
+
+/**
+ * Lints every input and returns the reports in the order the inputs were
+ * given. Standard input is named at most once (the expansion drops repeats),
+ * so its report goes where `-` stood among the files.
+ */
 async function lintAll(
   files: readonly string[],
   parsed: Parsed,
@@ -357,30 +390,16 @@ async function lintAll(
       write: parsed.write,
       inputFormat: parsed.inputFormat,
     }));
-  const lintedFiles =
-    parsed.jobs > 1 && tasks.length > 1
-      ? await mapInThreads<FileTask, FileReport>(
-          io.workerUrl,
-          tasks,
-          parsed.jobs,
-        )
-      : await lintInSequence(tasks);
-  let nextFile = 0;
-  const reports: FileReport[] = [];
-  for (const file of files) {
-    if (file === STDIN) {
-      const report = await lintBytes(io.stdin(), {
-        ...optionsFor(undefined, parsed, settings, io),
-        countries: loadCountries,
-        reader: INPUT_FORMATS[parsed.inputFormat ?? "geojson"],
-      });
-      reports.push({ file: "<stdin>", report });
-      continue;
-    }
-    reports.push(lintedFiles[nextFile] as FileReport);
-    nextFile += 1;
+  const fileReports = await lintFiles(tasks, parsed, io);
+  const stdinAt = files.indexOf(STDIN);
+  if (stdinAt === -1) {
+    return fileReports;
   }
-  return reports;
+  return [
+    ...fileReports.slice(0, stdinAt),
+    await lintStdin(parsed, settings, io),
+    ...fileReports.slice(stdinAt),
+  ];
 }
 
 /** The report in the chosen format as pieces, so a very large one is never one string. */
