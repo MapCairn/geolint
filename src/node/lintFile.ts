@@ -13,6 +13,11 @@ import { rules as allRules } from "../engine/rules/index.js";
 import type { Finding, Severity } from "../engine/types.js";
 import { fileChunks } from "./files.js";
 import { fixedPathFor, fixFile, fixInPlace } from "./fixFile.js";
+import {
+  INPUT_FORMATS,
+  type InputFormat,
+  inputFormatOf,
+} from "./inputFormat.js";
 
 /** One file to lint, as plain data so it can cross to a worker thread. */
 export interface FileTask {
@@ -28,6 +33,8 @@ export interface FileTask {
   readonly fix: boolean;
   /** With `fix`, replace the file itself with the repaired text instead of writing a copy. */
   readonly write?: boolean;
+  /** How to read the file. Left out, the extension decides (see `inputFormatOf`). */
+  readonly inputFormat?: InputFormat;
 }
 
 /** The error codes that mean this one file cannot be read, as opposed to a problem with the run (too many open files, say). */
@@ -107,7 +114,12 @@ export async function lintFile(task: FileTask): Promise<FileReport> {
     let target = task.path;
     let shown = task.file;
     const notes: string[] = [];
-    if (task.fix) {
+    const inputFormat = task.inputFormat ?? inputFormatOf(task.file);
+    if (task.fix && inputFormat !== "geojson") {
+      notes.push(
+        `${task.file}: nothing written: --fix repairs GeoJSON documents, not ${inputFormat}.`,
+      );
+    } else if (task.fix) {
       const context = await buildContext({});
       const outcome = await (task.write ? fixInPlace : fixFile)(
         task.path,
@@ -129,8 +141,11 @@ export async function lintFile(task: FileTask): Promise<FileReport> {
       ignore: task.ignore,
       severity: task.severity,
       countries: loadCountries,
+      reader: INPUT_FORMATS[inputFormat],
     });
-    return { file: shown, report: await withPlaces(target, linted), notes };
+    const report =
+      inputFormat === "geojson" ? await withPlaces(target, linted) : linted;
+    return { file: shown, report, notes };
   } catch (error) {
     if (isFileSystemError(error)) {
       return unreadable(task.file, error);

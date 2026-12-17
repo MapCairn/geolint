@@ -13,6 +13,7 @@ import {
   type SplitEvent,
   splitJson,
 } from "./jsonSplitter.js";
+import { type Parsed, parseSlice } from "./parseSlice.js";
 
 const FEATURES_KEY = "features";
 const FEATURE_TYPE = "Feature";
@@ -29,31 +30,6 @@ const GEOMETRY_TYPES: ReadonlySet<string> = new Set([
 
 /** The outcome `done` resolves with. */
 type Outcome = Awaited<ReadResult["done"]>;
-
-type Parsed =
-  | { readonly ok: true; readonly value: unknown }
-  | { readonly ok: false; readonly message: string };
-
-const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-
-/** Decodes and parses one piece. It never throws; a failure says what failed. */
-function parseSlice(bytes: Uint8Array, label: string): Parsed {
-  let text: string;
-  try {
-    text = decoder.decode(bytes);
-  } catch {
-    return { ok: false, message: `Invalid UTF-8 in ${label}.` };
-  }
-  try {
-    return { ok: true, value: JSON.parse(text) };
-  } catch (error) {
-    const message =
-      error instanceof RangeError
-        ? `The nesting in ${label} is too deep to read.`
-        : `Invalid JSON in ${label}.`;
-    return { ok: false, message };
-  }
-}
 
 function featurePointer(index: number): (relative: string) => string {
   return (relative) => `/${FEATURES_KEY}/${index}${relative}`;

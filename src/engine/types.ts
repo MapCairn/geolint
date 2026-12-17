@@ -137,6 +137,14 @@ export interface SourceFeature {
   readonly value: unknown;
   /** Turns a feature-relative pointer (`/geometry/...`) into one for the whole document. */
   readonly toDocumentPointer: (relative: string) => string;
+  /**
+   * Where the feature starts in the input, when the reader knows it without a
+   * second pass: a line-based format sets it. The engine gives it to every
+   * finding of the feature, so a finding points at the start of the feature and
+   * not at the value inside it. A reader of one document leaves it out, and the
+   * Node helpers locate each finding exactly instead (see `locatePointers`).
+   */
+  readonly place?: { readonly line: number; readonly column: number };
 }
 
 /** An input that could not be read to its end. */
