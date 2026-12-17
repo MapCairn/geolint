@@ -28,6 +28,8 @@ const point = {
   properties: null,
   geometry: { type: "Point", coordinates: [18.4, -33.9] },
 };
+/** Where the winding-order finding is on the third line of `LINES`: the ring, after `"coordinates":[`. */
+const RING_COLUMN = JSON.stringify(clockwise).indexOf("[[[") + 2;
 const LINES = `${JSON.stringify(point)}\n\n${JSON.stringify(clockwise)}\n`;
 const COLLECTION = JSON.stringify(
   { type: "FeatureCollection", features: [point, clockwise] },
@@ -62,7 +64,7 @@ describe("choosing how to read the input", () => {
     async (name) => {
       const result = await run(["--no-color", "--no-config", name]);
       expect(result.code).toBe(1);
-      expect(result.out).toContain(`${name}:3:1: `);
+      expect(result.out).toContain(`${name}:3:${RING_COLUMN}: `);
       expect(result.out).toContain("winding-order");
     },
   );
@@ -70,7 +72,7 @@ describe("choosing how to read the input", () => {
   it("reads .geojsons as a text sequence", async () => {
     const result = await run(["--no-color", "--no-config", "seq.geojsons"]);
     expect(result.code).toBe(1);
-    expect(result.out).toContain("seq.geojsons:2:2: ");
+    expect(result.out).toContain("seq.geojsons:8:4: ");
   });
 
   it("gives the same findings as the equivalent collection", async () => {
@@ -114,8 +116,8 @@ describe("choosing how to read the input", () => {
     ]);
     expect(result.code).toBe(1);
     expect(result.err).toBe("");
-    expect(result.out).toContain("lines.geojson:3:1: ");
-    expect(result.out).toContain("plain.txt:3:1: ");
+    expect(result.out).toContain(`lines.geojson:3:${RING_COLUMN}: `);
+    expect(result.out).toContain(`plain.txt:3:${RING_COLUMN}: `);
   });
 
   it("refuses an input format it does not know", async () => {

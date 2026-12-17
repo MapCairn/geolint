@@ -176,10 +176,16 @@ function withDocumentPaths(
   source: SourceFeature,
   findings: Finding[],
 ): Finding[] {
+  if (findings.length === 0) {
+    return findings;
+  }
+  const places = source.locate?.(
+    new Set(findings.map((finding) => finding.path)),
+  );
   return findings.map((finding) => ({
     ...finding,
     path: source.toDocumentPointer(finding.path),
-    ...source.place,
+    ...(places?.get(finding.path) ?? source.place),
   }));
 }
 
