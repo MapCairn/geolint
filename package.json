@@ -82,12 +82,12 @@
     "bench:rules": "node bench/rules.mjs"
   },
   "dependencies": {
-    "flatbush": "^4.9.0",
+    "flatbush": "^4.10.0",
     "robust-predicates": "^3.0.3"
   },
   "devDependencies": {
-    "@arethetypeswrong/cli": "^0.18.5",
-    "@biomejs/biome": "^2.6.10",
+    "@arethetypeswrong/cli": "^0.18.6",
+    "@biomejs/biome": "^2.6.11",
     "@swc/core": "^1.16.30",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
