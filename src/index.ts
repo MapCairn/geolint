@@ -13,7 +13,6 @@ export {
   type RuleSetting,
 } from "./engine/config.js";
 export {
-  FIX_ORDER,
   FixError,
   type FixStats,
   fixBytes,

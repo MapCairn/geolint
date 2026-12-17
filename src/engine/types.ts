@@ -11,7 +11,9 @@ export type Confidence = "high" | "medium" | "low";
 export interface Finding {
   /** The stable id of the rule that found it. */
   readonly ruleId: string;
+  /** How serious this finding is; it can differ from the rule's usual severity. */
   readonly severity: Severity;
+  /** How sure the rule is that this finding is a real mistake. */
   readonly confidence: Confidence;
   /**
    * An RFC 6901 JSON pointer. A rule gives it relative to the feature it was
@@ -124,9 +126,21 @@ export interface Rule {
   ) => readonly Finding[];
   /**
    * Returns a repaired copy of the feature, or the same object when there is
-   * nothing to repair. Never mutates its input. Present when `fixable` is true.
+   * nothing to repair. Never mutates its input. Present exactly when `fixable`
+   * is true (a test checks that the registered rules agree).
    */
   readonly fix?: (feature: unknown, context: RuleContext) => unknown;
+  /**
+   * Where `fix` runs among the fixes, lowest first; a fix with no order runs
+   * after those that have one. One fix can create work for another, so the order
+   * is part of the rule: it says what must have run before this fix.
+   */
+  readonly fixOrder?: number;
+  /**
+   * Whether `fix` can make a feature worse, so that `--fix` runs it only when
+   * the feature has no more problems with it than without (see `fixFeature`).
+   */
+  readonly fixMayDegrade?: boolean;
 }
 
 /** A feature (or a bare geometry, wrapped) read from an input, with where it came from. */
