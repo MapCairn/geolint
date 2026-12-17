@@ -47,6 +47,17 @@ describe("fixedPathFor", () => {
     expect(fixedPathFor("rows.GEOJSONL")).toBe("rows.fixed.GEOJSONL");
     expect(fixedPathFor("rows.geojsons")).toBe("rows.fixed.geojsons");
   });
+
+  it("names the copy by the format that was chosen, not by an extension that says another", () => {
+    expect(fixedPathFor("rows.txt", "ndjson")).toBe("rows.fixed.ndjson");
+    expect(fixedPathFor("rows.geojson", "geojson-seq")).toBe(
+      "rows.fixed.geojsons",
+    );
+    expect(fixedPathFor("rows.geojsonl", "geojson-seq")).toBe(
+      "rows.fixed.geojsons",
+    );
+    expect(fixedPathFor("rows.ndjson", "geojson")).toBe("rows.fixed.geojson");
+  });
 });
 
 describe("planFixInputs", () => {
@@ -66,6 +77,12 @@ describe("planFixInputs", () => {
       inputs: ["b.ndjson"],
       skipped: ["a.fixed.ndjson", "c.fixed.GEOJSONL"],
     });
+  });
+
+  it("refuses two inputs that write the same copy under the chosen format", () => {
+    expect(() => planFixInputs(["x.txt", "x.geojson"], dir, "ndjson")).toThrow(
+      /x[.]fixed[.]ndjson for both x[.]txt and x[.]geojson/,
+    );
   });
 
   it("refuses two inputs that write the same copy and names both", () => {

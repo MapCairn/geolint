@@ -112,7 +112,8 @@ async function applyFix(
       note: `${task.file}: nothing written: ${outcome.problem}`,
     };
   }
-  const shown = mode === "in-place" ? task.file : fixedPathFor(task.file);
+  const shown =
+    mode === "in-place" ? task.file : fixedPathFor(task.file, format);
   return {
     target: outcome.written,
     shown,

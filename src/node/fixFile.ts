@@ -18,6 +18,7 @@ import type { Rule, RuleContext } from "../engine/types.js";
 import { isReplaceFailure } from "./fileSystemErrors.js";
 import { fileChunks } from "./files.js";
 import {
+  CANONICAL_EXTENSION,
   FIXED_MARK,
   type InputFormat,
   inputFormatOf,
@@ -31,15 +32,22 @@ const WRITE_BATCH_CHARACTERS = 1024 * 1024;
 const NOTHING_TO_REPAIR = "no feature needed a repair";
 
 /**
- * Where the fixed copy of `file` goes: next to it. A GeoJSON file gets
- * `.fixed.geojson` in place of its extension (`data.geojson` and `data.json`
- * both give `data.fixed.geojson`); a line-based file keeps its extension
- * (`rows.ndjson` gives `rows.fixed.ndjson`), so the copy is read the same way.
- * It is never the same path as the input.
+ * Where the fixed copy of `file` goes: next to it, with an extension that
+ * names what the copy holds, so it is read the same way again. A GeoJSON file
+ * gets `.fixed.geojson` in place of its extension (`data.geojson` and
+ * `data.json` both give `data.fixed.geojson`). A line-based file keeps its
+ * extension when that names `format` (`rows.ndjson` gives `rows.fixed.ndjson`),
+ * and otherwise, when `--input-format` chose the format, gets the extension of
+ * that format (`rows.txt` read as `ndjson` gives `rows.fixed.ndjson`). It is
+ * never the same path as the input.
  */
-export function fixedPathFor(file: string): string {
+export function fixedPathFor(
+  file: string,
+  format: InputFormat = inputFormatOf(file),
+): string {
   const { dir, name, ext } = path.parse(file);
-  const extension = inputFormatOf(file) === "geojson" ? ".geojson" : ext;
+  const keepsExtension = format !== "geojson" && inputFormatOf(file) === format;
+  const extension = keepsExtension ? ext : CANONICAL_EXTENSION[format];
   return path.join(dir, `${name}${FIXED_MARK}${extension}`);
 }
 
@@ -58,7 +66,11 @@ export interface FixPlan {
  * (`x.geojson` and `x.json` both give `x.fixed.geojson`) are refused, because
  * the second would overwrite the first; the error names both.
  */
-export function planFixInputs(files: readonly string[], cwd: string): FixPlan {
+export function planFixInputs(
+  files: readonly string[],
+  cwd: string,
+  format?: InputFormat,
+): FixPlan {
   const inputs: string[] = [];
   const skipped: string[] = [];
   const writers = new Map<string, string>();
@@ -67,11 +79,11 @@ export function planFixInputs(files: readonly string[], cwd: string): FixPlan {
       skipped.push(file);
       continue;
     }
-    const copy = path.resolve(cwd, fixedPathFor(file));
+    const copy = path.resolve(cwd, fixedPathFor(file, format));
     const other = writers.get(copy);
     if (other !== undefined) {
       throw new LintUsageError(
-        `--fix would write ${fixedPathFor(file)} for both ${other} and ${file}. Fix them in separate runs.`,
+        `--fix would write ${fixedPathFor(file, format)} for both ${other} and ${file}. Fix them in separate runs.`,
       );
     }
     writers.set(copy, file);
@@ -231,7 +243,14 @@ export function fixFile(
   rules: readonly Rule[],
   format: InputFormat = inputFormatOf(file),
 ): Promise<FixOutcome> {
-  return fixInto(file, fixedPathFor(file), undefined, context, rules, format);
+  return fixInto(
+    file,
+    fixedPathFor(file, format),
+    undefined,
+    context,
+    rules,
+    format,
+  );
 }
 
 /**

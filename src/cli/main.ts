@@ -458,7 +458,7 @@ function selectInputs(
   if (parsed.write || !parsed.fix) {
     return files;
   }
-  const plan = planFixInputs(files, io.cwd);
+  const plan = planFixInputs(files, io.cwd, parsed.inputFormat);
   for (const file of plan.skipped) {
     io.stderr.write(`geolint: skipping ${file}: it is already a fixed copy.\n`);
   }

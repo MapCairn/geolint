@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -158,6 +164,20 @@ describe("choosing how to read the input", () => {
       const [first, blank, third] = copy.split("\n");
       expect([first, blank]).toEqual([JSON.stringify(point), ""]);
       expect(third).not.toBe(JSON.stringify(clockwise));
+      expect(result.code).toBe(0);
+    });
+
+    it("name the copy for the chosen format when the file name does not say it", async () => {
+      const result = await run([
+        "--no-color",
+        "--no-config",
+        "--fix",
+        "--input-format",
+        "ndjson",
+        "plain.txt",
+      ]);
+      expect(result.err).toContain("plain.txt: wrote plain.fixed.ndjson");
+      expect(existsSync(path.join(dir, "plain.fixed.ndjson"))).toBe(true);
       expect(result.code).toBe(0);
     });
 

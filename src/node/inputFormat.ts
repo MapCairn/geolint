@@ -38,6 +38,13 @@ export function inputFormatOf(file: string): InputFormat {
 /** The extension of a plain GeoJSON document, which `FORMAT_BY_EXTENSION` leaves to the default. */
 const GEOJSON_EXTENSION = ".geojson";
 
+/** The extension that names each format, for a file that is written with no extension of its own to keep. */
+export const CANONICAL_EXTENSION: Readonly<Record<InputFormat, string>> = {
+  geojson: GEOJSON_EXTENSION,
+  ndjson: ".ndjson",
+  "geojson-seq": ".geojsons",
+};
+
 /** Whether the extension of `file` names a format geolint reads, so a directory input includes the file. */
 export function isReadableByExtension(file: string): boolean {
   const extension = path.extname(file).toLowerCase();
@@ -50,7 +57,6 @@ export const FIXED_MARK = ".fixed";
 /** Whether the file is a copy that `--fix` wrote: `<name>.fixed.<extension of a format geolint reads>`. */
 export function isFixedCopy(file: string): boolean {
   return (
-    isReadableByExtension(file) &&
-    path.parse(file).name.toLowerCase().endsWith(FIXED_MARK)
+    isReadableByExtension(file) && path.parse(file).name.endsWith(FIXED_MARK)
   );
 }
