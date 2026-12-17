@@ -2,9 +2,10 @@
 // Copyright MapCairn contributors
 import { readFileSync, rmSync } from "node:fs";
 import path from "node:path";
+import { MessageChannel } from "node:worker_threads";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { makeSampleDirectory, writePoint } from "../testing/sampleFiles.js";
-import { handle } from "./worker.js";
+import { handle, serve } from "./worker.js";
 
 let dir: string;
 
@@ -83,5 +84,35 @@ describe("the worker's handler", () => {
       index: 1,
       failure: expect.stringContaining("Unknown rule"),
     });
+  });
+});
+
+describe("serve", () => {
+  it("answers each request that arrives on the port, on the same port", async () => {
+    const { port1, port2 } = new MessageChannel();
+    serve(port1);
+    const reply = new Promise((resolve) => port2.once("message", resolve));
+
+    port2.postMessage({
+      index: 7,
+      input: {
+        file: "a.geojson",
+        path: path.join(dir, "a.geojson"),
+        regions: [],
+        ignore: [],
+        fix: false,
+      },
+    });
+
+    expect(await reply).toMatchObject({
+      index: 7,
+      output: { report: { featureCount: 1 } },
+    });
+    port1.close();
+    port2.close();
+  });
+
+  it("does nothing when there is no port, as outside a worker thread", () => {
+    expect(() => serve(null)).not.toThrow();
   });
 });

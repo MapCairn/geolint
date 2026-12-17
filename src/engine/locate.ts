@@ -78,15 +78,21 @@ function newNode(): TrieNode {
   return { children: new Map(), wanted: false, place: undefined };
 }
 
-/** The pointers as a trie, and how many of them there are. */
+/**
+ * The pointers as a trie, how many nodes a pointer ends at, and for each pointer
+ * the nodes on its path, from the root to where it ends.
+ */
 function buildTrie(pointers: ReadonlySet<string>): {
   root: TrieNode;
   wanted: number;
+  paths: Map<string, TrieNode[]>;
 } {
   const root = newNode();
-  let wanted = 0;
+  const ends = new Set<TrieNode>();
+  const paths = new Map<string, TrieNode[]>();
   for (const pointer of pointers) {
     let node = root;
+    const path = [root];
     for (const segment of segmentsOf(pointer)) {
       let child = node.children.get(segment);
       if (child === undefined) {
@@ -94,13 +100,13 @@ function buildTrie(pointers: ReadonlySet<string>): {
         node.children.set(segment, child);
       }
       node = child;
+      path.push(node);
     }
-    if (!node.wanted) {
-      node.wanted = true;
-      wanted += 1;
-    }
+    node.wanted = true;
+    ends.add(node);
+    paths.set(pointer, path);
   }
-  return { root, wanted };
+  return { root, wanted: ends.size, paths };
 }
 
 /**
@@ -291,28 +297,20 @@ class Scanner {
   }
 }
 
-/** The place of the nearest value on the pointer's path that was found. */
-function resolve(root: TrieNode, pointer: string): Place | undefined {
-  let best = root.place;
-  let node: TrieNode | undefined = root;
-  for (const segment of segmentsOf(pointer)) {
-    node = node.children.get(segment);
-    if (node === undefined) {
-      break;
-    }
+/** The place of the nearest value on a pointer's path that was found. */
+function resolve(path: readonly TrieNode[]): Place | undefined {
+  let best: Place | undefined;
+  for (const node of path) {
     best = node.place ?? best;
   }
   return best;
 }
 
 /** The places found for the pointers, once the scanner has been fed what there is to read. */
-function placesOf(
-  root: TrieNode,
-  pointers: ReadonlySet<string>,
-): Map<string, Place> {
+function placesOf(paths: ReadonlyMap<string, TrieNode[]>): Map<string, Place> {
   const found = new Map<string, Place>();
-  for (const pointer of pointers) {
-    const place = resolve(root, pointer);
+  for (const [pointer, path] of paths) {
+    const place = resolve(path);
     if (place !== undefined) {
       found.set(pointer, place);
     }
@@ -335,7 +333,7 @@ export async function locatePointers(
   chunks: AsyncIterable<Uint8Array>,
   pointers: ReadonlySet<string>,
 ): Promise<Map<string, Place>> {
-  const { root, wanted } = buildTrie(pointers);
+  const { root, wanted, paths } = buildTrie(pointers);
   const scanner = new Scanner(root, wanted);
   if (wanted > 0) {
     for await (const chunk of chunks) {
@@ -345,7 +343,7 @@ export async function locatePointers(
       }
     }
   }
-  return placesOf(root, pointers);
+  return placesOf(paths);
 }
 
 /** `locatePointers` for a text already in memory, with no stream to await. */
@@ -353,9 +351,9 @@ export function locatePointersIn(
   bytes: Uint8Array,
   pointers: ReadonlySet<string>,
 ): Map<string, Place> {
-  const { root, wanted } = buildTrie(pointers);
+  const { root, wanted, paths } = buildTrie(pointers);
   if (wanted > 0) {
     new Scanner(root, wanted).feed(bytes);
   }
-  return placesOf(root, pointers);
+  return placesOf(paths);
 }

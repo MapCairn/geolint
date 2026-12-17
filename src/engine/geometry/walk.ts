@@ -43,23 +43,14 @@ interface FeatureView {
 let lastView: FeatureView | undefined;
 
 /**
- * A per-leaf memo that belongs to the feature read last: it is emptied when
- * that feature is replaced, so it holds one feature's results at most, and it
- * caches nothing when no feature has been read.
+ * A per-leaf memo. Its entries go when the leaf does, and the leaves of a
+ * feature are held only by the result for the feature read last, so it holds
+ * one feature's results at most.
  */
 class LeafMemo<T> {
-  private view: FeatureView | undefined;
-  private results = new Map<LeafGeometry, T>();
+  private readonly results = new WeakMap<LeafGeometry, T>();
 
   get(leaf: LeafGeometry, read: (leaf: LeafGeometry) => T): T {
-    const current = lastView;
-    if (current === undefined) {
-      return read(leaf);
-    }
-    if (this.view !== current) {
-      this.view = current;
-      this.results = new Map();
-    }
     const known = this.results.get(leaf);
     if (known !== undefined) {
       return known;

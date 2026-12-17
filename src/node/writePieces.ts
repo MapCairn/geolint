@@ -50,9 +50,11 @@ export async function writePieces(
         throw failure;
       }
       if (output.write(piece) === false && !failure) {
+        // The wait ends in a rejection only when the stream failed or closed,
+        // and `failure` holds that.
         await once(output, "drain", { signal: stopWaiting.signal }).catch(
-          (error: unknown) => {
-            throw failure ?? error;
+          () => {
+            throw failure;
           },
         );
       }

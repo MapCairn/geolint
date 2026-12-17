@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
+
+import { errorMessage } from "../engine/errorMessage.js";
 import {
   activeRules,
   buildContext,
@@ -45,7 +47,7 @@ function unreadable(file: string, error: unknown): FileReport {
       findings: [],
       featureCount: 0,
       inputError: {
-        message: error instanceof Error ? error.message : String(error),
+        message: errorMessage(error),
         offset: 0,
       },
     },
@@ -67,10 +69,10 @@ async function withPlaces(
     fileChunks(path),
     new Set(report.findings.map((finding) => finding.path)),
   );
-  const located = (finding: Finding): Finding => {
-    const place = places.get(finding.path);
-    return place === undefined ? finding : { ...finding, ...place };
-  };
+  const located = (finding: Finding): Finding => ({
+    ...finding,
+    ...places.get(finding.path),
+  });
   return { ...report, findings: report.findings.map(located) };
 }
 

@@ -4,6 +4,7 @@ import { availableParallelism } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import type { Config, FileOptions } from "../engine/config.js";
+import { errorMessage } from "../engine/errorMessage.js";
 import { githubReportPieces } from "../engine/github.js";
 import {
   activeRules,
@@ -475,8 +476,7 @@ function reportFailure(error: unknown, io: CliIo): number {
   if (error instanceof LintUsageError || error instanceof NoMatchError) {
     io.stderr.write(`geolint: ${error.message}\n`);
   } else {
-    const message = error instanceof Error ? error.message : String(error);
-    io.stderr.write(`geolint: unexpected error: ${message}\n`);
+    io.stderr.write(`geolint: unexpected error: ${errorMessage(error)}\n`);
   }
   return EXIT.unreadable;
 }

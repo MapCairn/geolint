@@ -4,15 +4,9 @@ import path from "node:path";
 
 /** Every module specifier in a source file: static, re-export and dynamic. */
 export function specifiers(source: string): string[] {
-  const found: string[] = [];
   const pattern =
     /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)["']([^"']+)["']/g;
-  for (const match of source.matchAll(pattern)) {
-    if (match[1] !== undefined) {
-      found.push(match[1]);
-    }
-  }
-  return found;
+  return Array.from(source.matchAll(pattern), (match) => match[1] as string);
 }
 
 /**
