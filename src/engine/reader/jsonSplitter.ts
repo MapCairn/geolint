@@ -91,11 +91,7 @@ export interface SplitErrorEvent {
 
 /** What {@link splitJson} yields, in input order. */
 export type SplitEvent =
-  | ValueEvent
-  | MemberEvent
-  | ArrayStartEvent
-  | ElementEvent
-  | SplitErrorEvent;
+  ValueEvent | MemberEvent | ArrayStartEvent | ElementEvent | SplitErrorEvent;
 
 const TAB = 0x09;
 const LINE_FEED = 0x0a;
