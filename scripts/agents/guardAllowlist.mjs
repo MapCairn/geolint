@@ -513,7 +513,7 @@ function checkFetch({ operands }) {
  */
 function isWorktreeFolder(raw, context) {
   const { walk } = context;
-  const place = resolvePath(raw, walk.cwd, walk.context.platform, true);
+  const place = resolvePath(raw, walk.cwd, walk.context.platform);
   return isInside(place, walk.context, 1) && !isInside(place, walk.context, 2);
 }
 
@@ -528,7 +528,7 @@ function isWorktreeFolder(raw, context) {
  */
 function isInWorktree(raw, context) {
   const { walk } = context;
-  const place = resolvePath(raw, walk.cwd, walk.context.platform, true);
+  const place = resolvePath(raw, walk.cwd, walk.context.platform);
   return !raw.startsWith(":") && isRegisteredWorktree(place, walk.context);
 }
 
@@ -558,7 +558,7 @@ const SCRIPTS = {
  * @returns {string | undefined}
  */
 function projectScript(word, walk) {
-  const place = resolvePath(word, walk.cwd, walk.context.platform, true);
+  const place = resolvePath(word, walk.cwd, walk.context.platform);
   if (place === undefined) {
     return undefined;
   }
