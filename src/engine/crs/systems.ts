@@ -4,10 +4,10 @@ import {
   AIRY_1830,
   BESSEL_1841,
   GRS80,
-  inverseLambertConformalConic,
-  inverseTransverseMercator,
   inverseWebMercator,
   type LonLat,
+  lambertConformalConic,
+  transverseMercator,
   WGS84,
 } from "./projections.js";
 
@@ -46,55 +46,74 @@ export function fitsArea(system: CandidateSystem, point: LonLat): boolean {
   );
 }
 
-/** The UTM zone's central meridian, in degrees. */
-function zoneMeridian(zone: number): number {
-  return zone * 6 - 183;
-}
+/** Degrees of longitude one UTM zone spans. */
+const UTM_ZONE_WIDTH = 6;
 
-const UTM_NORTH_CODE_BASE = 32600;
-const UTM_SOUTH_CODE_BASE = 32700;
+const UTM_HALF_ZONE = UTM_ZONE_WIDTH / 2;
+
+/** The central meridian of a notional zone 0, so zone 1 is centred on 177 degrees west. */
+const UTM_ZONE_ORIGIN = -180 - UTM_HALF_ZONE;
+const UTM_ZONES = 60;
 const UTM_SCALE = 0.9996;
 const UTM_FALSE_EASTING = 500000;
-const UTM_SOUTH_FALSE_NORTHING = 10000000;
-const UTM_ZONES = 60;
-const UTM_HALF_ZONE = 3;
-const UTM_SOUTH_LIMIT = -80;
-const UTM_NORTH_LIMIT = 84;
 
-/** One UTM zone, north or south, on WGS 84. */
-export function utmSystem(zone: number, north: boolean): CandidateSystem {
+/** What differs between the two halves of the UTM grid. */
+interface UtmHemisphere {
+  readonly suffix: "N" | "S";
+  readonly codeBase: number;
+  readonly falseNorthing: number;
+  /** South and north limits of the hemisphere's area of use, in degrees. */
+  readonly latitudes: readonly [number, number];
+}
+
+const UTM_HEMISPHERES: readonly UtmHemisphere[] = [
+  { suffix: "N", codeBase: 32600, falseNorthing: 0, latitudes: [0, 84] },
+  {
+    suffix: "S",
+    codeBase: 32700,
+    falseNorthing: 10000000,
+    latitudes: [-80, 0],
+  },
+];
+
+/** The UTM zone's central meridian, in degrees. */
+function zoneMeridian(zone: number): number {
+  return zone * UTM_ZONE_WIDTH + UTM_ZONE_ORIGIN;
+}
+
+/** One UTM zone in one hemisphere, on WGS 84. */
+function utmSystem(zone: number, hemisphere: UtmHemisphere): CandidateSystem {
   const meridian = zoneMeridian(zone);
-  const projection = {
-    ellipsoid: WGS84,
-    centralMeridian: meridian,
-    latitudeOfOrigin: 0,
-    scale: UTM_SCALE,
-    falseEasting: UTM_FALSE_EASTING,
-    falseNorthing: north ? 0 : UTM_SOUTH_FALSE_NORTHING,
-  };
+  const [south, north] = hemisphere.latitudes;
   return {
-    code: `EPSG:${(north ? UTM_NORTH_CODE_BASE : UTM_SOUTH_CODE_BASE) + zone}`,
-    name: `WGS 84 / UTM zone ${zone}${north ? "N" : "S"}`,
+    code: `EPSG:${hemisphere.codeBase + zone}`,
+    name: `WGS 84 / UTM zone ${zone}${hemisphere.suffix}`,
     areaOfUse: [
       meridian - UTM_HALF_ZONE,
-      north ? 0 : UTM_SOUTH_LIMIT,
+      south,
       meridian + UTM_HALF_ZONE,
-      north ? UTM_NORTH_LIMIT : 0,
+      north,
     ],
-    inverse: (x, y) => inverseTransverseMercator(projection, x, y),
+    inverse: transverseMercator({
+      ellipsoid: WGS84,
+      centralMeridian: meridian,
+      latitudeOfOrigin: 0,
+      scale: UTM_SCALE,
+      falseEasting: UTM_FALSE_EASTING,
+      falseNorthing: hemisphere.falseNorthing,
+    }),
     describeRange:
       "easting between 166,000 and 834,000 and a northing that fits the hemisphere",
   };
 }
 
-/** Every UTM zone, north then south. */
-export function allUtmZones(): CandidateSystem[] {
-  const zones = Array.from({ length: UTM_ZONES }, (_, index) => index + 1);
-  return [
-    ...zones.map((zone) => utmSystem(zone, true)),
-    ...zones.map((zone) => utmSystem(zone, false)),
-  ];
-}
+/** Every UTM zone, north then south, built once. */
+export const UTM_SYSTEMS: readonly CandidateSystem[] = UTM_HEMISPHERES.flatMap(
+  (hemisphere) =>
+    Array.from({ length: UTM_ZONES }, (_, index) =>
+      utmSystem(index + 1, hemisphere),
+    ),
+);
 
 const webMercator: CandidateSystem = {
   code: "EPSG:3857",
@@ -117,19 +136,14 @@ const britishNationalGrid: CandidateSystem = {
   code: "EPSG:27700",
   name: "OSGB36 / British National Grid",
   areaOfUse: BRITISH_NATIONAL_GRID_AREA,
-  inverse: (x, y) =>
-    inverseTransverseMercator(
-      {
-        ellipsoid: AIRY_1830,
-        centralMeridian: -2,
-        latitudeOfOrigin: 49,
-        scale: 0.9996012717,
-        falseEasting: 400000,
-        falseNorthing: -100000,
-      },
-      x,
-      y,
-    ),
+  inverse: transverseMercator({
+    ellipsoid: AIRY_1830,
+    centralMeridian: -2,
+    latitudeOfOrigin: 49,
+    scale: 0.9996012717,
+    falseEasting: 400000,
+    falseNorthing: -100000,
+  }),
   describeRange: "an easting under 700,000 and a northing under 1,300,000",
 };
 
@@ -137,19 +151,14 @@ const irishTransverseMercator: CandidateSystem = {
   code: "EPSG:2157",
   name: "IRENET95 / Irish Transverse Mercator",
   areaOfUse: [-10.5, 51.4, -5.9, 55.5],
-  inverse: (x, y) =>
-    inverseTransverseMercator(
-      {
-        ellipsoid: GRS80,
-        centralMeridian: -8,
-        latitudeOfOrigin: 53.5,
-        scale: 0.99982,
-        falseEasting: 600000,
-        falseNorthing: 750000,
-      },
-      x,
-      y,
-    ),
+  inverse: transverseMercator({
+    ellipsoid: GRS80,
+    centralMeridian: -8,
+    latitudeOfOrigin: 53.5,
+    scale: 0.99982,
+    falseEasting: 600000,
+    falseNorthing: 750000,
+  }),
   describeRange: "an easting around 600,000 and a northing around 750,000",
 };
 
@@ -157,20 +166,15 @@ const lambert93: CandidateSystem = {
   code: "EPSG:2154",
   name: "RGF93 v1 / Lambert-93",
   areaOfUse: [-9.86, 41.15, 10.38, 51.56],
-  inverse: (x, y) =>
-    inverseLambertConformalConic(
-      {
-        ellipsoid: GRS80,
-        firstParallel: 49,
-        secondParallel: 44,
-        latitudeOfOrigin: 46.5,
-        centralMeridian: 3,
-        falseEasting: 700000,
-        falseNorthing: 6600000,
-      },
-      x,
-      y,
-    ),
+  inverse: lambertConformalConic({
+    ellipsoid: GRS80,
+    firstParallel: 49,
+    secondParallel: 44,
+    latitudeOfOrigin: 46.5,
+    centralMeridian: 3,
+    falseEasting: 700000,
+    falseNorthing: 6600000,
+  }),
   describeRange: "an easting around 700,000 and a northing around 6,600,000",
 };
 
@@ -178,19 +182,14 @@ const newZealandTransverseMercator: CandidateSystem = {
   code: "EPSG:2193",
   name: "NZGD2000 / New Zealand Transverse Mercator 2000",
   areaOfUse: [166.37, -47.33, 178.63, -34.1],
-  inverse: (x, y) =>
-    inverseTransverseMercator(
-      {
-        ellipsoid: GRS80,
-        centralMeridian: 173,
-        latitudeOfOrigin: 0,
-        scale: 0.9996,
-        falseEasting: 1600000,
-        falseNorthing: 10000000,
-      },
-      x,
-      y,
-    ),
+  inverse: transverseMercator({
+    ellipsoid: GRS80,
+    centralMeridian: 173,
+    latitudeOfOrigin: 0,
+    scale: 0.9996,
+    falseEasting: 1600000,
+    falseNorthing: 10000000,
+  }),
   describeRange:
     "an easting around 1,600,000 and a northing around 5,000,000 to 6,200,000",
 };
@@ -199,19 +198,14 @@ const sweref99Tm: CandidateSystem = {
   code: "EPSG:3006",
   name: "SWEREF99 TM",
   areaOfUse: [10.03, 54.96, 24.17, 69.07],
-  inverse: (x, y) =>
-    inverseTransverseMercator(
-      {
-        ellipsoid: GRS80,
-        centralMeridian: 15,
-        latitudeOfOrigin: 0,
-        scale: 0.9996,
-        falseEasting: 500000,
-        falseNorthing: 0,
-      },
-      x,
-      y,
-    ),
+  inverse: transverseMercator({
+    ellipsoid: GRS80,
+    centralMeridian: 15,
+    latitudeOfOrigin: 0,
+    scale: 0.9996,
+    falseEasting: 500000,
+    falseNorthing: 0,
+  }),
   describeRange:
     "an easting around 500,000 and a northing around 6,100,000 to 7,700,000",
 };
@@ -220,19 +214,14 @@ const etrsTm35Fin: CandidateSystem = {
   code: "EPSG:3067",
   name: "ETRS89 / TM35FIN(E,N)",
   areaOfUse: [19.08, 58.84, 31.59, 70.09],
-  inverse: (x, y) =>
-    inverseTransverseMercator(
-      {
-        ellipsoid: GRS80,
-        centralMeridian: 27,
-        latitudeOfOrigin: 0,
-        scale: 0.9996,
-        falseEasting: 500000,
-        falseNorthing: 0,
-      },
-      x,
-      y,
-    ),
+  inverse: transverseMercator({
+    ellipsoid: GRS80,
+    centralMeridian: 27,
+    latitudeOfOrigin: 0,
+    scale: 0.9996,
+    falseEasting: 500000,
+    falseNorthing: 0,
+  }),
   describeRange:
     "an easting around 500,000 and a northing around 6,600,000 to 7,800,000",
 };
@@ -241,20 +230,15 @@ const austriaLambert: CandidateSystem = {
   code: "EPSG:31287",
   name: "MGI / Austria Lambert",
   areaOfUse: [9.53, 46.4, 17.17, 49.02],
-  inverse: (x, y) =>
-    inverseLambertConformalConic(
-      {
-        ellipsoid: BESSEL_1841,
-        firstParallel: 49,
-        secondParallel: 46,
-        latitudeOfOrigin: 47.5,
-        centralMeridian: 13 + 20 / 60,
-        falseEasting: 400000,
-        falseNorthing: 400000,
-      },
-      x,
-      y,
-    ),
+  inverse: lambertConformalConic({
+    ellipsoid: BESSEL_1841,
+    firstParallel: 49,
+    secondParallel: 46,
+    latitudeOfOrigin: 47.5,
+    centralMeridian: 13 + 20 / 60,
+    falseEasting: 400000,
+    falseNorthing: 400000,
+  }),
   describeRange:
     "an easting around 100,000 to 700,000 and a northing around 270,000 to 580,000",
 };
@@ -263,20 +247,15 @@ const belgianLambert2008: CandidateSystem = {
   code: "EPSG:3812",
   name: "ETRS89 / Belgian Lambert 2008",
   areaOfUse: [2.5, 49.5, 6.4, 51.51],
-  inverse: (x, y) =>
-    inverseLambertConformalConic(
-      {
-        ellipsoid: GRS80,
-        firstParallel: 49 + 50 / 60,
-        secondParallel: 51 + 10 / 60,
-        latitudeOfOrigin: 50.797815,
-        centralMeridian: 4.35921583333333,
-        falseEasting: 649328,
-        falseNorthing: 665262,
-      },
-      x,
-      y,
-    ),
+  inverse: lambertConformalConic({
+    ellipsoid: GRS80,
+    firstParallel: 49 + 50 / 60,
+    secondParallel: 51 + 10 / 60,
+    latitudeOfOrigin: 50.797815,
+    centralMeridian: 4.35921583333333,
+    falseEasting: 649328,
+    falseNorthing: 665262,
+  }),
   describeRange: "an easting around 650,000 and a northing around 665,000",
 };
 
@@ -322,20 +301,19 @@ const LO_ZONES: readonly LoZone[] = [
  * south of the equator: both are the negatives of an ordinary easting and northing.
  */
 function loSystem(zone: LoZone): CandidateSystem {
-  const projection = {
+  const inverse = transverseMercator({
     ellipsoid: WGS84,
     centralMeridian: zone.centralMeridian,
     latitudeOfOrigin: 0,
     scale: 1,
     falseEasting: 0,
     falseNorthing: 0,
-  };
+  });
   return {
     code: `EPSG:${zone.code}`,
     name: `Hartebeesthoek94 / Lo${zone.centralMeridian}`,
     areaOfUse: zone.areaOfUse,
-    inverse: (westing, southing) =>
-      inverseTransverseMercator(projection, -westing, -southing),
+    inverse: (westing, southing) => inverse(-westing, -southing),
     unusualAxes: true,
     describeRange:
       "a westing within a degree or so of the zone's central meridian and a southing of about 2,400,000 to 3,900,000",

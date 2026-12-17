@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { inverseTransverseMercator, WGS84 } from "./crs/projections.js";
+import { transverseMercator, WGS84 } from "./crs/projections.js";
 import { fixBytes } from "./fix.js";
 import { type LintReport, lintBytes, lintText } from "./lint.js";
 import { loadCountries } from "./regions/index.js";
@@ -1382,18 +1382,14 @@ describe("the projection helpers in this file", () => {
   it("agree with the engine's inverse to a millimetre, so the cases below are honest", () => {
     for (const entry of PLACES) {
       const projected = utm(entry.longitude, entry.latitude);
-      const [longitude, latitude] = inverseTransverseMercator(
-        {
-          ellipsoid: WGS84,
-          centralMeridian: projected.zone * 6 - 183,
-          latitudeOfOrigin: 0,
-          scale: 0.9996,
-          falseEasting: 500000,
-          falseNorthing: projected.north ? 0 : 10000000,
-        },
-        projected.easting,
-        projected.northing,
-      );
+      const [longitude, latitude] = transverseMercator({
+        ellipsoid: WGS84,
+        centralMeridian: projected.zone * 6 - 183,
+        latitudeOfOrigin: 0,
+        scale: 0.9996,
+        falseEasting: 500000,
+        falseNorthing: projected.north ? 0 : 10000000,
+      })(projected.easting, projected.northing);
       expect(Math.abs(longitude - entry.longitude)).toBeLessThan(1e-8);
       expect(Math.abs(latitude - entry.latitude)).toBeLessThan(1e-8);
     }
