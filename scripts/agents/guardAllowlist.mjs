@@ -9,11 +9,11 @@
  * A command is read with a strict lexer, not as a shell would read it. It
  * accepts plain words, single-quoted text and double-quoted text with no `$`,
  * backtick, backslash or `!`, separated by spaces, and one `cd <worktree> &&`
- * in front for `test-reviewer`, to the root of its worktree only. Anything else (`;`, `|`, `&`, a redirection,
- * a here-document, `$`, a backtick, a glob, a brace, `~`, `#`, a tab or a
- * newline, a character outside printable ASCII, empty quotes) is refused
- * before any word is matched, so the list never has to agree with bash or zsh
- * about what such text means.
+ * in front for `test-reviewer`, to the root of its worktree only. Anything
+ * else (`;`, `|`, `&`, a redirection, a here-document, `$`, a backtick, a
+ * glob, a brace, `~`, `#`, a tab or a newline, a character outside printable
+ * ASCII, empty quotes) is refused before any word is matched, so the list
+ * never has to agree with bash or zsh about what such text means.
  *
  * Each entry names the program and its subcommand, the options it accepts
  * (with a check on each value), the operands it accepts, where it may run
