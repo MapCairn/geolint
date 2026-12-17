@@ -2,6 +2,14 @@
 
 Each release adds a section headed `## <version>` above the previous one, written in the Release pull request (`docs/guides/releasing.md`). The release workflow publishes that section as the release notes, so a version without one cannot be released.
 
+## 1.3.1
+
+A dependency update: the spatial index library, flatbush, moves to 4.10.0.
+
+### Changed
+
+- flatbush 4.10.0, the spatial index library geolint uses. It is faster and fixes two bugs; its API is unchanged, so findings and `--fix` output are the same as in 1.3.0 ([#135](https://github.com/MapCairn/geolint/pull/135)).
+
 ## 1.3.0
 
 geolint reads newline-delimited GeoJSON and GeoJSON text sequences (RFC 8142) as well as GeoJSON documents, and `--fix` repairs them line by line. `projected-coords` names three more national grids and, when only one system fits, prints the command that converts the data.
