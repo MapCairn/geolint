@@ -235,12 +235,13 @@ describe("the committed deny list for agents", () => {
     );
   });
 
-  it("has no rule for a tool other than Bash and PowerShell", () => {
-    const other = [
-      ...settings.permissions.deny,
-      ...settings.permissions.allow,
-    ].filter((rule) => !SHELLS.some((shell) => rule.startsWith(`${shell}(`)));
-    expect(other).toEqual([]);
+  it("allows only Bash and PowerShell rules, and denies only those and Read", () => {
+    const outside = (rules: string[], tools: readonly string[]) =>
+      rules.filter(
+        (rule) => !tools.some((tool) => rule.startsWith(`${tool}(`)),
+      );
+    expect(outside(settings.permissions.allow, SHELLS)).toEqual([]);
+    expect(outside(settings.permissions.deny, [...SHELLS, "Read"])).toEqual([]);
   });
 
   it("asks about nothing: a step is allowed or denied", () => {
