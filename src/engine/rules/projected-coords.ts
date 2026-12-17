@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
 import {
-  allUtmZones,
   type CandidateSystem,
   fitsArea,
   OTHER_SYSTEMS,
+  UTM_SYSTEMS,
 } from "../crs/systems.js";
 import { leafGeometries, matchingPositions } from "../geometry/walk.js";
 import type { Finding, Rule, RuleContext } from "../types.js";
@@ -137,7 +137,7 @@ function candidatesWithRegion(
     return [];
   }
   const scored: Candidate[] = [];
-  for (const system of [...OTHER_SYSTEMS, ...allUtmZones()]) {
+  for (const system of [...OTHER_SYSTEMS, ...UTM_SYSTEMS]) {
     const inside = points.filter(([x, y]) => {
       const [longitude, latitude] = system.inverse(x as number, y as number);
       return (

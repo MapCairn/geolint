@@ -1,15 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
 import type { Position } from "./predicates.js";
-import { orientation } from "./predicates.js";
-
-function x(position: Position): number {
-  return position[0] ?? 0;
-}
-
-function y(position: Position): number {
-  return position[1] ?? 0;
-}
+import { orientation, samePosition, xOf, yOf } from "./predicates.js";
 
 /**
  * Whether `position` is below `centre`, which puts its direction in the lower
@@ -17,7 +9,7 @@ function y(position: Position): number {
  * exact, as it only compares coordinates.
  */
 function isBelow(centre: Position, position: Position): boolean {
-  return y(position) < y(centre);
+  return yOf(position) < yOf(centre);
 }
 
 /** The mean of the vertices, or undefined when it is not a finite position. */
@@ -28,8 +20,8 @@ function centreOf(
   let sumX = 0;
   let sumY = 0;
   for (let index = 0; index < vertices; index++) {
-    sumX += x(ring[index] as Position);
-    sumY += y(ring[index] as Position);
+    sumX += xOf(ring[index] as Position);
+    sumY += yOf(ring[index] as Position);
   }
   const centre = [sumX / vertices, sumY / vertices] as const;
   return Number.isFinite(centre[0]) && Number.isFinite(centre[1])
@@ -60,12 +52,7 @@ function centreOf(
 export function isProvablySimpleRing(ring: readonly Position[]): boolean {
   const last = ring[ring.length - 1];
   const first = ring[0];
-  if (
-    first === undefined ||
-    last === undefined ||
-    x(first) !== x(last) ||
-    y(first) !== y(last)
-  ) {
+  if (first === undefined || last === undefined || !samePosition(first, last)) {
     return false;
   }
   const edges = ring.length - 1;
