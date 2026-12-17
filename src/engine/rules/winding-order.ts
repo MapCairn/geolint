@@ -2,11 +2,11 @@
 // Copyright MapCairn contributors
 import { type Position, ringOrientation } from "../geometry/predicates.js";
 import { leafGeometries, ringsOf } from "../geometry/walk.js";
-import type { Finding, Rule } from "../types.js";
+import type { Rule } from "../types.js";
+import { ANTIMERIDIAN_JUMP_DEGREES, MIN_RING_POSITIONS } from "./constants.js";
+import { makeFinding } from "./finding.js";
 import { FindingCap } from "./findingCap.js";
-import { fixLeaves, MIN_RING_POSITIONS, mapRuns } from "./fixSupport.js";
-
-const RULE_ID = "winding-order";
+import { fixLeaves, mapRuns } from "./fixSupport.js";
 
 const COUNTER_CLOCKWISE = 1;
 const CLOCKWISE = -1;
@@ -16,16 +16,14 @@ function expectedWinding(isExterior: boolean): 1 | -1 {
   return isExterior ? COUNTER_CLOCKWISE : CLOCKWISE;
 }
 
-/** A step in longitude longer than this went round the globe the other way, as the `antimeridian` rule reads it. */
-const JUMP_DEGREES = 180;
-
 /** Whether a step between two consecutive positions is more than half a turn of longitude. */
 function jumpsAcross(positions: readonly Position[]): boolean {
   return positions.some((position, index) => {
     const previous = positions[index - 1];
     return (
       previous !== undefined &&
-      Math.abs((position[0] as number) - (previous[0] as number)) > JUMP_DEGREES
+      Math.abs((position[0] as number) - (previous[0] as number)) >
+        ANTIMERIDIAN_JUMP_DEGREES
     );
   });
 }
@@ -78,24 +76,21 @@ function messageFor(isExterior: boolean): string {
  * reverses every one.
  */
 export const windingOrderRule: Rule = {
-  id: RULE_ID,
+  id: "winding-order",
   severity: "warning",
   confidence: "high",
   summary:
     "Polygon exterior rings should run counter-clockwise and holes clockwise (RFC 7946).",
   fixable: true,
+  fixOrder: 4,
   needsRegion: false,
   check(feature) {
     const found = new FindingCap(windingOrderRule, feature);
     for (const leaf of leafGeometries(feature)) {
       for (const ring of ringsOf(leaf)) {
         if (windsTheWrongWay(ring.positions, ring.isExterior)) {
-          found.add(
-            "warning",
-            (): Finding => ({
-              ruleId: RULE_ID,
-              severity: "warning",
-              confidence: "high",
+          found.add("warning", () =>
+            makeFinding(windingOrderRule, {
               path: ring.pointer,
               message: messageFor(ring.isExterior),
               fixable:

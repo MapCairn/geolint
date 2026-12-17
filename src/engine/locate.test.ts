@@ -2,7 +2,7 @@
 // Copyright MapCairn contributors
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { locatePointers } from "./locate.js";
+import { locatePointers, locatePointersIn } from "./locate.js";
 
 const encoder = new TextEncoder();
 
@@ -176,6 +176,19 @@ describe("locatePointers", () => {
     });
   });
 
+  it("does not match a member whose name is not valid JSON, and falls back to the value above", async () => {
+    expect(await locate('{"a\\x": 1, "b": 2}', ["/b", "/a"])).toEqual({
+      "/b": "1:17",
+      "/a": "1:1",
+    });
+  });
+
+  it("ignores a comma, a colon or a second value outside the first value", async () => {
+    expect(await locate(': {"a": 1}', ["/a"])).toEqual({ "/a": "1:9" });
+    expect(await locate('1, {"a": 1}', ["/a"])).toEqual({ "/a": "1:1" });
+    expect(await locate('{} {"a": 1}', ["/a"])).toEqual({ "/a": "1:1" });
+  });
+
   it("gives nothing for an empty input or no pointers", async () => {
     expect(await locate("", ["/a"])).toEqual({ "/a": undefined });
     expect(await locate("   ", [""])).toEqual({ "": undefined });
@@ -184,5 +197,17 @@ describe("locatePointers", () => {
       new Set(),
     );
     expect(none.size).toBe(0);
+  });
+});
+
+describe("locatePointersIn", () => {
+  it("finds the places in a text already in memory, and nothing for no pointers", () => {
+    const bytes = encoder.encode('{"a": [1, 2]}');
+
+    expect(locatePointersIn(bytes, new Set(["/a/1"])).get("/a/1")).toEqual({
+      line: 1,
+      column: 11,
+    });
+    expect(locatePointersIn(bytes, new Set()).size).toBe(0);
   });
 });

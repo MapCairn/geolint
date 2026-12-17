@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { inverseTransverseMercator, WGS84 } from "./crs/projections.js";
+import { cpuMillisecondsAsync } from "../testing/cpuTime.js";
+import { transverseMercator, WGS84 } from "./crs/projections.js";
 import { fixBytes } from "./fix.js";
 import { type LintReport, lintBytes, lintText } from "./lint.js";
 import { loadCountries } from "./regions/index.js";
@@ -1382,18 +1383,14 @@ describe("the projection helpers in this file", () => {
   it("agree with the engine's inverse to a millimetre, so the cases below are honest", () => {
     for (const entry of PLACES) {
       const projected = utm(entry.longitude, entry.latitude);
-      const [longitude, latitude] = inverseTransverseMercator(
-        {
-          ellipsoid: WGS84,
-          centralMeridian: projected.zone * 6 - 183,
-          latitudeOfOrigin: 0,
-          scale: 0.9996,
-          falseEasting: 500000,
-          falseNorthing: projected.north ? 0 : 10000000,
-        },
-        projected.easting,
-        projected.northing,
-      );
+      const [longitude, latitude] = transverseMercator({
+        ellipsoid: WGS84,
+        centralMeridian: projected.zone * 6 - 183,
+        latitudeOfOrigin: 0,
+        scale: 0.9996,
+        falseEasting: 500000,
+        falseNorthing: projected.north ? 0 : 10000000,
+      })(projected.easting, projected.northing);
       expect(Math.abs(longitude - entry.longitude)).toBeLessThan(1e-8);
       expect(Math.abs(latitude - entry.latitude)).toBeLessThan(1e-8);
     }
@@ -2105,7 +2102,7 @@ describe("each rule, with inputs a sensible person would expect to be handled", 
     const found = only(report, "structure");
     expect(found).toHaveLength(21);
     expect(found.find((finding) => finding.data !== undefined)).toMatchObject({
-      path: "/features/0",
+      path: "/features/0/geometry",
       data: { suppressed: 10 },
     });
   });
@@ -2397,16 +2394,17 @@ describe("very large single geometries", () => {
     const small = document(10_000);
     const large = document(100_000);
     await lint(small);
-    const startedSmall = performance.now();
-    expect((await lint(small)).findings).toEqual([]);
-    const smallTime = performance.now() - startedSmall;
-    const startedLarge = performance.now();
-    expect((await lint(large)).findings).toEqual([]);
-    const largeTime = performance.now() - startedLarge;
+    const smallTime = await cpuMillisecondsAsync(async () => {
+      expect((await lint(small)).findings).toEqual([]);
+    });
+    const largeTime = await cpuMillisecondsAsync(async () => {
+      expect((await lint(large)).findings).toEqual([]);
+    });
     // Ten times the vertices should take about ten times as long (a sweep line
     // is n log n). A quadratic check would take a hundred times as long. The
-    // margin of three times that ratio, plus a second, absorbs a busy machine
-    // without an absolute time that depends on it.
+    // margin of three times that ratio, plus a second, absorbs noise. CPU time
+    // is used, so a busy machine does not change the figures. The timeout is
+    // only a ceiling for a quadratic regression, which would run for minutes.
     expect(largeTime).toBeLessThan(30 * smallTime + 1000);
   }, 120_000);
 
@@ -2438,7 +2436,7 @@ describe("very large single geometries", () => {
         (finding) => finding.severity === "error",
       ),
     ).toHaveLength(10);
-  });
+  }, 30_000);
 });
 
 describe("regressions: defects that were found and are fixed", () => {

@@ -64,6 +64,17 @@ describe("the configuration file in the command", () => {
       json({ rules: { "winding-order": "off" } }),
     );
     write("off/ring.geojson", CLOCKWISE);
+    // an override that sets rules only, for one folder.
+    write(
+      "folder-rules/geolint.config.json",
+      json({
+        overrides: [
+          { files: ["lenient/**"], rules: { "winding-order": "off" } },
+        ],
+      }),
+    );
+    write("folder-rules/lenient/ring.geojson", CLOCKWISE);
+    write("folder-rules/strict/ring.geojson", CLOCKWISE);
     // ignores.
     write(
       "skip/geolint.config.json",
@@ -104,6 +115,13 @@ describe("the configuration file in the command", () => {
       const strict = await run(["ring.geojson"], "strict");
       expect(strict.out).toContain("ring.geojson:1:119: error winding-order");
       expect(strict.code).toBe(2);
+    });
+
+    it("applies an override that sets rules only to the files it names", async () => {
+      const lenient = await run(["lenient/ring.geojson"], "folder-rules");
+      expect(lenient.out).not.toContain("winding-order");
+      const strict = await run(["strict/ring.geojson"], "folder-rules");
+      expect(strict.out).toContain("winding-order");
     });
 
     it("turns a rule off", async () => {

@@ -3,7 +3,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
-  FIX_ORDER,
   FixError,
   type FixStats,
   fixBytes,
@@ -15,6 +14,10 @@ import { rules } from "./rules/index.js";
 import type { Rule, RuleContext } from "./types.js";
 
 const context: RuleContext = { regions: [], countries: undefined };
+
+const fixerIds: readonly string[] = rules
+  .filter((rule) => rule.fix !== undefined)
+  .map((rule) => rule.id);
 
 /** A polygon that is clockwise, unclosed, repeats a vertex and has long decimals. */
 const messy = {
@@ -80,7 +83,7 @@ async function fixableFindings(
   return report.findings
     .filter(
       (finding) =>
-        FIX_ORDER.includes(finding.ruleId) &&
+        fixerIds.includes(finding.ruleId) &&
         finding.fixable &&
         !ignored.includes(finding.ruleId),
     )
@@ -108,6 +111,62 @@ describe("fixFeature", () => {
     const withoutPrecision = rules.filter((rule) => rule.id !== "precision");
     const fixed = fixFeature(messy, context, withoutPrecision) as typeof messy;
     expect(fixed.geometry.coordinates[0]?.[0]?.[0]).toBe(0.123456789);
+  });
+
+  it("runs the fixes of rules that declare an order, lowest first, without fix.ts knowing their ids", () => {
+    const trail: string[] = [];
+    const stepRule = (id: string, fixOrder: number | undefined): Rule => ({
+      ...(rules[0] as Rule),
+      id,
+      fixOrder,
+      check: () => [],
+      fix: (value) => {
+        trail.push(id);
+        return value;
+      },
+    });
+    fixFeature(tidy, context, [
+      stepRule("last", 30),
+      stepRule("unordered", undefined),
+      stepRule("first", 10),
+      stepRule("middle", 20),
+    ]);
+    expect(trail).toEqual(["first", "middle", "last", "unordered"]);
+  });
+
+  it("holds back the fix of a rule that declares it may degrade data, when it leaves more problems", () => {
+    const damage = (value: unknown): unknown => ({
+      ...(value as object),
+      damaged: true,
+    });
+    const isDamaged = (value: unknown): boolean =>
+      (value as { damaged?: boolean }).damaged === true;
+    const risky: Rule = {
+      ...(rules[0] as Rule),
+      id: "risky",
+      fixOrder: 1,
+      fixMayDegrade: true,
+      check: () => [],
+      fix: damage,
+    };
+    const watcher: Rule = {
+      ...(rules[0] as Rule),
+      id: "watcher",
+      check: (value) =>
+        isDamaged(value)
+          ? [
+              {
+                ruleId: "watcher",
+                severity: "error",
+                confidence: "high",
+                path: "",
+                message: "damaged",
+                fixable: false,
+              },
+            ]
+          : [],
+    };
+    expect(fixFeature(tidy, context, [risky, watcher])).toBe(tidy);
   });
 
   it("stops after a bounded number of passes when a fix never settles", () => {
@@ -194,6 +253,15 @@ describe("fixFeature", () => {
   it("is the same when applied twice", () => {
     const once = fixFeature(messy, context, rules);
     expect(fixFeature(once, context, rules)).toBe(once);
+  });
+});
+
+describe("the registered rules", () => {
+  it("are fixable exactly when they have a fix, and every fix has an order", () => {
+    for (const rule of rules) {
+      expect(rule.fixable, rule.id).toBe(rule.fix !== undefined);
+      expect(rule.fixOrder !== undefined, rule.id).toBe(rule.fix !== undefined);
+    }
   });
 });
 

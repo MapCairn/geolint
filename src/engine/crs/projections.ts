@@ -24,6 +24,13 @@ export const BESSEL_1841: Ellipsoid = { a: 6377397.155, f: 1 / 299.1528128 };
 
 const DEGREES = Math.PI / 180;
 
+/**
+ * How many times the fixed-point iterations below repeat. Eight steps settle
+ * the latitude for the ellipsoids here, including near the poles; the
+ * extreme-latitude cases in `crs.test.ts` pin the result.
+ */
+const LATITUDE_ITERATIONS = 8;
+
 function eccentricity(ellipsoid: Ellipsoid): number {
   return Math.sqrt(ellipsoid.f * (2 - ellipsoid.f));
 }
@@ -31,7 +38,7 @@ function eccentricity(ellipsoid: Ellipsoid): number {
 /** The geodetic latitude of a conformal latitude, by fixed-point iteration (it settles in a few steps). */
 function geodeticFromConformal(conformal: number, e: number): number {
   let latitude = conformal;
-  for (let step = 0; step < 8; step++) {
+  for (let step = 0; step < LATITUDE_ITERATIONS; step++) {
     latitude = Math.atan(
       Math.sinh(
         Math.asinh(Math.tan(conformal)) +
@@ -51,6 +58,9 @@ function conformalLatitude(latitude: number, e: number): number {
   );
 }
 
+/** A map projection's inverse: longitude and latitude from easting and northing in metres. */
+export type InverseProjection = (easting: number, northing: number) => LonLat;
+
 /** The definition of a transverse Mercator projection (UTM, a national grid). */
 export interface TransverseMercator {
   readonly ellipsoid: Ellipsoid;
@@ -63,16 +73,26 @@ export interface TransverseMercator {
   readonly falseNorthing: number;
 }
 
+/** The sum of `coefficients[j] * term(2 * (j + 1))`, the shape of every Krüger series. */
+function krugerSum(
+  coefficients: readonly number[],
+  term: (harmonic: number) => number,
+): number {
+  return coefficients.reduce(
+    (sum, coefficient, j) => sum + coefficient * term(2 * (j + 1)),
+    0,
+  );
+}
+
 /**
- * Longitude and latitude from easting and northing in a transverse Mercator
- * projection, by the Krüger series (accurate to a millimetre within a few
- * degrees of the central meridian, and good to a metre far beyond it).
+ * The inverse of a transverse Mercator projection, by the Krüger series
+ * (accurate to a millimetre within a few degrees of the central meridian, and
+ * good to a metre far beyond it). The series coefficients, the rectifying
+ * radius and the origin are worked out once, when the function is made.
  */
-export function inverseTransverseMercator(
+export function transverseMercator(
   projection: TransverseMercator,
-  easting: number,
-  northing: number,
-): LonLat {
+): InverseProjection {
   const { ellipsoid, scale } = projection;
   const e = eccentricity(ellipsoid);
   const n = ellipsoid.f / (2 - ellipsoid.f);
@@ -99,34 +119,32 @@ export function inverseTransverseMercator(
   );
   const originXi =
     originConformal +
-    alpha.reduce(
-      (sum, a, j) => sum + a * Math.sin(2 * (j + 1) * originConformal),
-      0,
-    );
+    krugerSum(alpha, (harmonic) => Math.sin(harmonic * originConformal));
+  const centralMeridian = projection.centralMeridian * DEGREES;
 
-  const xi =
-    (northing - projection.falseNorthing) / (scale * rectifyingRadius) +
-    originXi;
-  const eta = (easting - projection.falseEasting) / (scale * rectifyingRadius);
-  const xiPrime =
-    xi -
-    beta.reduce(
-      (sum, b, j) =>
-        sum + b * Math.sin(2 * (j + 1) * xi) * Math.cosh(2 * (j + 1) * eta),
-      0,
-    );
-  const etaPrime =
-    eta -
-    beta.reduce(
-      (sum, b, j) =>
-        sum + b * Math.cos(2 * (j + 1) * xi) * Math.sinh(2 * (j + 1) * eta),
-      0,
-    );
-  const conformal = Math.asin(Math.sin(xiPrime) / Math.cosh(etaPrime));
-  const longitude =
-    projection.centralMeridian * DEGREES +
-    Math.atan2(Math.sinh(etaPrime), Math.cos(xiPrime));
-  return [longitude / DEGREES, geodeticFromConformal(conformal, e) / DEGREES];
+  return (easting, northing) => {
+    const xi =
+      (northing - projection.falseNorthing) / (scale * rectifyingRadius) +
+      originXi;
+    const eta =
+      (easting - projection.falseEasting) / (scale * rectifyingRadius);
+    const xiPrime =
+      xi -
+      krugerSum(
+        beta,
+        (harmonic) => Math.sin(harmonic * xi) * Math.cosh(harmonic * eta),
+      );
+    const etaPrime =
+      eta -
+      krugerSum(
+        beta,
+        (harmonic) => Math.cos(harmonic * xi) * Math.sinh(harmonic * eta),
+      );
+    const conformal = Math.asin(Math.sin(xiPrime) / Math.cosh(etaPrime));
+    const longitude =
+      centralMeridian + Math.atan2(Math.sinh(etaPrime), Math.cos(xiPrime));
+    return [longitude / DEGREES, geodeticFromConformal(conformal, e) / DEGREES];
+  };
 }
 
 /** The definition of a two-standard-parallel Lambert conformal conic projection. */
@@ -153,12 +171,13 @@ function t(latitude: number, e: number): number {
   );
 }
 
-/** Longitude and latitude from easting and northing in a Lambert conformal conic projection. */
-export function inverseLambertConformalConic(
+/**
+ * The inverse of a Lambert conformal conic projection. The cone constant and
+ * the radius at the origin are worked out once, when the function is made.
+ */
+export function lambertConformalConic(
   projection: LambertConformalConic,
-  easting: number,
-  northing: number,
-): LonLat {
+): InverseProjection {
   const e = eccentricity(projection.ellipsoid);
   const { a } = projection.ellipsoid;
   const phi1 = projection.firstParallel * DEGREES;
@@ -168,23 +187,26 @@ export function inverseLambertConformalConic(
     (Math.log(t(phi1, e)) - Math.log(t(phi2, e)));
   const f = m(phi1, e) / (cone * t(phi1, e) ** cone);
   const rho0 = a * f * t(projection.latitudeOfOrigin * DEGREES, e) ** cone;
+  const direction = Math.sign(cone);
 
-  const dx = easting - projection.falseEasting;
-  const dy = rho0 - (northing - projection.falseNorthing);
-  const rho = Math.sign(cone) * Math.hypot(dx, dy);
-  const tPrime = (rho / (a * f)) ** (1 / cone);
-  const theta = Math.atan2(Math.sign(cone) * dx, Math.sign(cone) * dy);
-  let latitude = Math.PI / 2 - 2 * Math.atan(tPrime);
-  for (let step = 0; step < 8; step++) {
-    const sine = Math.sin(latitude);
-    latitude =
-      Math.PI / 2 -
-      2 * Math.atan(tPrime * ((1 - e * sine) / (1 + e * sine)) ** (e / 2));
-  }
-  return [
-    theta / cone / DEGREES + projection.centralMeridian,
-    latitude / DEGREES,
-  ];
+  return (easting, northing) => {
+    const dx = easting - projection.falseEasting;
+    const dy = rho0 - (northing - projection.falseNorthing);
+    const rho = direction * Math.hypot(dx, dy);
+    const tPrime = (rho / (a * f)) ** (1 / cone);
+    const theta = Math.atan2(direction * dx, direction * dy);
+    let latitude = Math.PI / 2 - 2 * Math.atan(tPrime);
+    for (let step = 0; step < LATITUDE_ITERATIONS; step++) {
+      const sine = Math.sin(latitude);
+      latitude =
+        Math.PI / 2 -
+        2 * Math.atan(tPrime * ((1 - e * sine) / (1 + e * sine)) ** (e / 2));
+    }
+    return [
+      theta / cone / DEGREES + projection.centralMeridian,
+      latitude / DEGREES,
+    ];
+  };
 }
 
 /** The radius of the sphere Web Mercator uses, in metres. */

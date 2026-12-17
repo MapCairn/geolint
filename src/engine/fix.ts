@@ -1,20 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
+import { GEOMETRY_TYPES } from "./geometry/geometryTypes.js";
 import { splitJson } from "./reader/jsonSplitter.js";
 import type { Rule, RuleContext } from "./types.js";
-
-/**
- * The order the fixes run in. One fix can create work for another: rounding
- * can make two positions equal (so duplicates go after unclosed rings and
- * before precision is settled), and closing a ring gives it a winding. Winding
- * runs last, on rings that are now closed and free of repeats.
- */
-export const FIX_ORDER: readonly string[] = [
-  "unclosed-ring",
-  "duplicate-vertices",
-  "precision",
-  "winding-order",
-];
 
 /** How many times the fixes are applied to one feature before giving up on it settling. */
 export const MAX_FIX_PASSES = 8;
@@ -35,70 +23,89 @@ export interface FixStats {
   changed: number;
 }
 
-type Fixer = NonNullable<Rule["fix"]>;
+/** A rule that has a fix, with that fix. */
+interface Fixer {
+  readonly rule: Rule;
+  readonly fix: NonNullable<Rule["fix"]>;
+}
 
-/** The fix that rounds coordinates, which can damage a feature smaller than its precision. */
-const PRECISION_RULE_ID = "precision";
+/** Where a fix with no declared order runs: after every fix that has one. */
+const UNORDERED = Number.POSITIVE_INFINITY;
 
-function applyUntilSettled(
+/**
+ * The fixes of the active rules, in the order the rules declare. One fix can
+ * create work for another (rounding can make two positions equal, closing a
+ * ring gives it a winding), so each rule says where its fix runs (`fixOrder`).
+ */
+function fixersOf(rules: readonly Rule[]): readonly Fixer[] {
+  return rules
+    .flatMap((rule) => (rule.fix ? [{ rule, fix: rule.fix }] : []))
+    .sort(
+      (a, b) => (a.rule.fixOrder ?? UNORDERED) - (b.rule.fixOrder ?? UNORDERED),
+    );
+}
+
+/** Applies `step` until it changes nothing, at most `MAX_FIX_PASSES` times. */
+function untilSettled(
   value: unknown,
-  context: RuleContext,
-  fixers: readonly Fixer[],
+  step: (current: unknown) => unknown,
 ): unknown {
   let current = value;
   for (let pass = 0; pass < MAX_FIX_PASSES; pass++) {
-    const before = current;
-    for (const fix of fixers) {
-      current = fix(current, context);
-    }
-    if (current === before) {
+    const next = step(current);
+    if (next === current) {
       break;
     }
+    current = next;
   }
   return current;
 }
 
-/** How many findings above `info` the rules other than `precision` make for a feature. */
+/** One pass of the given fixes, in order. */
+function applyOnce(
+  value: unknown,
+  context: RuleContext,
+  fixers: readonly Fixer[],
+): unknown {
+  return fixers.reduce((current, { fix }) => fix(current, context), value);
+}
+
+/** How many findings above `info` the rules without a degrading fix make for a feature. */
 function problemCount(
   value: unknown,
   context: RuleContext,
   rules: readonly Rule[],
 ): number {
   return rules
-    .filter((rule) => rule.id !== PRECISION_RULE_ID)
+    .filter((rule) => !rule.fixMayDegrade)
     .flatMap((rule) => rule.check(value, context))
     .filter((finding) => finding.severity !== "info").length;
 }
 
 /**
- * One round of repair: every active fix in `FIX_ORDER`, until a pass changes
+ * One round of repair: every active fix in order, until a pass changes
  * nothing. Rounding to seven decimals can break a feature that small (a new
- * self-intersection, or a ring collapsed onto repeated vertices), so when it
- * leaves more problems than the other fixes do alone, the feature is repaired
- * without it.
+ * self-intersection, or a ring collapsed onto repeated vertices), so when a
+ * fix that may degrade data leaves more problems than the other fixes do
+ * alone, the feature is repaired without it.
  */
 function repairOnce(
   value: unknown,
   context: RuleContext,
   rules: readonly Rule[],
+  fixers: readonly Fixer[],
 ): unknown {
-  const fixers = FIX_ORDER.flatMap((id) => {
-    const rule = rules.find((candidate) => candidate.id === id);
-    return rule?.fix ? [{ id, fix: rule.fix }] : [];
-  });
-  const all = applyUntilSettled(
-    value,
-    context,
-    fixers.map(({ fix }) => fix),
-  );
-  if (all === value || !fixers.some(({ id }) => id === PRECISION_RULE_ID)) {
+  const settle = (among: readonly Fixer[]): unknown =>
+    untilSettled(value, (current) => applyOnce(current, context, among));
+  const all = settle(fixers);
+  if (all === value) {
     return all;
   }
-  const others = applyUntilSettled(
-    value,
-    context,
-    fixers.filter(({ id }) => id !== PRECISION_RULE_ID).map(({ fix }) => fix),
-  );
+  const safe = fixers.filter(({ rule }) => !rule.fixMayDegrade);
+  if (safe.length === fixers.length) {
+    return all;
+  }
+  const others = settle(safe);
   return problemCount(all, context, rules) >
     problemCount(others, context, rules)
     ? others
@@ -106,30 +113,25 @@ function repairOnce(
 }
 
 /**
- * Applies the fix of every active rule that has one, in `FIX_ORDER`, until a
- * whole pass changes nothing (at most `MAX_FIX_PASSES` times). Returns the same
- * object when nothing needed fixing. A rule that is not in `rules` (because it
- * was ignored) is not applied. Rounding is held back when it would leave a
- * feature worse (see `repairOnce`); the repair then runs again on what is left,
- * so that fixing a fixed feature changes nothing.
+ * Applies the fix of every active rule that has one, in the order the rules
+ * declare (`Rule.fixOrder`), until a whole pass changes nothing (at most
+ * `MAX_FIX_PASSES` times). Returns the same object when nothing needed fixing.
+ * A rule that is not in `rules` (because it was ignored) is not applied. A fix
+ * that may degrade data is held back when it would leave a feature worse (see
+ * `repairOnce`); the repair then runs again on what is left, so that fixing a
+ * fixed feature changes nothing.
  */
 export function fixFeature(
   value: unknown,
   context: RuleContext,
   rules: readonly Rule[],
 ): unknown {
-  if (!rules.some((rule) => rule.id === PRECISION_RULE_ID && rule.fix)) {
-    return repairOnce(value, context, rules);
-  }
-  let current = value;
-  for (let round = 0; round < MAX_FIX_PASSES; round++) {
-    const next = repairOnce(current, context, rules);
-    if (next === current) {
-      break;
-    }
-    current = next;
-  }
-  return current;
+  const fixers = fixersOf(rules);
+  const round = (current: unknown): unknown =>
+    repairOnce(current, context, rules, fixers);
+  return fixers.some(({ rule }) => rule.fixMayDegrade)
+    ? untilSettled(value, round)
+    : round(value);
 }
 
 const FEATURES_KEY = "features";
@@ -157,16 +159,6 @@ function parse(text: string, offset: number): unknown {
 const NOT_AN_OBJECT =
   "The document root is not a JSON object, so there is nothing to fix.";
 
-const GEOMETRY_TYPES: ReadonlySet<string> = new Set([
-  "Point",
-  "MultiPoint",
-  "LineString",
-  "MultiLineString",
-  "Polygon",
-  "MultiPolygon",
-  "GeometryCollection",
-]);
-
 /** Fixes a root that has no `features` array: a Feature, or a bare geometry that is wrapped to be fixed. */
 function fixRoot(
   members: readonly { key: string; text: string }[],
@@ -175,11 +167,29 @@ function fixRoot(
   stats: FixStats,
 ): string {
   const text = `{${members.map(({ key, text: value }) => `${JSON.stringify(key)}:${value}`).join(",")}}`;
-  const root = parse(text, 0) as Record<string, unknown>;
+  return fixValue(parse(text, 0), text, context, rules, stats);
+}
+
+/**
+ * Fixes one parsed value that stands for a feature: a Feature, or a bare
+ * geometry that is wrapped to be fixed and unwrapped again. Any other value is
+ * counted and left as it is. Gives `text` itself (the value's own text) when
+ * nothing changed, and otherwise the value written compactly.
+ */
+export function fixValue(
+  root: unknown,
+  text: string,
+  context: RuleContext,
+  rules: readonly Rule[],
+  stats: FixStats,
+): string {
   stats.features += 1;
-  const isGeometry =
-    typeof root.type === "string" && GEOMETRY_TYPES.has(root.type);
-  if (root.type !== "Feature" && !isGeometry) {
+  if (typeof root !== "object" || root === null || Array.isArray(root)) {
+    return text;
+  }
+  const { type } = root as { type?: unknown };
+  const isGeometry = typeof type === "string" && GEOMETRY_TYPES.has(type);
+  if (type !== "Feature" && !isGeometry) {
     return text;
   }
   const subject = isGeometry
@@ -198,6 +208,8 @@ function fixRoot(
 /** Builds the fixed text of a document piece by piece, as the splitter reports it. */
 class FixWriter {
   private readonly pending: { key: string; text: string }[] = [];
+  /** The pending member that a repeated `features` array is being copied into, before the document has started. */
+  private copyTarget: { text: string } | undefined;
   private started = false;
   private inArray = false;
   /** Whether a repeated `features` array is being copied unchanged. */
@@ -215,7 +227,9 @@ class FixWriter {
   private closeArray(): string {
     if (this.copying) {
       this.copying = false;
-      return this.append("]");
+      const closing = this.append("]");
+      this.copyTarget = undefined;
+      return closing;
     }
     if (!this.inArray) {
       return "";
@@ -230,12 +244,18 @@ class FixWriter {
    * `features` member was not an array, and the copy waits with the pending members.
    */
   private append(text: string): string {
-    if (this.started) {
+    if (!this.copyTarget) {
       return text;
     }
-    const entry = this.pending[this.pending.length - 1] as { text: string };
-    entry.text += text;
+    this.copyTarget.text += text;
     return "";
+  }
+
+  /** The comma that goes before the next element of the array being written: none for the first. */
+  private elementSeparator(): string {
+    const separator = this.first ? "" : ",";
+    this.first = false;
+    return separator;
   }
 
   element(bytes: Uint8Array, offset: number): string {
@@ -250,16 +270,12 @@ class FixWriter {
       this.stats.changed += 1;
     }
     const piece = fixed === value ? text : JSON.stringify(fixed);
-    const separator = this.first ? "" : ",";
-    this.first = false;
-    return `${separator}${piece}`;
+    return `${this.elementSeparator()}${piece}`;
   }
 
   /** An element of a repeated `features` array: kept as written, and not counted or fixed. */
   private copyElement(text: string): string {
-    const separator = this.first ? "" : ",";
-    this.first = false;
-    return this.append(`${separator}${text}`);
+    return this.append(`${this.elementSeparator()}${text}`);
   }
 
   /** A member of the root object other than the streamed array. */
@@ -301,7 +317,9 @@ class FixWriter {
     if (this.started) {
       return `${closing},"${FEATURES_KEY}":[`;
     }
-    this.pending.push({ key: FEATURES_KEY, text: "[" });
+    const entry = { key: FEATURES_KEY, text: "[" };
+    this.pending.push(entry);
+    this.copyTarget = entry;
     return closing;
   }
 

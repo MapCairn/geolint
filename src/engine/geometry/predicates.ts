@@ -5,11 +5,13 @@ import { orient2d } from "robust-predicates";
 /** A position as longitude and latitude (extra elements, such as altitude, are ignored). */
 export type Position = readonly number[];
 
-function x(position: Position): number {
+/** The longitude (first element) of a position, or 0 when it has none. */
+export function xOf(position: Position): number {
   return position[0] ?? 0;
 }
 
-function y(position: Position): number {
+/** The latitude (second element) of a position, or 0 when it has none. */
+export function yOf(position: Position): number {
   return position[1] ?? 0;
 }
 
@@ -27,7 +29,7 @@ function y(position: Position): number {
  * sign, so its result is negated here and nowhere else.
  */
 export function orientation(a: Position, b: Position, c: Position): -1 | 0 | 1 {
-  const value = orient2d(x(a), y(a), x(b), y(b), x(c), y(c));
+  const value = orient2d(xOf(a), yOf(a), xOf(b), yOf(b), xOf(c), yOf(c));
   if (value < 0) {
     return 1;
   }
@@ -36,7 +38,7 @@ export function orientation(a: Position, b: Position, c: Position): -1 | 0 | 1 {
 
 /** Whether two positions have exactly the same longitude and latitude. */
 export function samePosition(a: Position, b: Position): boolean {
-  return x(a) === x(b) && y(a) === y(b);
+  return xOf(a) === xOf(b) && yOf(a) === yOf(b);
 }
 
 /**
@@ -48,10 +50,10 @@ export function onSegment(a: Position, b: Position, p: Position): boolean {
     return false;
   }
   return (
-    Math.min(x(a), x(b)) <= x(p) &&
-    x(p) <= Math.max(x(a), x(b)) &&
-    Math.min(y(a), y(b)) <= y(p) &&
-    y(p) <= Math.max(y(a), y(b))
+    Math.min(xOf(a), xOf(b)) <= xOf(p) &&
+    xOf(p) <= Math.max(xOf(a), xOf(b)) &&
+    Math.min(yOf(a), yOf(b)) <= yOf(p) &&
+    yOf(p) <= Math.max(yOf(a), yOf(b))
   );
 }
 
@@ -77,8 +79,8 @@ function extremeVertex(vertices: readonly Position[]): number {
     const candidate = vertices[i] as Position;
     const best = vertices[lowest] as Position;
     if (
-      y(candidate) < y(best) ||
-      (y(candidate) === y(best) && x(candidate) < x(best))
+      yOf(candidate) < yOf(best) ||
+      (yOf(candidate) === yOf(best) && xOf(candidate) < xOf(best))
     ) {
       lowest = i;
     }

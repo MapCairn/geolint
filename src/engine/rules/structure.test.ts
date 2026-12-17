@@ -3,7 +3,8 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { DocumentInfo, RuleContext } from "../types.js";
-import { MAX_PROBLEMS_PER_FEATURE, structureRule } from "./structure.js";
+import { MAX_FINDINGS_PER_FEATURE } from "./findingCap.js";
+import { structureRule } from "./structure.js";
 
 const context: RuleContext = { regions: [], countries: undefined };
 const check = (value: unknown) => structureRule.check(value, context);
@@ -212,14 +213,31 @@ describe("structure: what it reports", () => {
 
   it("stops after a cap and says how many more there were", () => {
     const coordinates = Array.from(
-      { length: MAX_PROBLEMS_PER_FEATURE + 5 },
+      { length: MAX_FINDINGS_PER_FEATURE + 5 },
       () => "x",
     );
     const findings = check(feature({ type: "MultiPoint", coordinates }));
-    expect(findings).toHaveLength(MAX_PROBLEMS_PER_FEATURE + 1);
+    expect(findings).toHaveLength(MAX_FINDINGS_PER_FEATURE + 1);
     expect(findings.at(-1)).toMatchObject({
-      path: "",
+      path: "/geometry",
+      severity: "error",
+      message:
+        "5 more findings from the structure rule in this feature are not shown.",
       data: { suppressed: 5 },
+    });
+  });
+
+  it("gives the closing finding the worst severity of those it counts", () => {
+    const warnings = Array.from(
+      { length: MAX_FINDINGS_PER_FEATURE + 2 },
+      () => [1, 2, 3, 4],
+    );
+    const findings = check(
+      feature({ type: "MultiPoint", coordinates: warnings }),
+    );
+    expect(findings.at(-1)).toMatchObject({
+      severity: "warning",
+      data: { suppressed: 2 },
     });
   });
 

@@ -2,7 +2,7 @@
 // Copyright MapCairn contributors
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { jsonPieces, LazyArray } from "./jsonWriter.js";
+import { batched, jsonPieces, LazyArray } from "./jsonWriter.js";
 
 function written(value: unknown): { text: string; calls: number } {
   const pieces = [...jsonPieces(value)];
@@ -87,5 +87,12 @@ describe("writeJson", () => {
     expect(text).toBe(reference(value));
     expect(calls).toBeGreaterThan(50);
     expect(calls).toBeLessThan(500);
+  });
+
+  it("gives a piece that alone is longer than a batch as it is, with no empty piece after it", () => {
+    const long = "x".repeat(100_000);
+
+    expect([...batched([long])]).toEqual([long]);
+    expect([...batched([])]).toEqual([]);
   });
 });

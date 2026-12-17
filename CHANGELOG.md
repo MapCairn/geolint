@@ -2,6 +2,34 @@
 
 Each release adds a section headed `## <version>` above the previous one, written in the Release pull request (`docs/guides/releasing.md`). The release workflow publishes that section as the release notes, so a version without one cannot be released.
 
+## 1.3.0
+
+geolint reads newline-delimited GeoJSON and GeoJSON text sequences (RFC 8142) as well as GeoJSON documents, and `--fix` repairs them line by line. `projected-coords` names three more national grids and, when only one system fits, prints the command that converts the data.
+
+### Added
+
+- Newline-delimited GeoJSON (`.ndjson`, `.geojsonl`) and GeoJSON text sequences (`.geojsons`), chosen by extension or by the new `--input-format <geojson|ndjson|geojson-seq>`, which is also how standard input is read in those formats. Both are read a line or record at a time, so memory follows the longest line, and the same data gives the same findings as the equivalent collection. `ndjsonReader` and `geoJsonSequenceReader` are exported from `@mapcairn/geolint` ([#130](https://github.com/MapCairn/geolint/pull/130)).
+- A finding in a line-based file points at the value it is about, inside its line or record ([#154](https://github.com/MapCairn/geolint/pull/154)).
+- A directory input also stands for the `.ndjson`, `.geojsonl` and `.geojsons` files under it ([#150](https://github.com/MapCairn/geolint/pull/150)).
+- `--fix` and `--write` repair line-based files. Lines that needed nothing are copied exactly, a changed line is written as one line of compact JSON, and the copy keeps the extension (`rows.ndjson` gives `rows.fixed.ndjson`). In `@mapcairn/geolint/node`, `fixFile` and `planFixInputs` take an optional trailing format, and `fixedPathFor` takes one too and keeps the extension of a line-based file ([#157](https://github.com/MapCairn/geolint/pull/157)).
+- ETRS-TM35FIN (`EPSG:3067`, Finland), MGI / Austria Lambert (`EPSG:31287`) and ETRS89 / Belgian Lambert 2008 (`EPSG:3812`) in `projected-coords`. The README's failure modes note that ETRS-TM35FIN ties with UTM zone 35N in Estonia and that Austria Lambert is read with no datum shift ([#122](https://github.com/MapCairn/geolint/pull/122), [#123](https://github.com/MapCairn/geolint/pull/123)).
+- When exactly one system fits every position checked, a `projected-coords` finding ends with an `ogr2ogr` command that converts the data, worded as a guess to check first, and carries it in `data.command` ([#126](https://github.com/MapCairn/geolint/pull/126)).
+
+### Changed
+
+- The closing "N more" finding of `structure`, written when a feature has more problems than are shown, now sits at the feature's geometry (`/geometry` for a Feature), has the worst severity of the findings it stands for (it was always `error`), and reads "N more findings from the structure rule in this feature are not shown.", like the other rules. A run whose hidden findings are all warnings no longer exits with code 2 because of it ([#152](https://github.com/MapCairn/geolint/pull/152)).
+- Each rule declares where its fix runs (`Rule.fixOrder`) and whether it can degrade data (`Rule.fixMayDegrade`); both are optional. `--fix` output is unchanged ([#141](https://github.com/MapCairn/geolint/pull/141)).
+
+### Deprecated
+
+- `FIX_ORDER`, exported from `@mapcairn/geolint`. Read each rule's `fixOrder` instead. It is now derived from the rules and holds the same ids in the same order as in 1.2.0; it will be removed in the next major version ([#165](https://github.com/MapCairn/geolint/pull/165)).
+
+### Fixed
+
+- An unexpected failure on one file is reported as that file's input error (exit code 3), and the reports of the other files are kept, with `--jobs 1` as well. Before, it ended the whole run ([#139](https://github.com/MapCairn/geolint/pull/139)).
+- A worker thread that exits cleanly before replying no longer leaves the run waiting forever ([#139](https://github.com/MapCairn/geolint/pull/139)).
+- `--fix` into a folder that cannot be written says `cannot write the fixed copy: ...` instead of blaming the input, as `--write` already did ([#139](https://github.com/MapCairn/geolint/pull/139)).
+
 ## 1.2.0
 
 `projected-coords` names more national grids: New Zealand, Sweden and the South African Lo zones. A finding for data in one of them now names the system instead of saying that the numbers fit none of the systems geolint tries.

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
+import { errorMessage } from "../errorMessage.js";
 
 /**
  * An incremental scanner that cuts the top-level JSON value of a document into
@@ -193,9 +194,9 @@ function indexFrom(
   return found === -1 ? end : found;
 }
 
-/** Added to the error for a second value on a new line: geolint reads one document, not one value for each line. */
+/** Added to the error for a second value on a new line: this reader takes one document, and another reader takes one value for each line. */
 const NEWLINE_DELIMITED_HINT =
-  " The input looks like newline-delimited JSON, which geolint does not read: put the features in one FeatureCollection.";
+  " The input looks like newline-delimited JSON: name the file .ndjson or .geojsonl, or use --input-format ndjson. Otherwise put the features in one FeatureCollection.";
 
 function describeByte(byte: number): string {
   if (byte > SPACE && byte < DELETE) {
@@ -306,8 +307,10 @@ class Scanner {
 
   /** Records that the source of the chunks failed. */
   abort(reason: unknown): void {
-    const detail = reason instanceof Error ? reason.message : String(reason);
-    this.fail(`The input could not be read: ${detail}`, this.base);
+    this.fail(
+      `The input could not be read: ${errorMessage(reason)}`,
+      this.base,
+    );
   }
 
   private fail(message: string, offset: number): void {

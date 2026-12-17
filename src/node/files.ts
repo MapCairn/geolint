@@ -3,6 +3,7 @@
 import { createReadStream } from "node:fs";
 import { glob, stat } from "node:fs/promises";
 import path from "node:path";
+import { isFixedCopy, isReadableByExtension } from "./inputFormat.js";
 
 /** The name that stands for standard input in the list of inputs. */
 export const STDIN = "-";
@@ -14,10 +15,8 @@ const GLOB_CHARACTERS = /[*?[\]{}]/;
 const CHUNK_BYTES = 1024 * 1024;
 
 /** What a directory input is searched for, and the folders it never enters. */
-const DIRECTORY_GLOB = "**/*.geojson";
+const DIRECTORY_GLOB = "**/*";
 const SKIPPED_FOLDER = "node_modules";
-/** The ending of a copy that `--fix` wrote: a directory input leaves such files out. */
-export const FIXED_SUFFIX = ".fixed.geojson";
 
 /** Thrown when an input argument matches nothing. */
 export class NoMatchError extends Error {
@@ -27,10 +26,10 @@ export class NoMatchError extends Error {
   }
 }
 
-/** Thrown when a directory input holds no `.geojson` file. A `NoMatchError`, so callers that catch that one catch this. */
+/** Thrown when a directory input holds no file geolint reads. A `NoMatchError`, so callers that catch that one catch this. */
 export class EmptyDirectoryError extends NoMatchError {
   constructor(directory: string) {
-    super(directory, `No .geojson file in ${directory}.`);
+    super(directory, `No GeoJSON file in ${directory}.`);
     this.name = "EmptyDirectoryError";
   }
 }
@@ -50,9 +49,10 @@ function inSkippedFolder(match: string): boolean {
 }
 
 /**
- * The `.geojson` files under a directory, as paths written from the directory
+ * The files under a directory whose extension names a format geolint reads
+ * (`.geojson`, `.ndjson`, `.geojsonl` and `.geojsons`), as paths written from the directory
  * argument, sorted by name. `node_modules`, folders that start with a dot and
- * fixed copies are left out.
+ * copies that `--fix` wrote are left out.
  */
 async function directoryFiles(
   directory: string,
@@ -63,7 +63,7 @@ async function directoryFiles(
     cwd: path.resolve(cwd, directory),
     exclude: inSkippedFolder,
   })) {
-    if (!match.endsWith(FIXED_SUFFIX)) {
+    if (isReadableByExtension(match) && !isFixedCopy(match)) {
       matches.push(path.join(directory, match));
     }
   }
@@ -88,7 +88,7 @@ async function exists(file: string, cwd: string): Promise<boolean> {
  * never depends on the file system. A plain path is kept as it is, and a missing
  * file is reported when it is read. `-` stays `-`. A file named twice, however the
  * path is written (`ok.geojson` and `./ok.geojson`), is read once, under the
- * first name. A directory stands for the `.geojson` files under it (see
+ * first name. A directory stands for the GeoJSON and line-based files under it (see
  * `directoryFiles`). A file found through a glob or a directory for which
  * `isIgnored` is true is left out; a file named as a path is kept.
  */

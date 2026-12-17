@@ -3,7 +3,8 @@
 import type { Position } from "../geometry/predicates.js";
 import { leafGeometries, type PositionRef } from "../geometry/walk.js";
 import type { CountryIndex, Finding, Rule, RuleContext } from "../types.js";
-import { capFindings } from "./findingCap.js";
+import { makeFinding } from "./finding.js";
+import { FindingCap } from "./findingCap.js";
 import { samplePositions } from "./positionSample.js";
 
 /** How many positions of one geometry are read, so a huge geometry costs bounded time. */
@@ -112,19 +113,16 @@ function regionFinding(
   if (first === undefined || suspects.length * 2 <= sample.length) {
     return undefined;
   }
-  return {
-    ruleId: "coordinate-order",
-    severity: "warning",
+  return makeFinding(coordinateOrderRule, {
     confidence: suspects.length === sample.length ? "high" : "medium",
     path: first.pointer,
     message: regionMessage(suspects.length, sample.length, lookup.regions),
-    fixable: false,
     data: {
       suspect: suspects.length,
       sampled: sample.length,
       regions: lookup.regions,
     },
-  };
+  });
 }
 
 function rangeFinding(sample: readonly PositionRef[]): Finding | undefined {
@@ -135,28 +133,29 @@ function rangeFinding(sample: readonly PositionRef[]): Finding | undefined {
   ) {
     return undefined;
   }
-  return {
-    ruleId: "coordinate-order",
+  return makeFinding(coordinateOrderRule, {
     severity: "info",
     confidence: "low",
     path: first.pointer,
     message: rangeMessage(sample.length),
-    fixable: false,
     data: { suspect: sample.length, sampled: sample.length, regions: [] },
-  };
+  });
 }
 
 function check(feature: unknown, context: RuleContext): Finding[] {
   const lookup = regionLookup(context);
-  const found = leafGeometries(feature).flatMap((leaf) => {
+  const found = new FindingCap(coordinateOrderRule, feature);
+  for (const leaf of leafGeometries(feature)) {
     const sample = samplePositions(leaf, SAMPLE_SIZE);
     const finding =
       lookup === undefined
         ? rangeFinding(sample)
         : regionFinding(sample, lookup);
-    return finding === undefined ? [] : [finding];
-  });
-  return capFindings(found, coordinateOrderRule, feature);
+    if (finding !== undefined) {
+      found.push(finding);
+    }
+  }
+  return found.result();
 }
 
 /**

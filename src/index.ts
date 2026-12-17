@@ -13,7 +13,6 @@ export {
   type RuleSetting,
 } from "./engine/config.js";
 export {
-  FIX_ORDER,
   FixError,
   type FixStats,
   fixBytes,
@@ -34,6 +33,10 @@ export {
   lintFeature,
   lintText,
 } from "./engine/lint.js";
+export {
+  geoJsonSequenceReader,
+  ndjsonReader,
+} from "./engine/reader/delimited.js";
 export { geoJsonReader } from "./engine/reader/geojson.js";
 export {
   type CountryArtefact,
@@ -53,7 +56,7 @@ export {
   type TextOptions,
   textReportPieces,
 } from "./engine/report.js";
-export { rules } from "./engine/rules/index.js";
+export { FIX_ORDER, rules } from "./engine/rules/index.js";
 export { formatSarif, sarifReportPieces } from "./engine/sarif.js";
 export type {
   Confidence,

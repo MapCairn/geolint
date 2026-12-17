@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
-import { parentPort } from "node:worker_threads";
+import { type MessagePort, parentPort } from "node:worker_threads";
+import { errorMessage } from "../engine/errorMessage.js";
 import { type FileTask, lintFile } from "../node/lintFile.js";
 
 /** A message from the pool: the position of the file in the run, and the file to lint. */
@@ -20,11 +21,19 @@ export async function handle(request: WorkerRequest) {
   } catch (error) {
     return {
       index: request.index,
-      failure: error instanceof Error ? error.message : String(error),
+      failure: errorMessage(error),
     };
   }
 }
 
-parentPort?.on("message", (request: WorkerRequest) => {
-  void handle(request).then((reply) => parentPort?.postMessage(reply));
-});
+/**
+ * Answers each request that arrives on the port with the reply of `handle`. A
+ * port of null (the module loaded outside a worker thread) is left alone.
+ */
+export function serve(port: MessagePort | null): void {
+  port?.on("message", (request: WorkerRequest) => {
+    void handle(request).then((reply) => port.postMessage(reply));
+  });
+}
+
+serve(parentPort);

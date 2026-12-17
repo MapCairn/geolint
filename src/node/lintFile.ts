@@ -1,18 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
+
+import { errorMessage } from "../engine/errorMessage.js";
 import {
   activeRules,
   buildContext,
   type LintReport,
+  LintUsageError,
   lintBytes,
 } from "../engine/lint.js";
 import { locatePointers } from "../engine/locate.js";
 import { loadCountries } from "../engine/regions/index.js";
 import type { FileReport } from "../engine/report.js";
 import { rules as allRules } from "../engine/rules/index.js";
-import type { Finding, Severity } from "../engine/types.js";
+import type { Finding, Rule, Severity } from "../engine/types.js";
 import { fileChunks } from "./files.js";
 import { fixedPathFor, fixFile, fixInPlace } from "./fixFile.js";
+import {
+  INPUT_FORMATS,
+  type InputFormat,
+  inputFormatOf,
+} from "./inputFormat.js";
 
 /** One file to lint, as plain data so it can cross to a worker thread. */
 export interface FileTask {
@@ -28,44 +36,18 @@ export interface FileTask {
   readonly fix: boolean;
   /** With `fix`, replace the file itself with the repaired text instead of writing a copy. */
   readonly write?: boolean;
+  /** How to read the file. Left out, the extension decides (see `inputFormatOf`). */
+  readonly inputFormat?: InputFormat;
 }
 
-/** The error codes that mean this one file cannot be read, as opposed to a problem with the run (too many open files, say). */
-const UNREADABLE_FILE_CODES: ReadonlySet<string> = new Set([
-  "ENOENT",
-  "EISDIR",
-  "EACCES",
-  "EPERM",
-  "ENOTDIR",
-  "ELOOP",
-  "ENAMETOOLONG",
-]);
-
-/**
- * Whether an error says the file itself cannot be read: it is missing, is a
- * directory, is not allowed, or has a name the system rejects. Any other
- * system error (running out of open files, a full disk) is about the run and
- * is not blamed on the file.
- */
-export function isFileSystemError(
-  error: unknown,
-): error is NodeJS.ErrnoException {
-  const code = (error as NodeJS.ErrnoException | undefined)?.code;
-  return (
-    error instanceof Error &&
-    typeof code === "string" &&
-    UNREADABLE_FILE_CODES.has(code)
-  );
-}
-
-function unreadable(file: string, error: Error): FileReport {
+function unreadable(file: string, error: unknown): FileReport {
   return {
     file,
     report: {
       findings: [],
       featureCount: 0,
       inputError: {
-        message: error.message,
+        message: errorMessage(error),
         offset: 0,
       },
     },
@@ -87,54 +69,107 @@ async function withPlaces(
     fileChunks(path),
     new Set(report.findings.map((finding) => finding.path)),
   );
-  const located = (finding: Finding): Finding => {
-    const place = places.get(finding.path);
-    return place === undefined ? finding : { ...finding, ...place };
-  };
+  const located = (finding: Finding): Finding => ({
+    ...finding,
+    ...places.get(finding.path),
+  });
   return { ...report, findings: report.findings.map(located) };
+}
+
+/** How `--fix` repairs a file: a copy beside it, or the file itself. */
+type FixMode = "copy" | "in-place";
+
+/** The fix mode a task asks for, or undefined when it only lints. */
+function fixModeOf(task: FileTask): FixMode | undefined {
+  if (!task.fix) {
+    return undefined;
+  }
+  return task.write === true ? "in-place" : "copy";
+}
+
+/** What `applyFix` leaves to lint: the file to read, the name to show for it, and a note on standard error. */
+interface Applied {
+  readonly target: string;
+  readonly shown: string;
+  readonly note: string;
+}
+
+/**
+ * Repairs the file as `mode` says. When nothing is written the original is
+ * linted, and the note says why.
+ */
+async function applyFix(
+  task: FileTask,
+  mode: FixMode,
+  rules: readonly Rule[],
+  format: InputFormat,
+): Promise<Applied> {
+  const context = await buildContext({});
+  const repair = mode === "in-place" ? fixInPlace : fixFile;
+  const outcome = await repair(task.path, context, rules, format);
+  if (outcome.written === undefined) {
+    return {
+      target: task.path,
+      shown: task.file,
+      note: `${task.file}: nothing written: ${outcome.problem}`,
+    };
+  }
+  const shown =
+    mode === "in-place" ? task.file : fixedPathFor(task.file, format);
+  return {
+    target: outcome.written,
+    shown,
+    note: `${task.file}: wrote ${shown} (${outcome.stats.changed} of ${outcome.stats.features} features changed)`,
+  };
+}
+
+/**
+ * Repairs the file when the task asks for it. Anything else is linted as it is.
+ */
+async function repairIfAsked(
+  task: FileTask,
+  inputFormat: InputFormat,
+  rules: readonly Rule[],
+): Promise<Applied | undefined> {
+  const mode = fixModeOf(task);
+  return mode === undefined
+    ? undefined
+    : applyFix(task, mode, rules, inputFormat);
 }
 
 /**
  * Lints one file from disk. With `fix`, it first writes a fixed copy next to
  * the file (never changing the file) and lints the copy, so what is reported is
  * what is left to repair by hand. A file that cannot be opened or read becomes
- * a report with an input error, not an exception, so one bad file does not stop
- * a run over many. Anything else (an unknown rule or region) is thrown.
+ * a report with an input error, not an exception, and so does any other failure
+ * of this one file, so one bad file never discards the reports of the others.
+ * Only a bad request (an unknown rule or region) is thrown.
  */
 export async function lintFile(task: FileTask): Promise<FileReport> {
   try {
+    // First, so a request for a rule that does not exist fails before a file is opened.
     const active = activeRules(allRules, task.ignore);
-    let target = task.path;
-    let shown = task.file;
-    const notes: string[] = [];
-    if (task.fix) {
-      const context = await buildContext({});
-      const outcome = await (task.write ? fixInPlace : fixFile)(
-        task.path,
-        context,
-        active,
-      );
-      if (outcome.written === undefined) {
-        notes.push(`${task.file}: nothing written: ${outcome.problem}`);
-      } else {
-        target = outcome.written;
-        shown = task.write ? task.file : fixedPathFor(task.file);
-        notes.push(
-          `${task.file}: wrote ${shown} (${outcome.stats.changed} of ${outcome.stats.features} features changed)`,
-        );
-      }
-    }
+    const inputFormat = task.inputFormat ?? inputFormatOf(task.file);
+    const applied = await repairIfAsked(task, inputFormat, active);
+    const target = applied?.target ?? task.path;
     const linted = await lintBytes(fileChunks(target), {
       regions: task.regions,
       ignore: task.ignore,
       severity: task.severity,
       countries: loadCountries,
+      reader: INPUT_FORMATS[inputFormat],
     });
-    return { file: shown, report: await withPlaces(target, linted), notes };
+    const report =
+      inputFormat === "geojson" ? await withPlaces(target, linted) : linted;
+    return {
+      file: applied?.shown ?? task.file,
+      report,
+      notes: applied === undefined ? [] : [applied.note],
+    };
   } catch (error) {
-    if (isFileSystemError(error)) {
-      return unreadable(task.file, error);
+    if (error instanceof LintUsageError) {
+      throw error;
     }
-    throw error;
+    return unreadable(task.file, error);
   }
 }

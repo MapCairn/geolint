@@ -3,11 +3,10 @@
 import type { Position } from "../geometry/predicates.js";
 import { leafGeometries, matchingPositions } from "../geometry/walk.js";
 import { isFiniteNumber, pointer } from "../json.js";
-import type { Finding, Rule } from "../types.js";
-import { capFindings } from "./findingCap.js";
+import type { Rule } from "../types.js";
+import { makeFinding } from "./finding.js";
+import { FindingCap } from "./findingCap.js";
 import { fixLeaves, mapPositions } from "./fixSupport.js";
-
-const RULE_ID = "precision";
 
 /**
  * The most decimal places a coordinate needs. Seven places of a degree is about
@@ -112,15 +111,17 @@ function plural(count: number): string {
  * holds. The fix rounds longitude, latitude and altitude to seven places.
  */
 export const precisionRule: Rule = {
-  id: RULE_ID,
+  id: "precision",
   severity: "info",
   confidence: "high",
   summary:
     "Coordinates have more than 7 decimal places; 7 places of longitude or latitude is about a centimetre at the equator.",
   fixable: true,
+  fixOrder: 3,
+  fixMayDegrade: true,
   needsRegion: false,
   check(feature) {
-    const findings: Finding[] = [];
+    const found = new FindingCap(precisionRule, feature);
     for (const leaf of leafGeometries(feature)) {
       const { positions: hits } = matchingPositions(leaf, exceedsPrecisionAt);
       const positions = hits.length;
@@ -129,18 +130,16 @@ export const precisionRule: Rule = {
           (most, position) => Math.max(most, maxDecimalsOf(position)),
           0,
         );
-        findings.push({
-          ruleId: RULE_ID,
-          severity: "info",
-          confidence: "high",
-          path: pointer(leaf.pointer, "coordinates"),
-          message: `Coordinates in ${plural(positions)} have up to ${maxDecimals} decimal places, but ${MAX_DECIMALS} places of longitude or latitude is about a centimetre.`,
-          fixable: true,
-          data: { maxDecimals, positions },
-        });
+        found.push(
+          makeFinding(precisionRule, {
+            path: pointer(leaf.pointer, "coordinates"),
+            message: `Coordinates in ${plural(positions)} have up to ${maxDecimals} decimal places, but ${MAX_DECIMALS} places of longitude or latitude is about a centimetre.`,
+            data: { maxDecimals, positions },
+          }),
+        );
       }
     }
-    return capFindings(findings, precisionRule, feature);
+    return found.result();
   },
   fix(feature) {
     return fixLeaves(feature, (leaf) => mapPositions(leaf, roundPosition));

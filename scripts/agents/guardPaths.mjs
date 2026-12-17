@@ -7,9 +7,10 @@
  *
  * Paths are compared as text after `.` and `..` are applied, in lower case
  * where the file system ignores case, and after symbolic links in the part of
- * the path that exists are followed. A path that depends on the shell
- * (`$HOME`, `~`, a glob such as `.*`, a brace list) cannot be known from its
- * text, so it counts as outside.
+ * the path that exists are followed. A path that names a variable (`$HOME`,
+ * `%USERPROFILE%`) or starts with `~` cannot be known from its text, so it
+ * counts as outside. Command words reach this module only after the strict
+ * reading in `guardAllowlist.mjs`, so they hold no shell syntax to expand.
  */
 import { realpathSync } from "node:fs";
 
@@ -58,7 +59,7 @@ export const ZONE = [".claude", "worktrees"];
  * @param {Platform} platform
  * @returns {{ root: string | null, rest: string }}
  */
-export function splitRoot(raw, platform) {
+function splitRoot(raw, platform) {
   if (platform !== "win32") {
     if (raw.startsWith("//")) {
       return { root: "//", rest: raw.slice(2) };
@@ -109,22 +110,6 @@ function collapse(parts) {
 }
 
 /**
- * Whether a word of a shell command still has to be expanded by the shell, so
- * its path cannot be known from the text: a variable, a command substitution,
- * `~`, a brace list, or a glob in a segment that starts with a dot (which can
- * match `..`).
- *
- * @param {string} raw
- * @returns {boolean}
- */
-function expandsInShell(raw) {
-  const dotGlob = raw
-    .split(/[\\/]/)
-    .some((segment) => segment.startsWith(".") && /[*?[]/.test(segment));
-  return raw.startsWith("~") || /[`${}]/.test(raw) || dotGlob;
-}
-
-/**
  * Writes a resolved path as text.
  *
  * @param {Resolved} resolved
@@ -142,17 +127,13 @@ export function show({ root, segments }) {
  * @param {unknown} raw
  * @param {string | null} cwd
  * @param {Platform} platform
- * @param {boolean} [shell] Whether the text is a word of a shell command.
  * @returns {Resolved | undefined}
  */
-export function resolvePath(raw, cwd, platform, shell = false) {
+export function resolvePath(raw, cwd, platform) {
   if (typeof raw !== "string" || raw === "" || raw.length > MAX_PATH_LENGTH) {
     return undefined;
   }
-  const variable = /%[^%]+%/.test(raw);
-  const unknown = shell
-    ? expandsInShell(raw) || variable
-    : /^~|\$/.test(raw) || variable;
+  const unknown = /^~|\$|%[^%]+%/.test(raw);
   if (unknown || raw.includes("\0") || isUnreadableWindowsPath(raw, platform)) {
     return undefined;
   }

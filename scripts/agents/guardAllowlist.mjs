@@ -2,27 +2,26 @@
 // Copyright MapCairn contributors
 /**
  * The commands a read-only reviewer may run in Bash, as a default-deny
- * allowlist. `guardWrites.mjs` asks this module first: a command that is not
- * on the list is refused, whatever it does. A command that is on it is then
- * read by the older shell rules in `guardCommands.mjs`, which can only add a
- * refusal.
+ * allowlist. `guardWrites.mjs` asks this module about every Bash call: a
+ * command that is not on the list is refused, whatever it does, and nothing
+ * else reads a command that is on it.
  *
  * A command is read with a strict lexer, not as a shell would read it. It
  * accepts plain words, single-quoted text and double-quoted text with no `$`,
- * backtick, backslash or `!`, separated by spaces, and one `cd <folder> &&`
- * in front for `test-reviewer`. Anything else (`;`, `|`, `&`, a redirection,
- * a here-document, `$`, a backtick, a glob, a brace, `~`, `#`, a tab or a
- * newline, a character outside printable ASCII, empty quotes) is refused
- * before any word is matched, so the list never has to agree with bash or zsh
- * about what such text means.
+ * backtick, backslash or `!`, separated by spaces, and one `cd <worktree> &&`
+ * in front for `test-reviewer`, to the root of its worktree only. Anything
+ * else (`;`, `|`, `&`, a redirection, a here-document, `$`, a backtick, a
+ * glob, a brace, `~`, `#`, a tab or a newline, a character outside printable
+ * ASCII, empty quotes) is refused before any word is matched, so the list
+ * never has to agree with bash or zsh about what such text means.
  *
  * Each entry names the program and its subcommand, the options it accepts
  * (with a check on each value), the operands it accepts, where it may run
- * (anywhere, the project folder only, or inside a worktree under
- * `.claude/worktrees/<name>/` that git registered, see `isRegisteredWorktree`)
+ * (anywhere, the project folder only, or the root of a worktree under
+ * `.claude/worktrees/<name>/` that git registered, see `isWorktreeRoot`)
  * and whether only `test-reviewer` may run it.
- * An option that is not listed is refused, so a new option of git, gh, grep or
- * rg that runs a program is refused until someone adds it on purpose.
+ * An option that is not listed is refused, so a new option of git, gh or
+ * Vitest that runs a program is refused until someone adds it on purpose.
  *
  * To add a command, a reviewer reports the exact command it needed; the
  * maintainer decides whether it joins the list. See "Keeping reviewers
@@ -60,7 +59,15 @@ const IN_SINGLE = /^[\x20-\x7e]$/;
 
 /**
  * @typedef {{ word: string } | { op: "&&" }} Lexeme
- * @typedef {import("./guardCommands.mjs").Walk} Walk
+ */
+
+/**
+ * Where a command runs: the folder (`null` when it is not known), moved by a
+ * leading `cd`, and what the path checks need to know.
+ *
+ * @typedef {object} Walk
+ * @property {string | null} cwd
+ * @property {import("./guardPaths.mjs").Context} context
  */
 
 /**
@@ -506,8 +513,24 @@ function checkFetch({ operands }) {
  */
 function isWorktreeFolder(raw, context) {
   const { walk } = context;
-  const place = resolvePath(raw, walk.cwd, walk.context.platform, true);
+  const place = resolvePath(raw, walk.cwd, walk.context.platform);
   return isInside(place, walk.context, 1) && !isInside(place, walk.context, 2);
+}
+
+/**
+ * Whether a folder is the root of a worktree git registered for the project,
+ * never a folder below it: a pull request controls those, and git or pnpm run
+ * there could pick up a nested repository or configuration it holds.
+ *
+ * @param {import("./guardPaths.mjs").Resolved | undefined} place
+ * @param {Walk} walk
+ * @returns {boolean}
+ */
+function isWorktreeRoot(place, walk) {
+  return (
+    !isInside(place, walk.context, 2) &&
+    isRegisteredWorktree(place, walk.context)
+  );
 }
 
 /**
@@ -521,7 +544,7 @@ function isWorktreeFolder(raw, context) {
  */
 function isInWorktree(raw, context) {
   const { walk } = context;
-  const place = resolvePath(raw, walk.cwd, walk.context.platform, true);
+  const place = resolvePath(raw, walk.cwd, walk.context.platform);
   return !raw.startsWith(":") && isRegisteredWorktree(place, walk.context);
 }
 
@@ -551,7 +574,7 @@ const SCRIPTS = {
  * @returns {string | undefined}
  */
 function projectScript(word, walk) {
-  const place = resolvePath(word, walk.cwd, walk.context.platform, true);
+  const place = resolvePath(word, walk.cwd, walk.context.platform);
   if (place === undefined) {
     return undefined;
   }
@@ -583,7 +606,7 @@ function checkNode(args, context) {
 /**
  * `pnpm exec vitest run`, with the options the `review-tests` skill
  * names. Vitest runs the worktree's tests and config, which the reviewer may
- * have changed, so this is for `test-reviewer` inside its worktree only.
+ * have changed, so this is for `test-reviewer` at the root of its worktree only.
  *
  * @param {string[]} args
  * @param {Context} context
@@ -825,79 +848,6 @@ const ENTRIES = [
     check: checkVitest,
   },
   { words: ["node"], where: "anywhere", check: checkNode },
-  {
-    words: ["grep"],
-    where: "anywhere",
-    check: withOptions(
-      "grep",
-      {
-        bundle: "rRnilLcwxEFohHsvI",
-        values: {
-          "-e": isText,
-          "-m": isNumber,
-          "-A": isCount,
-          "-B": isCount,
-          "-C": isCount,
-          "--include": isText,
-          "--exclude": isText,
-          "--exclude-dir": isText,
-        },
-      },
-      ({ options, operands }) => {
-        const needed = options.has("-e") ? 1 : 2;
-        return operands.length >= needed
-          ? undefined
-          : "grep needs a pattern and at least one path, so it never waits on standard input";
-      },
-    ),
-  },
-  {
-    words: ["rg"],
-    where: "anywhere",
-    check: withOptions(
-      "rg",
-      {
-        bundle: "niSlcwFovuHN",
-        flags: [
-          "--hidden",
-          "--no-ignore",
-          "--files",
-          "--files-with-matches",
-          "--count",
-          "--line-number",
-          "--ignore-case",
-          "--smart-case",
-          "--fixed-strings",
-          "--word-regexp",
-          "--no-config",
-          "--no-heading",
-          "--with-filename",
-        ],
-        values: {
-          "-e": isText,
-          "--regexp": isText,
-          "-g": isText,
-          "--glob": isText,
-          "-t": isLetters,
-          "--type": isLetters,
-          "-m": isNumber,
-          "--max-count": isNumber,
-          "-A": isCount,
-          "-B": isCount,
-          "-C": isCount,
-        },
-      },
-      ({ options, operands }) => {
-        const pattern =
-          options.has("-e") || options.has("--regexp") || options.has("--files")
-            ? 0
-            : 1;
-        return operands.length >= pattern + 1
-          ? undefined
-          : "rg needs at least one path, so it never waits on standard input";
-      },
-    ),
-  },
 ];
 
 /**
@@ -927,15 +877,16 @@ function placeProblem(entry, walk) {
   if (entry.where === "project" && !isProjectRoot(here, walk.context)) {
     return `${entry.words.join(" ")} runs only from the project folder, so the project's own copy runs`;
   }
-  if (entry.where === "worktree" && !isRegisteredWorktree(here, walk.context)) {
-    return `${entry.words.join(" ")} runs only inside a worktree under .claude/worktrees/<name>/ (use cd <worktree> && ...)`;
+  if (entry.where === "worktree" && !isWorktreeRoot(here, walk)) {
+    return `${entry.words.join(" ")} runs only from the root of a worktree under .claude/worktrees/<name> (use cd <worktree> && ...)`;
   }
   return undefined;
 }
 
 /**
- * Takes a leading `cd <folder> &&` off the command, for `test-reviewer`, and
- * moves the walk there. The folder must be inside a worktree.
+ * Takes a leading `cd <worktree> &&` off the command, for `test-reviewer`, and
+ * moves the walk there. The folder must be the root of a registered worktree
+ * (see `isWorktreeRoot`).
  *
  * @param {Lexeme[]} lexemes
  * @param {string} agent
@@ -962,15 +913,11 @@ function takeCd(lexemes, agent, walk) {
   if (agent !== TEST_REVIEWER) {
     return { reason: "cd <worktree> && is only for test-reviewer" };
   }
-  const place = resolvePath(
-    words[1] ?? "",
-    walk.cwd,
-    walk.context.platform,
-    true,
-  );
-  if (place === undefined || !isRegisteredWorktree(place, walk.context)) {
+  const target = words[1] ?? "";
+  const place = resolvePath(target, walk.cwd, walk.context.platform);
+  if (place === undefined || !isWorktreeRoot(place, walk)) {
     return {
-      reason: `cd ${words[1]} is not a folder inside a worktree under .claude/worktrees/<name>/`,
+      reason: `cd ${target} is not the root of a worktree under .claude/worktrees/<name>`,
     };
   }
   walk.cwd = show(place);

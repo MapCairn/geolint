@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
+import { LEAF_TYPES } from "../geometry/walk.js";
 import type {
   DocumentInfo,
   InputError,
@@ -13,47 +14,18 @@ import {
   type SplitEvent,
   splitJson,
 } from "./jsonSplitter.js";
+import { type Parsed, parseSlice } from "./parseSlice.js";
 
 const FEATURES_KEY = "features";
 const FEATURE_TYPE = "Feature";
 const GEOMETRY_PREFIX = "/geometry";
 const GEOMETRY_TYPES: ReadonlySet<string> = new Set([
-  "Point",
-  "MultiPoint",
-  "LineString",
-  "MultiLineString",
-  "Polygon",
-  "MultiPolygon",
+  ...LEAF_TYPES,
   "GeometryCollection",
 ]);
 
 /** The outcome `done` resolves with. */
 type Outcome = Awaited<ReadResult["done"]>;
-
-type Parsed =
-  | { readonly ok: true; readonly value: unknown }
-  | { readonly ok: false; readonly message: string };
-
-const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-
-/** Decodes and parses one piece. It never throws; a failure says what failed. */
-function parseSlice(bytes: Uint8Array, label: string): Parsed {
-  let text: string;
-  try {
-    text = decoder.decode(bytes);
-  } catch {
-    return { ok: false, message: `Invalid UTF-8 in ${label}.` };
-  }
-  try {
-    return { ok: true, value: JSON.parse(text) };
-  } catch (error) {
-    const message =
-      error instanceof RangeError
-        ? `The nesting in ${label} is too deep to read.`
-        : `Invalid JSON in ${label}.`;
-    return { ok: false, message };
-  }
-}
 
 function featurePointer(index: number): (relative: string) => string {
   return (relative) => `/${FEATURES_KEY}/${index}${relative}`;
@@ -68,7 +40,7 @@ function identityPointer(relative: string): string {
  * document, where the geometry is the root. The wrapper's own members
  * (`type`, `properties`) are not in the document, so they map to the root.
  */
-function geometryPointer(relative: string): string {
+function wrapperToDocumentPointer(relative: string): string {
   if (relative === GEOMETRY_PREFIX) {
     return "";
   }
@@ -141,7 +113,7 @@ class GeoJsonSession {
       return {
         index: 0,
         value: { type: FEATURE_TYPE, properties: null, geometry: root },
-        toDocumentPointer: geometryPointer,
+        toDocumentPointer: wrapperToDocumentPointer,
       };
     }
     return undefined;

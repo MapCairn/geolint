@@ -2,6 +2,7 @@
 // Copyright MapCairn contributors
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { cpuMilliseconds } from "../../testing/cpuTime.js";
 import type { RuleContext } from "../types.js";
 import { selfIntersectionRule } from "./self-intersection.js";
 
@@ -524,14 +525,15 @@ describe("selfIntersectionRule", () => {
       flower.push([0, 0], ...petalTips(petal));
     }
     flower.push([0, 0]);
-    const started = process.cpuUsage();
-    const findings = check(polygonFeature(flower));
-    const used = process.cpuUsage(started);
+    let findings: ReturnType<typeof check> = [];
+    const used = cpuMilliseconds(() => {
+      findings = check(polygonFeature(flower));
+    });
     expect(findings.every((finding) => finding.severity === "warning")).toBe(
       true,
     );
     expect(findings.length).toBeGreaterThan(0);
-    expect((used.user + used.system) / 1000).toBeLessThan(FLOWER_BUDGET_MS);
+    expect(used).toBeLessThan(FLOWER_BUDGET_MS);
   });
 
   it("checks a polygon whose thousands of holes all meet at one point in time that follows their number", () => {
@@ -547,11 +549,12 @@ describe("selfIntersectionRule", () => {
       ...petalTips(petal),
       [0, 0],
     ]);
-    const started = process.cpuUsage();
-    const findings = check(polygonFeature(exterior, ...holes));
-    const used = process.cpuUsage(started);
+    let findings: ReturnType<typeof check> = [];
+    const used = cpuMilliseconds(() => {
+      findings = check(polygonFeature(exterior, ...holes));
+    });
     expect(findings).toEqual([]);
-    expect((used.user + used.system) / 1000).toBeLessThan(FLOWER_BUDGET_MS);
+    expect(used).toBeLessThan(FLOWER_BUDGET_MS);
   });
 
   it("does not claim more when a ring has fewer crossings than the cap", () => {

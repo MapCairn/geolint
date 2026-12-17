@@ -129,6 +129,29 @@ describe("writePieces", () => {
     expect(produced).toEqual(["1", "2"]);
   });
 
+  it("gives up with the stream's error when it fails during the write that reports it full", async () => {
+    const stream = new SlowStream();
+    stream.write = (text: string): boolean => {
+      stream.received.push(text);
+      stream.emit("error", new Error("EPIPE"));
+      return false;
+    };
+
+    await expect(writePieces(["only"], stream)).rejects.toThrow("EPIPE");
+    expect(stream.received).toEqual(["only"]);
+  });
+
+  it("gives up with the stream's error when it fails during the last write", async () => {
+    const stream = new SlowStream();
+    stream.write = (text: string): boolean => {
+      stream.received.push(text);
+      stream.emit("error", new Error("EPIPE"));
+      return true;
+    };
+
+    await expect(writePieces(["only"], stream)).rejects.toThrow("EPIPE");
+  });
+
   it("leaves no listener behind", async () => {
     const stream = new SlowStream();
 

@@ -4,7 +4,8 @@
 import { MAX_COLLECTION_DEPTH } from "../geometry/walk.js";
 import { isObject, pointer } from "../json.js";
 import type { Finding, Rule } from "../types.js";
-import { capFindings } from "./findingCap.js";
+import { makeFinding } from "./finding.js";
+import { FindingCap } from "./findingCap.js";
 
 const MULTI_TYPES: ReadonlySet<string> = new Set([
   "MultiPoint",
@@ -36,14 +37,10 @@ function holdsNoPosition(coordinates: unknown, depth = 1): boolean {
 }
 
 function emptyFinding(path: string, what: string): Finding {
-  return {
-    ruleId: "empty-geometry",
-    severity: "warning",
-    confidence: "high",
+  return makeFinding(emptyGeometryRule, {
     path,
     message: `${what} holds no coordinates, so it draws nothing.`,
-    fixable: false,
-  };
+  });
 }
 
 function checkGeometry(
@@ -85,22 +82,20 @@ function check(feature: unknown): Finding[] {
   }
   if (feature.geometry === null) {
     return [
-      {
-        ruleId: "empty-geometry",
+      makeFinding(emptyGeometryRule, {
         severity: "info",
         confidence: "medium",
         path: "/geometry",
         message:
           "This feature has a null geometry. That is valid for a feature with no location, but it will not appear on a map.",
-        fixable: false,
-      },
+      }),
     ];
   }
-  return capFindings(
-    checkGeometry(feature.geometry, "/geometry", 0),
-    emptyGeometryRule,
-    feature,
-  );
+  const found = new FindingCap(emptyGeometryRule, feature);
+  for (const finding of checkGeometry(feature.geometry, "/geometry", 0)) {
+    found.push(finding);
+  }
+  return found.result();
 }
 
 /** Reports a null geometry (information) and geometries that hold no coordinates (a warning). */

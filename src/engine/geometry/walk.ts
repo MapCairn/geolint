@@ -3,23 +3,20 @@
 import { isObject, isPosition, pointer } from "../json.js";
 import type { Position } from "./predicates.js";
 
-/** The geometry types that hold coordinates. A `GeometryCollection` holds others. */
-export type LeafType =
-  | "Point"
-  | "MultiPoint"
-  | "LineString"
-  | "MultiLineString"
-  | "Polygon"
-  | "MultiPolygon";
-
-const LEAF_TYPES: ReadonlySet<string> = new Set([
+/** The geometry types that hold coordinates, the one list the type and the sets derive from. */
+export const LEAF_TYPES = [
   "Point",
   "MultiPoint",
   "LineString",
   "MultiLineString",
   "Polygon",
   "MultiPolygon",
-]);
+] as const;
+
+/** The geometry types that hold coordinates. A `GeometryCollection` holds others. */
+export type LeafType = (typeof LEAF_TYPES)[number];
+
+const LEAF_TYPE_SET: ReadonlySet<string> = new Set(LEAF_TYPES);
 
 /** How deep nested `GeometryCollection`s are followed, so hostile input cannot exhaust the stack. */
 export const MAX_COLLECTION_DEPTH = 32;
@@ -41,14 +38,34 @@ export interface LeafGeometry {
 interface FeatureView {
   readonly feature: object;
   readonly leaves: readonly LeafGeometry[];
-  lines?: Map<LeafGeometry, readonly RunRef[]>;
-  rings?: Map<LeafGeometry, readonly RingRef[]>;
 }
 
 let lastView: FeatureView | undefined;
 
+/**
+ * A per-leaf memo. Its entries go when the leaf does, and the leaves of a
+ * feature are held only by the result for the feature read last, so it holds
+ * one feature's results at most.
+ */
+class LeafMemo<T> {
+  private readonly results = new WeakMap<LeafGeometry, T>();
+
+  get(leaf: LeafGeometry, read: (leaf: LeafGeometry) => T): T {
+    const known = this.results.get(leaf);
+    if (known !== undefined) {
+      return known;
+    }
+    const result = read(leaf);
+    this.results.set(leaf, result);
+    return result;
+  }
+}
+
+const linesMemo = new LeafMemo<readonly RunRef[]>();
+const ringsMemo = new LeafMemo<readonly RingRef[]>();
+
 function isLeafType(value: unknown): value is LeafType {
-  return typeof value === "string" && LEAF_TYPES.has(value);
+  return typeof value === "string" && LEAF_TYPE_SET.has(value);
 }
 
 function collect(
@@ -166,17 +183,7 @@ function readLines(leaf: LeafGeometry): RunRef[] {
  * skipped. Shared like `leafGeometries`, for the leaves of the feature read last.
  */
 export function linesOf(leaf: LeafGeometry): readonly RunRef[] {
-  const view = lastView;
-  const known = view?.lines?.get(leaf);
-  if (known !== undefined) {
-    return known;
-  }
-  const lines = readLines(leaf);
-  if (view) {
-    view.lines ??= new Map();
-    view.lines.set(leaf, lines);
-  }
-  return lines;
+  return linesMemo.get(leaf, readLines);
 }
 
 function ringsOfPolygon(value: unknown, base: string): RingRef[] {
@@ -216,17 +223,7 @@ function readRings(leaf: LeafGeometry): RingRef[] {
  * Shared like `leafGeometries`, for the leaves of the feature read last.
  */
 export function ringsOf(leaf: LeafGeometry): readonly RingRef[] {
-  const view = lastView;
-  const known = view?.rings?.get(leaf);
-  if (known !== undefined) {
-    return known;
-  }
-  const rings = readRings(leaf);
-  if (view) {
-    view.rings ??= new Map();
-    view.rings.set(leaf, rings);
-  }
-  return rings;
+  return ringsMemo.get(leaf, readRings);
 }
 
 /** The readable positions of a leaf geometry that pass a test, and where the first is. */
@@ -257,27 +254,44 @@ export function matchingPositions(
     for (let index = 0; index < items.length; index++) {
       const item = items[index];
       if (isPosition(item) && test(item)) {
-        if (first === undefined) {
-          first = { position: item, pointer: pointerAt(index) };
-        }
+        first ??= { position: item, pointer: pointerAt(index) };
         positions.push(item);
       }
     }
   };
-  if (leaf.type === "Point") {
-    scan([leaf.coordinates], () => base);
-  } else if (leaf.type === "MultiPoint") {
-    if (Array.isArray(leaf.coordinates)) {
-      scan(leaf.coordinates, (index) => pointer(base, index));
-    }
-  } else {
-    const runs: readonly RunRef[] =
-      leaf.type === "LineString" || leaf.type === "MultiLineString"
-        ? linesOf(leaf)
-        : ringsOf(leaf);
-    for (const run of runs) {
-      scan(run.positions, (index) => pointer(run.pointer, index));
-    }
-  }
+  scanLeaf(leaf, base, scan);
   return { positions, first };
+}
+
+type Scan = (
+  items: readonly unknown[],
+  pointerAt: (index: number) => string,
+) => void;
+
+/** Offers each run of candidate positions of a leaf, by kind, to `scan`. */
+function scanLeaf(leaf: LeafGeometry, base: string, scan: Scan): void {
+  switch (leaf.type) {
+    case "Point":
+      scan([leaf.coordinates], () => base);
+      return;
+    case "MultiPoint":
+      if (Array.isArray(leaf.coordinates)) {
+        scan(leaf.coordinates, (index) => pointer(base, index));
+      }
+      return;
+    case "LineString":
+    case "MultiLineString":
+      scanRuns(linesOf(leaf), scan);
+      return;
+    case "Polygon":
+    case "MultiPolygon":
+      scanRuns(ringsOf(leaf), scan);
+      return;
+  }
+}
+
+function scanRuns(runs: readonly RunRef[], scan: Scan): void {
+  for (const run of runs) {
+    scan(run.positions, (index) => pointer(run.pointer, index));
+  }
 }

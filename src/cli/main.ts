@@ -4,6 +4,7 @@ import { availableParallelism } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import type { Config, FileOptions } from "../engine/config.js";
+import { errorMessage } from "../engine/errorMessage.js";
 import { githubReportPieces } from "../engine/github.js";
 import {
   activeRules,
@@ -31,6 +32,11 @@ import {
 } from "../node/config.js";
 import { expandInputs, NoMatchError, STDIN } from "../node/files.js";
 import { planFixInputs } from "../node/fixFile.js";
+import {
+  INPUT_FORMATS,
+  type InputFormat,
+  isInputFormat,
+} from "../node/inputFormat.js";
 import { type FileTask, lintFile } from "../node/lintFile.js";
 import { mapInThreads } from "../node/pool.js";
 import { type PieceOutput, writePieces } from "../node/writePieces.js";
@@ -64,6 +70,10 @@ Options:
   --format <text|json|sarif|github>
                          How to print findings (default text); github writes
                          workflow annotations
+  --input-format <geojson|ndjson|geojson-seq>
+                         How to read the input (default: by extension, .ndjson and
+                         .geojsonl are newline-delimited, .geojsons a text sequence,
+                         anything else GeoJSON; standard input is GeoJSON)
   --region <code>        ISO 3166-1 alpha-2 country the data should be in; repeat for several
   --ignore <rule-id>     Leave a rule out; repeat for several
   --fail-on <error|warning>
@@ -72,20 +82,24 @@ Options:
   --no-config            Do not read a configuration file
   --color, --no-color    Colour the severity in text output (default: on for a terminal)
   --jobs <n>             Lint files in n worker threads (default: the number of processors)
-  --fix                  Write <name>.fixed.geojson with the safe repairs applied (the original is not changed)
+  --fix                  Write <name>.fixed.geojson (or .fixed.<ext> for a line-based file) with the safe
+                         repairs applied (the original is not changed)
   --write                Apply the safe repairs to the file itself (implies --fix)
   --rules                List the rules and exit (with --format json, as JSON)
   -v, --version          Show the version
   -h, --help             Show this help
 
-An input is a file, a glob, a directory (every .geojson file under it) or - for
-standard input. Exit codes: 0 clean, 1 warnings only, 2 errors, 3 unreadable or
-invalid input, a request that could not be understood, or an unexpected failure.
+An input is a file, a glob, a directory (every .geojson, .ndjson, .geojsonl and
+.geojsons file under it) or - for standard input. Exit codes: 0 clean, 1
+warnings only, 2 errors, 3 unreadable or invalid input, a request that could
+not be understood, or an unexpected failure.
 `;
 
 interface Parsed {
   readonly inputs: readonly string[];
   readonly format: (typeof FORMATS)[number];
+  /** `--input-format`, or undefined to choose by file extension. */
+  readonly inputFormat: InputFormat | undefined;
   readonly regions: readonly string[];
   readonly ignore: readonly string[];
   readonly jobs: number;
@@ -123,6 +137,15 @@ function parseFormat(raw: string | undefined): Parsed["format"] {
   return format;
 }
 
+function parseInputFormat(raw: string | undefined): InputFormat | undefined {
+  if (raw === undefined || isInputFormat(raw)) {
+    return raw;
+  }
+  throw new LintUsageError(
+    `Unknown input format ${raw}. Use one of: ${Object.keys(INPUT_FORMATS).join(", ")}.`,
+  );
+}
+
 function parseFailOn(raw: string | undefined): FailOn {
   const failOn = FAIL_ON_VALUES.find(
     (candidate) => candidate === (raw ?? "warning"),
@@ -142,15 +165,15 @@ function parseColor(color: boolean, noColor: boolean): boolean | undefined {
   return color || (noColor ? false : undefined);
 }
 
-function parse(argv: readonly string[]): Parsed {
-  let values: ReturnType<typeof parseArgs>["values"];
-  let positionals: string[];
+/** Reads the arguments with `parseArgs`; the options it knows are the ones the usage text lists. */
+function readArgs(argv: readonly string[]) {
   try {
-    ({ values, positionals } = parseArgs({
+    return parseArgs({
       args: [...argv],
       allowPositionals: true,
       options: {
         format: { type: "string" },
+        "input-format": { type: "string" },
         region: { type: "string", multiple: true },
         ignore: { type: "string", multiple: true },
         jobs: { type: "string" },
@@ -165,19 +188,24 @@ function parse(argv: readonly string[]): Parsed {
         version: { type: "boolean", short: "v" },
         help: { type: "boolean", short: "h" },
       },
-    }));
+    });
   } catch (error) {
     // parseArgs only ever throws an Error that says what is wrong with the arguments.
     throw new LintUsageError((error as Error).message);
   }
+}
+
+function parse(argv: readonly string[]): Parsed {
+  const { values, positionals } = readArgs(argv);
   return {
     inputs: positionals,
-    format: parseFormat(values.format as string | undefined),
-    regions: (values.region as string[] | undefined) ?? [],
-    ignore: (values.ignore as string[] | undefined) ?? [],
-    jobs: parseJobs(values.jobs as string | undefined),
-    failOn: parseFailOn(values["fail-on"] as string | undefined),
-    config: values.config as string | undefined,
+    format: parseFormat(values.format),
+    inputFormat: parseInputFormat(values["input-format"]),
+    regions: values.region ?? [],
+    ignore: values.ignore ?? [],
+    jobs: parseJobs(values.jobs),
+    failOn: parseFailOn(values["fail-on"]),
+    config: values.config,
     noConfig: values["no-config"] === true,
     color: parseColor(values.color === true, values["no-color"] === true),
     fix: values.fix === true || values.write === true,
@@ -319,6 +347,36 @@ function optionsFor(
   };
 }
 
+/** Lints the files on disk, in worker threads when there is more than one file and more than one job. */
+function lintFiles(
+  tasks: readonly FileTask[],
+  parsed: Parsed,
+  io: CliIo,
+): Promise<FileReport[]> {
+  return parsed.jobs > 1 && tasks.length > 1
+    ? mapInThreads<FileTask, FileReport>(io.workerUrl, tasks, parsed.jobs)
+    : lintInSequence(tasks);
+}
+
+/** Lints standard input as the file `<stdin>`. */
+async function lintStdin(
+  parsed: Parsed,
+  settings: Settings,
+  io: CliIo,
+): Promise<FileReport> {
+  const report = await lintBytes(io.stdin(), {
+    ...optionsFor(undefined, parsed, settings, io),
+    countries: loadCountries,
+    reader: INPUT_FORMATS[parsed.inputFormat ?? "geojson"],
+  });
+  return { file: "<stdin>", report };
+}
+
+/**
+ * Lints every input and returns the reports in the order the inputs were
+ * given. Standard input is named at most once (the expansion drops repeats),
+ * so its report goes where `-` stood among the files.
+ */
 async function lintAll(
   files: readonly string[],
   parsed: Parsed,
@@ -333,30 +391,18 @@ async function lintAll(
       ...optionsFor(file, parsed, settings, io),
       fix: parsed.fix,
       write: parsed.write,
+      inputFormat: parsed.inputFormat,
     }));
-  const lintedFiles =
-    parsed.jobs > 1 && tasks.length > 1
-      ? await mapInThreads<FileTask, FileReport>(
-          io.workerUrl,
-          tasks,
-          parsed.jobs,
-        )
-      : await lintInSequence(tasks);
-  let nextFile = 0;
-  const reports: FileReport[] = [];
-  for (const file of files) {
-    if (file === STDIN) {
-      const report = await lintBytes(io.stdin(), {
-        ...optionsFor(undefined, parsed, settings, io),
-        countries: loadCountries,
-      });
-      reports.push({ file: "<stdin>", report });
-      continue;
-    }
-    reports.push(lintedFiles[nextFile] as FileReport);
-    nextFile += 1;
+  const fileReports = await lintFiles(tasks, parsed, io);
+  const stdinAt = files.indexOf(STDIN);
+  if (stdinAt === -1) {
+    return fileReports;
   }
-  return reports;
+  return [
+    ...fileReports.slice(0, stdinAt),
+    await lintStdin(parsed, settings, io),
+    ...fileReports.slice(stdinAt),
+  ];
 }
 
 /** The report in the chosen format as pieces, so a very large one is never one string. */
@@ -413,7 +459,7 @@ function selectInputs(
   if (parsed.write || !parsed.fix) {
     return files;
   }
-  const plan = planFixInputs(files, io.cwd);
+  const plan = planFixInputs(files, io.cwd, parsed.inputFormat);
   for (const file of plan.skipped) {
     io.stderr.write(`geolint: skipping ${file}: it is already a fixed copy.\n`);
   }
@@ -431,8 +477,7 @@ function reportFailure(error: unknown, io: CliIo): number {
   if (error instanceof LintUsageError || error instanceof NoMatchError) {
     io.stderr.write(`geolint: ${error.message}\n`);
   } else {
-    const message = error instanceof Error ? error.message : String(error);
-    io.stderr.write(`geolint: unexpected error: ${message}\n`);
+    io.stderr.write(`geolint: unexpected error: ${errorMessage(error)}\n`);
   }
   return EXIT.unreadable;
 }

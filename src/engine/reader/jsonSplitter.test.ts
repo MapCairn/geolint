@@ -2,6 +2,7 @@
 // Copyright MapCairn contributors
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { cpuMillisecondsAsync } from "../../testing/cpuTime.js";
 import {
   type SplitEvent,
   type SplitOptions,
@@ -13,6 +14,9 @@ const encoder = new TextEncoder();
 
 /** A test that builds megabytes of input may take a while on a busy machine. */
 const LONG_TEST_MS = 60_000;
+
+/** CPU time allowed for a single linear scan of several megabytes: about a hundred times the normal figure. */
+const CPU_BUDGET_MS = 30_000;
 const lenientDecoder = new TextDecoder();
 
 /** An event with its bytes read as text, for comparing. */
@@ -589,10 +593,14 @@ describe("what the splitter holds in memory", () => {
       const bytes = encoder.encode(
         `{"features":[${Array.from({ length: 60_000 }, (_, index) => feature(index, 8)).join(",")}]}`,
       );
-      const started = performance.now();
-      const { events } = await peak(bytes, 65_536, STREAM_FEATURES);
+      let events = 0;
+      const used = await cpuMillisecondsAsync(async () => {
+        events = (await peak(bytes, 65_536, STREAM_FEATURES)).events;
+      });
       expect(events).toBe(60_001);
-      expect(performance.now() - started).toBeLessThan(30_000);
+      // A scan that re-reads its buffer for every feature would take minutes;
+      // CPU time keeps a busy machine from failing a linear scan.
+      expect(used).toBeLessThan(CPU_BUDGET_MS);
     },
     LONG_TEST_MS,
   );

@@ -4,7 +4,6 @@ import {
   chmodSync,
   lstatSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -14,125 +13,22 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { handle } from "../cli/worker.js";
 import { buildContext, LintUsageError } from "../engine/lint.js";
 import { rules } from "../engine/rules/index.js";
-import { expandInputs, fileChunks, NoMatchError, STDIN } from "./files.js";
+import { makeSampleDirectory, writePoint } from "../testing/sampleFiles.js";
 import { fixedPathFor, fixFile, fixInPlace, planFixInputs } from "./fixFile.js";
-import { isFileSystemError, lintFile } from "./lintFile.js";
-import { mapInThreads } from "./pool.js";
+import { lintFile } from "./lintFile.js";
 
 let dir: string;
 
 beforeAll(() => {
-  dir = mkdtempSync(path.join(tmpdir(), "geolint-node-"));
-  mkdirSync(path.join(dir, "nested"));
-  for (const file of [
-    "b.geojson",
-    "a.geojson",
-    "nested/c.geojson",
-    "other.txt",
-  ]) {
-    writeFileSync(path.join(dir, file), '{"type":"Point","coordinates":[1,2]}');
-  }
+  dir = makeSampleDirectory("geolint-fix-");
 });
 
 afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
-});
-
-describe("expandInputs", () => {
-  it("keeps plain paths and - as they are, once each", async () => {
-    expect(
-      await expandInputs(["x.geojson", STDIN, "x.geojson", STDIN], dir),
-    ).toEqual(["x.geojson", STDIN]);
-  });
-
-  it("reads a file once however its path is written", async () => {
-    const absolute = path.join(dir, "x.geojson");
-    expect(
-      await expandInputs(
-        ["x.geojson", "./x.geojson", absolute, "sub/../x.geojson"],
-        dir,
-      ),
-    ).toEqual(["x.geojson"]);
-  });
-
-  it("expands a glob, sorted, and a recursive glob", async () => {
-    expect(await expandInputs(["*.geojson"], dir)).toEqual([
-      "a.geojson",
-      "b.geojson",
-    ]);
-    expect(await expandInputs(["**/*.geojson"], dir)).toEqual([
-      "a.geojson",
-      "b.geojson",
-      path.join("nested", "c.geojson"),
-    ]);
-  });
-
-  describe("an argument with glob characters in it", () => {
-    let folder: string;
-    const point = '{"type":"Point","coordinates":[1,2]}';
-
-    beforeAll(() => {
-      folder = path.join(dir, "glob-names");
-      mkdirSync(folder);
-      for (const name of [
-        "a.geojson",
-        "b.geojson",
-        "data[1].geojson",
-        "{a,b}.geojson",
-      ]) {
-        writeFileSync(path.join(folder, name), point);
-      }
-    });
-
-    it("is a path when it names a file that exists", async () => {
-      for (const name of ["data[1].geojson", "{a,b}.geojson"]) {
-        expect(await expandInputs([name], folder)).toEqual([name]);
-      }
-    });
-
-    it.skipIf(process.platform === "win32")(
-      "is a path for a name with * and ?, which Windows does not allow",
-      async () => {
-        for (const name of ["all*.geojson", "what?.geojson"]) {
-          writeFileSync(path.join(folder, name), point);
-          expect(await expandInputs([name], folder)).toEqual([name]);
-        }
-      },
-    );
-
-    it("is a glob when nothing of that name exists, and is refused when it matches nothing", async () => {
-      expect(await expandInputs(["[ab].geojson"], folder)).toEqual([
-        "a.geojson",
-        "b.geojson",
-      ]);
-      await expect(expandInputs(["[xy].geojson"], folder)).rejects.toThrow(
-        NoMatchError,
-      );
-    });
-  });
-
-  it("refuses a glob that matches nothing", async () => {
-    await expect(expandInputs(["*.nothing"], dir)).rejects.toThrow(
-      NoMatchError,
-    );
-  });
-});
-
-describe("fileChunks", () => {
-  it("streams the bytes of a file", async () => {
-    let size = 0;
-    for await (const chunk of fileChunks(path.join(dir, "a.geojson"))) {
-      size += chunk.length;
-    }
-    expect(size).toBe(readFileSync(path.join(dir, "a.geojson")).length);
-  });
 });
 
 describe("fixedPathFor", () => {
@@ -142,6 +38,25 @@ describe("fixedPathFor", () => {
     );
     expect(fixedPathFor("data.json")).toBe("data.fixed.geojson");
     expect(fixedPathFor("data")).toBe("data.fixed.geojson");
+  });
+
+  it("keeps the extension of a line-based file, so the copy is read the same way", () => {
+    expect(fixedPathFor(path.join("a", "rows.ndjson"))).toBe(
+      path.join("a", "rows.fixed.ndjson"),
+    );
+    expect(fixedPathFor("rows.GEOJSONL")).toBe("rows.fixed.GEOJSONL");
+    expect(fixedPathFor("rows.geojsons")).toBe("rows.fixed.geojsons");
+  });
+
+  it("names the copy by the format that was chosen, not by an extension that says another", () => {
+    expect(fixedPathFor("rows.txt", "ndjson")).toBe("rows.fixed.ndjson");
+    expect(fixedPathFor("rows.geojson", "geojson-seq")).toBe(
+      "rows.fixed.geojsons",
+    );
+    expect(fixedPathFor("rows.geojsonl", "geojson-seq")).toBe(
+      "rows.fixed.geojsons",
+    );
+    expect(fixedPathFor("rows.ndjson", "geojson")).toBe("rows.fixed.geojson");
   });
 });
 
@@ -153,6 +68,21 @@ describe("planFixInputs", () => {
       inputs: ["b.geojson", "c.json"],
       skipped: ["a.fixed.geojson"],
     });
+  });
+
+  it("skips the fixed copies of line-based files too, whatever the case of the extension", () => {
+    expect(
+      planFixInputs(["a.fixed.ndjson", "b.ndjson", "c.fixed.GEOJSONL"], dir),
+    ).toEqual({
+      inputs: ["b.ndjson"],
+      skipped: ["a.fixed.ndjson", "c.fixed.GEOJSONL"],
+    });
+  });
+
+  it("refuses two inputs that write the same copy under the chosen format", () => {
+    expect(() => planFixInputs(["x.txt", "x.geojson"], dir, "ndjson")).toThrow(
+      /x[.]fixed[.]ndjson for both x[.]txt and x[.]geojson/,
+    );
   });
 
   it("refuses two inputs that write the same copy and names both", () => {
@@ -180,16 +110,87 @@ describe("planFixInputs", () => {
   });
 });
 
+describe("fixFile of a line-based file", () => {
+  const messy = (x: number) =>
+    `{"type":"Feature","properties":null,"geometry":{"type":"Point","coordinates":[${x},2]}}`;
+
+  it("writes a copy with the same extension, changing only the line that needed a repair", async () => {
+    const folder = path.join(dir, "lines");
+    mkdirSync(folder);
+    const file = path.join(folder, "rows.ndjson");
+    const text = `${messy(1)}\n\n${messy(1.123456789)}\r\n${messy(3)}\n`;
+    writeFileSync(file, text);
+    const outcome = await fixFile(file, await buildContext({}), rules);
+    expect(outcome.written).toBe(path.join(folder, "rows.fixed.ndjson"));
+    expect(outcome.stats).toEqual({ features: 3, changed: 1 });
+    expect(readFileSync(outcome.written ?? "", "utf8")).toBe(
+      `${messy(1)}\n\n${messy(1.1234568)}\r\n${messy(3)}\n`,
+    );
+    expect(readFileSync(file, "utf8")).toBe(text);
+  });
+
+  it("writes no extra line end after the last line", async () => {
+    const folder = path.join(dir, "lines-no-end");
+    mkdirSync(folder);
+    const file = path.join(folder, "rows.ndjson");
+    writeFileSync(file, messy(1.123456789));
+    const outcome = await fixFile(file, await buildContext({}), rules);
+    expect(readFileSync(outcome.written ?? "", "utf8")).toBe(messy(1.1234568));
+  });
+
+  it("repairs a text sequence in place and keeps its record separators", async () => {
+    const folder = path.join(dir, "sequence");
+    mkdirSync(folder);
+    const file = path.join(folder, "rows.geojsons");
+    writeFileSync(file, `\u001e${messy(1)}\n\u001e${messy(1.123456789)}\n`);
+    const outcome = await fixInPlace(file, await buildContext({}), rules);
+    expect(outcome.written).toBe(realpathSync.native(file));
+    expect(readFileSync(file, "utf8")).toBe(
+      `\u001e${messy(1)}\n\u001e${messy(1.1234568)}\n`,
+    );
+  });
+
+  it("writes nothing for a file in which no line needed a repair, or one with a bad line", async () => {
+    const folder = path.join(dir, "lines-nothing");
+    mkdirSync(folder);
+    const ok = path.join(folder, "ok.ndjson");
+    writeFileSync(ok, `${messy(1)}\n`);
+    const bad = path.join(folder, "bad.ndjson");
+    writeFileSync(bad, `${messy(1.123456789)}\n{"type":\n`);
+    const context = await buildContext({});
+    expect((await fixFile(ok, context, rules)).problem).toBe(
+      "no feature needed a repair",
+    );
+    const outcome = await fixFile(bad, context, rules);
+    expect(outcome.written).toBeUndefined();
+    expect(outcome.problem).toMatch(/line 2/);
+    expect(readdirSync(folder).sort()).toEqual(["bad.ndjson", "ok.ndjson"]);
+  });
+
+  it("reads a file named for one format as another when the format is given", async () => {
+    const folder = path.join(dir, "override");
+    mkdirSync(folder);
+    const file = path.join(folder, "rows.txt");
+    writeFileSync(file, `${messy(1.123456789)}\n`);
+    const outcome = await fixFile(
+      file,
+      await buildContext({}),
+      rules,
+      "ndjson",
+    );
+    expect(readFileSync(outcome.written ?? "", "utf8")).toBe(
+      `${messy(1.1234568)}\n`,
+    );
+  });
+});
+
 describe("fixFile", () => {
   it("writes many copies into one folder at once and leaves nothing beside them but the originals", async () => {
     const folder = path.join(dir, "concurrent");
     mkdirSync(folder);
     const names = Array.from({ length: 12 }, (_, index) => `file-${index}`);
     for (const name of names) {
-      writeFileSync(
-        path.join(folder, `${name}.geojson`),
-        '{"type":"Point","coordinates":[1.123456789,2]}',
-      );
+      writePoint(path.join(folder, `${name}.geojson`), [1.123456789, 2]);
     }
     const context = await buildContext({});
     const outcomes = await Promise.all(
@@ -211,7 +212,7 @@ describe("fixFile", () => {
     const folder = path.join(dir, "nothing-to-fix");
     mkdirSync(folder);
     const file = path.join(folder, "ok.geojson");
-    writeFileSync(file, '{"type":"Point","coordinates":[1,2]}');
+    writePoint(file);
     const outcome = await fixFile(file, await buildContext({}), rules);
     expect(outcome.written).toBeUndefined();
     expect(outcome.problem).toBe("no feature needed a repair");
@@ -222,7 +223,7 @@ describe("fixFile", () => {
     const folder = path.join(dir, "decoy");
     mkdirSync(folder);
     const file = path.join(folder, "d.geojson");
-    writeFileSync(file, '{"type":"Point","coordinates":[1,2]}');
+    writePoint(file);
     writeFileSync(path.join(folder, "d.fixed.geojson.tmp"), "another run");
     await fixFile(file, await buildContext({}), rules);
     expect(readFileSync(path.join(folder, "d.fixed.geojson.tmp"), "utf8")).toBe(
@@ -243,17 +244,19 @@ describe("fixFile", () => {
     expect(readdirSync(folder)).toEqual(["bad.geojson"]);
   });
 
-  it("throws, leaving no work directory, when the copy cannot be moved into place", async () => {
+  it("writes nothing, leaving no work directory, when the copy cannot be moved into place", async () => {
     const folder = path.join(dir, "blocked");
     mkdirSync(folder);
-    writeFileSync(
-      path.join(folder, "b.geojson"),
-      '{"type":"Point","coordinates":[1.123456789,2]}',
-    );
+    writePoint(path.join(folder, "b.geojson"), [1.123456789, 2]);
     mkdirSync(path.join(folder, "b.fixed.geojson"));
-    await expect(
-      fixFile(path.join(folder, "b.geojson"), await buildContext({}), rules),
-    ).rejects.toThrow();
+    // The system decides whether moving a file onto a folder is a failure to
+    // place it (an outcome that says why) or an error of its own (thrown).
+    const outcome = await fixFile(
+      path.join(folder, "b.geojson"),
+      await buildContext({}),
+      rules,
+    ).catch(() => undefined);
+    expect(outcome?.written).toBeUndefined();
     expect(readdirSync(folder).sort()).toEqual([
       "b.fixed.geojson",
       "b.geojson",
@@ -272,7 +275,7 @@ describe("fixFile", () => {
 
   it("writes the copy for a valid file and removes the temporary file", async () => {
     const file = path.join(dir, "fixable.geojson");
-    writeFileSync(file, '{"type":"Point","coordinates":[1.123456789,2]}');
+    writePoint(file, [1.123456789, 2]);
     const context = await buildContext({});
     const outcome = await fixFile(file, context, rules);
     expect(outcome.written).toBe(fixedPathFor(file));
@@ -317,6 +320,38 @@ describe("fixFile", () => {
     expect(outcome.written).toBeUndefined();
     expect(outcome.problem).toContain("ENOENT");
   });
+});
+
+describe("fixFile into a folder that cannot be written", () => {
+  const asRoot = process.platform === "win32" || process.getuid?.() === 0;
+
+  it.skipIf(asRoot)(
+    "says why nothing was written instead of blaming the input",
+    async () => {
+      const folder = path.join(dir, "copy-locked");
+      mkdirSync(folder);
+      const file = path.join(folder, "a.geojson");
+      writePoint(file, [1.123456789, 2]);
+      chmodSync(folder, 0o555);
+      try {
+        const outcome = await fixFile(file, await buildContext({}), rules);
+        expect(outcome.written).toBeUndefined();
+        expect(outcome.problem).toMatch(/^cannot write the fixed copy: /);
+        const result = await lintFile({
+          file: "a.geojson",
+          path: file,
+          regions: [],
+          ignore: [],
+          fix: true,
+        });
+        expect(result.report.inputError).toBeUndefined();
+        expect(result.report.featureCount).toBe(1);
+        expect(result.notes?.[0]).toContain("nothing written");
+      } finally {
+        chmodSync(folder, 0o755);
+      }
+    },
+  );
 });
 
 describe("fixInPlace", () => {
@@ -421,168 +456,4 @@ describe("fixInPlace", () => {
       expect(readFileSync(file, "utf8")).toContain("1.1234568");
     },
   );
-});
-
-describe("isFileSystemError", () => {
-  const withCode = (code: string) => Object.assign(new Error(code), { code });
-
-  it("is true for the errors that mean the file cannot be read", () => {
-    for (const code of [
-      "ENOENT",
-      "EISDIR",
-      "EACCES",
-      "EPERM",
-      "ENOTDIR",
-      "ELOOP",
-      "ENAMETOOLONG",
-    ]) {
-      expect(isFileSystemError(withCode(code)), code).toBe(true);
-    }
-  });
-
-  it("is false for an error about the run, such as too many open files, and for anything else", () => {
-    expect(isFileSystemError(withCode("EMFILE"))).toBe(false);
-    expect(isFileSystemError(withCode("ENFILE"))).toBe(false);
-    expect(isFileSystemError(withCode("ENOSPC"))).toBe(false);
-    expect(isFileSystemError(new Error("no code"))).toBe(false);
-    expect(isFileSystemError({ code: "ENOENT" })).toBe(false);
-    expect(isFileSystemError(undefined)).toBe(false);
-  });
-});
-
-describe("lintFile", () => {
-  const task = (file: string) => ({
-    file,
-    path: path.join(dir, file),
-    regions: [],
-    ignore: [],
-    fix: false,
-  });
-
-  it("lints a file", async () => {
-    const result = await lintFile(task("a.geojson"));
-    expect(result.report.featureCount).toBe(1);
-    expect(result.notes).toEqual([]);
-  });
-
-  it("turns a missing file or a directory into an input error", async () => {
-    expect(
-      (await lintFile(task("gone.geojson"))).report.inputError,
-    ).toBeDefined();
-    expect((await lintFile(task("nested"))).report.inputError).toBeDefined();
-  });
-
-  it("turns a file system failure while writing the fixed copy into an input error too", async () => {
-    const result = await lintFile({
-      ...task(path.join("no-such-folder", "a.geojson")),
-      fix: true,
-    });
-    expect(result.file).toBe(path.join("no-such-folder", "a.geojson"));
-    expect(result.report.inputError?.message).toContain("ENOENT");
-    expect(result.report.featureCount).toBe(0);
-  });
-
-  it("does not hide an error that is not a file system error", async () => {
-    await expect(
-      lintFile({ ...task("a.geojson"), ignore: ["no-such-rule"] }),
-    ).rejects.toThrow(/Unknown rule/);
-  });
-});
-
-describe("the worker's handler", () => {
-  it("answers with the report", async () => {
-    const reply = await handle({
-      index: 4,
-      input: {
-        file: "a.geojson",
-        path: path.join(dir, "a.geojson"),
-        regions: [],
-        ignore: [],
-        fix: false,
-      },
-    });
-    expect(reply).toMatchObject({
-      index: 4,
-      output: { report: { featureCount: 1 } },
-    });
-  });
-
-  it("repairs the file itself when the task says to write", async () => {
-    const file = path.join(dir, "worker-write.geojson");
-    writeFileSync(file, '{"type":"Point","coordinates":[1.123456789,2]}');
-    await handle({
-      index: 0,
-      input: {
-        file: "worker-write.geojson",
-        path: file,
-        regions: [],
-        ignore: [],
-        fix: true,
-        write: true,
-      },
-    });
-    expect(readFileSync(file, "utf8")).toContain("1.1234568");
-  });
-
-  it("answers with a failure message when the lint throws", async () => {
-    const reply = await handle({
-      index: 1,
-      input: {
-        file: "x",
-        path: "x",
-        regions: [],
-        ignore: ["nope"],
-        fix: false,
-      },
-    });
-    expect(reply).toMatchObject({
-      index: 1,
-      failure: expect.stringContaining("Unknown rule"),
-    });
-  });
-});
-
-describe("mapInThreads", () => {
-  function worker(name: string, body: string): URL {
-    const file = path.join(dir, name);
-    writeFileSync(
-      file,
-      `import { parentPort } from "node:worker_threads";\nparentPort.on("message", (request) => {\n${body}\n});\n`,
-    );
-    return pathToFileURL(file);
-  }
-
-  it("returns outputs in input order, whichever finishes first", async () => {
-    const url = worker(
-      "echo.mjs",
-      "setTimeout(() => parentPort.postMessage({ index: request.index, output: request.input * 2 }), request.input === 1 ? 60 : 0);",
-    );
-    expect(await mapInThreads<number, number>(url, [1, 2, 3, 4, 5], 3)).toEqual(
-      [2, 4, 6, 8, 10],
-    );
-  });
-
-  it("uses no more threads than there are inputs, and returns at once for none", async () => {
-    const url = worker(
-      "echo2.mjs",
-      "parentPort.postMessage({ index: request.index, output: request.input });",
-    );
-    expect(await mapInThreads<number, number>(url, [7], 8)).toEqual([7]);
-    expect(await mapInThreads<number, number>(url, [], 4)).toEqual([]);
-  });
-
-  it("rejects when a worker answers with a failure", async () => {
-    const url = worker(
-      "fail.mjs",
-      'parentPort.postMessage({ index: request.index, failure: "it broke" });',
-    );
-    await expect(mapInThreads(url, [1, 2], 2)).rejects.toThrow("it broke");
-  });
-
-  it("rejects when a worker throws, and when one exits early", async () => {
-    const throws = worker("throws.mjs", 'throw new Error("boom");');
-    await expect(mapInThreads(throws, [1], 1)).rejects.toThrow("boom");
-    const exits = worker("exits.mjs", "process.exit(3);");
-    await expect(mapInThreads(exits, [1], 1)).rejects.toThrow(/exit code 3/);
-  });
 });

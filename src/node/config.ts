@@ -9,7 +9,7 @@ import {
   resolveFileOptions,
 } from "../engine/config.js";
 import { LintUsageError } from "../engine/lint.js";
-import { isFileSystemError } from "./lintFile.js";
+import { isFileSystemError } from "./fileSystemErrors.js";
 
 /** The name the command looks for, in the working directory and each folder above it. */
 export const CONFIG_FILE = "geolint.config.json";

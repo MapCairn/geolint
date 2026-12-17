@@ -33,8 +33,9 @@ To build it from a clone instead, see "Developing".
 ```bash
 geolint <file|glob|-> [...]
 geolint data.geojson
+geolint features.ndjson               # one feature on each line
 geolint "data/**/*.geojson" --format sarif > geolint.sarif
-geolint data/                         # every .geojson file under data/
+geolint data/                         # every GeoJSON and line-based file under data/
 cat data.geojson | geolint -
 geolint --region ZA --region LS districts.geojson
 geolint --fix data.geojson            # writes data.fixed.geojson, leaves data.geojson alone
@@ -43,22 +44,25 @@ geolint --fail-on error data/         # warnings do not fail the run
 geolint --rules
 ```
 
-| Option                  | What it does                                                                                                                          |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `--format <f>`          | `text` (the default), `json`, `sarif` or `github` (workflow annotations)                                                              |
-| `--region <code>`       | An ISO 3166-1 alpha-2 country the data should be in, such as `ZA`. Repeat it for several                                              |
-| `--ignore <rule-id>`    | Leave a rule out. Repeat it for several                                                                                               |
-| `--fail-on <s>`         | `warning` (the default) or `error`: the lowest severity that gives a failing exit code                                                |
-| `--config <file>`       | Read this configuration file instead of looking for `geolint.config.json`                                                             |
-| `--no-config`           | Read no configuration file                                                                                                            |
-| `--color`, `--no-color` | Colour the severity in text output. The default is colour on a terminal, off in a pipe, and `NO_COLOR` and `FORCE_COLOR` are honoured |
-| `--fix`                 | Write `<name>.fixed.geojson` with the safe repairs applied. The original is never changed (see `--write`)                             |
-| `--write`               | Apply the safe repairs to the file itself. Implies `--fix`                                                                            |
-| `--jobs <n>`            | Lint files in `n` worker threads. The output is the same for any `n`                                                                  |
-| `--rules`               | List the rules and exit. With `--format json`, print them as JSON                                                                     |
-| `--version`, `-v`       | Print the version                                                                                                                     |
+| Option                  | What it does                                                                                                                                                    |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--format <f>`          | `text` (the default), `json`, `sarif` or `github` (workflow annotations)                                                                                        |
+| `--input-format <f>`    | `geojson`, `ndjson` or `geojson-seq`: how to read the input, whatever the file is called. The default is by extension (see below)                               |
+| `--region <code>`       | An ISO 3166-1 alpha-2 country the data should be in, such as `ZA`. Repeat it for several                                                                        |
+| `--ignore <rule-id>`    | Leave a rule out. Repeat it for several                                                                                                                         |
+| `--fail-on <s>`         | `warning` (the default) or `error`: the lowest severity that gives a failing exit code                                                                          |
+| `--config <file>`       | Read this configuration file instead of looking for `geolint.config.json`                                                                                       |
+| `--no-config`           | Read no configuration file                                                                                                                                      |
+| `--color`, `--no-color` | Colour the severity in text output. The default is colour on a terminal, off in a pipe, and `NO_COLOR` and `FORCE_COLOR` are honoured                           |
+| `--fix`                 | Write `<name>.fixed.geojson` (or `<name>.fixed.<extension>` for a line-based file) with the safe repairs applied. The original is never changed (see `--write`) |
+| `--write`               | Apply the safe repairs to the file itself. Implies `--fix`                                                                                                      |
+| `--jobs <n>`            | Lint files in `n` worker threads. The output is the same for any `n`                                                                                            |
+| `--rules`               | List the rules and exit. With `--format json`, print them as JSON                                                                                               |
+| `--version`, `-v`       | Print the version                                                                                                                                               |
 
-An input is a file, a glob, a directory or `-`. A directory stands for every `.geojson` file under it, in name order, leaving out `node_modules`, folders that start with a dot and the `.fixed.geojson` copies that `--fix` writes. Other extensions are not guessed: a folder holds `package.json` and other files that are not GeoJSON, so name a `.json` file or use a glob.
+An input is a file, a glob, a directory or `-`. A directory stands for every `.geojson`, `.ndjson`, `.geojsonl` and `.geojsons` file under it (extensions compared in lower case), in name order, leaving out `node_modules`, folders that start with a dot and the `.fixed.geojson` copies that `--fix` writes. Other extensions are not guessed: a folder holds `package.json` and other files that are not GeoJSON, so name a `.json` file or use a glob.
+
+The extension chooses how a file is read: `.ndjson` and `.geojsonl` are newline-delimited GeoJSON (one value, usually a Feature, on each line), `.geojsons` is a GeoJSON text sequence (RFC 8142: each record starts with a record separator, U+001E, and may run over several lines), and anything else is a GeoJSON document. Standard input is a GeoJSON document unless `--input-format` says otherwise, and `--input-format` overrides the extension for every input of the run. Blank lines are skipped. A line that is not a Feature (a bare geometry, say) is reported by `structure`. Findings use the pointers of the equivalent FeatureCollection, so `/features/1/...` is the second value, not the second line, and every rule works unchanged. A line that is not JSON ends the read of that file with an input error that names the line (exit code 3). `--fix` and `--write` repair these formats too, line by line (see below).
 
 Exit codes: `0` clean, `1` warnings only, `2` errors, `3` an input that could not be read or is not valid JSON, or a request the command could not understand (an unknown option, rule or region), or an unexpected failure (one line on standard error: `geolint: unexpected error: ...`). Findings of `info` severity never change the code, and with `--fail-on error` neither do warnings. A rule's severity can be changed in the configuration file, and the code follows.
 
@@ -68,11 +72,13 @@ A finding names the file, the line and column, the severity, the rule, how sure 
 parcels.geojson:4817:21: error self-intersection (high confidence) /features/12/geometry/coordinates/0 Ring crosses itself at 18.4, -33.9.
 ```
 
-The line and column (columns count characters, from 1) are found in a second streaming pass over only the files that have findings, so a clean file is read once and no line table is built. Standard input has no position, because it cannot be read twice; its findings keep the pointer. A finding about something missing is placed at the nearest value that exists. Only `\n` ends a line, so a file that uses lone `\r` breaks reports line 1. When a member name is repeated, the position is that of the first one, although `JSON.parse` (and so the rules) keep the last value. The library's `lintText` and `lintBytes` return findings with no `line` or `column`; only the command adds them. A JSON pointer works with `jq` (`jq '.features[12]' parcels.geojson`).
+The line and column (columns count characters, from 1) are found in a second streaming pass over only the files that have findings, so a clean file is read once and no line table is built. Standard input has no position, because it cannot be read twice; its findings keep the pointer, except in a newline-delimited input or a text sequence, whose reader places each finding as it reads (see below). A finding about something missing is placed at the nearest value that exists. Only `\n` ends a line, so a file that uses lone `\r` breaks reports line 1. When a member name is repeated, the position is that of the first one, although `JSON.parse` (and so the rules) keep the last value. The library's `lintText` and `lintBytes` return findings with no `line` or `column` for GeoJSON; only the command adds them. With `ndjsonReader` or `geoJsonSequenceReader` as the `reader` option they carry the line and column of the value each finding is about, found as it reads (a finding about something missing is placed at the nearest value that exists, as for a document), so a finding points at the value inside its line or record. A JSON pointer works with `jq` (`jq '.features[12]' parcels.geojson`).
 
 ### Fixing
 
 `--fix` repairs what has one right answer: it closes an open ring, removes repeated consecutive vertices, rounds coordinates to seven decimals and turns rings the right way round. It writes `<name>.fixed.geojson` beside the input and then lints that copy, so what you see is what is left to repair by hand. It applies the fixes in a fixed order until nothing changes, because one fix can create work for another. It never fixes a guess (a swap, a projection, a country mismatch). If the input is not valid JSON, or no feature needed a repair, nothing is written (and a note says so), and an older `.fixed.geojson` is left as it was. A file named twice, however its path is written, is read once.
+
+For a newline-delimited file or a text sequence the copy keeps the extension (`rows.ndjson` gives `rows.fixed.ndjson`) and is repaired record by record: a line or record that needed nothing, the blank lines, the line ends, the indentation and a byte order mark are copied as they were, so a file with nothing to repair is not rewritten, and a record that changed is written as one line of compact JSON in the place of the old one. A line that is not JSON, or text before the first record separator, writes nothing. When `--input-format` chooses a format that the file's extension does not name, the copy gets the extension of that format (`rows.txt` read as `ndjson` gives `rows.fixed.ndjson`), so it is read the same way again.
 
 `--write` does the same repairs but replaces the input file with the result and writes no copy; the report that follows is of the repaired file. The new text is written beside the file and moved into place only when the whole input was read, so a file that is cut short, is not valid JSON, or needed no repair is not touched. A file that is read-only, that changed while it was being repaired, or whose folder cannot be written is left as it was, with a note that says why. A symbolic link is written through, so the link stays and the file it points to changes, and the file keeps its permissions (on Windows, only the read-only attribute). The file is replaced, not rewritten, so a hard link to it keeps the old text, and owner, group and access lists are not carried over. Two names for one file (a link and its target) are not noticed: name each file once. Under `--write` a name ending `.fixed.geojson` is an ordinary input. Nothing keeps the old text, so use it on files that are in version control or backed up. Neither option reads standard input.
 
@@ -130,7 +136,7 @@ for (const finding of report.findings) {
 
 `lintBytes` takes an async iterable of `Uint8Array` and streams it, so it works on a `fetch` body or a file. `formatText`, `formatJson`, `formatSarif` and `formatGithub` turn reports into one string of output, and `textReportPieces`, `jsonReportPieces`, `sarifReportPieces` and `githubReportPieces` give the same bytes as an iterable of pieces of about 64 KB, produced one at a time, which the command uses and which a report of more findings than a string can hold (about 580,000 in SARIF) needs (the command waits for standard output to drain between pieces), `fixBytes` streams a fixed copy of a document, `rules` lists the rules, and `parseConfig` checks a configuration object, `loadConfig` (in `@mapcairn/geolint/node`) reads one from a file, and `LintOptions.severity` gives a rule's findings a severity. The Node helpers (reading files, expanding globs, linting a file, writing a fixed copy beside a file, worker threads) are in `@mapcairn/geolint/node`; the command itself is the `geolint` bin.
 
-A rule is a pure function `(feature, context) => Finding[]`, one file in `src/engine/rules` and one line in the registry. A `Reader` turns bytes into features and the document's own members, so another format (NDJSON, TopoJSON) can be added without touching a rule; only GeoJSON is implemented.
+A rule is a pure function `(feature, context) => Finding[]`, one file in `src/engine/rules` and one line in the registry. A `Reader` turns bytes into features and the document's own members, so another format can be added without touching a rule. Three are implemented: GeoJSON (`geoJsonReader`), newline-delimited GeoJSON (`ndjsonReader`) and GeoJSON text sequences (`geoJsonSequenceReader`); TopoJSON is not.
 
 ## Rules
 
@@ -186,12 +192,12 @@ Read this before you trust the heuristic rules.
 - **A syntax error reports the input error alone.** The checks on the document as a whole are not run when the input could not be read to its end; the features read before the error are still checked.
 - **Some invalid polygons are not reported:** a hole identical to its exterior, a hole that encloses its exterior, one hole inside another, a hole that shares a segment with the exterior, and (as above) a hole wholly outside it.
 - **`--fix` does not round a feature that rounding would damage.** Rounding to seven decimals can make a feature smaller than a metre cross itself or collapse onto repeated vertices. When that leaves more problems than the other fixes do alone, the feature is repaired without rounding, and its `precision` finding stays. `winding-order` is not judged, and not fixed, for a ring with a step of more than 180 degrees of longitude (`antimeridian` reports it), because the planar test cannot tell which way such a ring goes round the globe.
-- **`--fix` re-serialises a feature that it changes through `JSON.parse` and `JSON.stringify`.** An integer larger than 2^53 (a 64-bit identifier written as a number) loses precision, a number too large for a double becomes `null`, and a repeated key keeps only its last value, but only in a feature that needed a repair. Identifiers written as strings are safe. A feature that needed nothing keeps its original text.
+- **`--fix` re-serialises a feature that it changes through `JSON.parse` and `JSON.stringify`.** An integer larger than 2^53 (a 64-bit identifier written as a number) loses precision, a number too large for a double becomes `null`, and a repeated key keeps only its last value, but only in a feature that needed a repair. Identifiers written as strings are safe. A feature that needed nothing keeps its original text, and so does a line or record of a line-based file.
 - **The Natural Earth Sudan outline crosses itself.** It is a known flaw in the source data. It does not harm the lookups (they use an even-odd rule), but linting that outline as a feature reports it.
 - **Positions need a file.** Findings from standard input carry JSON pointers only. A malformed file reports a byte offset.
 - **Memory follows the largest single feature and the findings,** not the file: features are read one at a time, but findings are kept until the end so that they can be sorted. A single polygon of a million vertices has to be parsed whole. A file with millions of findings holds them all, at about 170 to 200 bytes each (see "Performance"). The output is written a piece at a time, so its size is not limited by the length of a string. If writing fails partway (a closed pipe, which ends the command with exit code 3), the part already written stays on standard output, so a JSON or SARIF document may be cut short.
 - **`--fix` writes a re-serialised copy** (see above), as does `--write` over the original, and fixes only the rules marked fixable.
-- **One format only.** GeoJSON is the only reader. A feature collection must be in one file; there is no NDJSON reader yet, and an input that looks like it (a second value on a new line after the first) says so.
+- **The format is chosen by extension or `--input-format`, never from the content.** A newline-delimited file named `.geojson` fails with a message that says so (a second value on a new line), and a GeoJSON document named `.ndjson` fails at its first line with one input error and no findings. Only GeoJSON, newline-delimited GeoJSON and GeoJSON text sequences are read; TopoJSON is not, and a feature collection must be in one file. In the two line-based formats a column counts a text sequence's record separator as the first character of its line, and a record that `--fix` changes is rewritten as one line. Each line or record is parsed whole, so memory follows the longest one.
 - **A severity set in the configuration applies to every finding of the rule.** A rule that reports some findings as errors and others as warnings (`self-intersection`, for a touch) reports them all at the severity you chose; `off` removes the rule for the file.
 
 ## Performance
@@ -212,6 +218,34 @@ Machine: Apple M4, 10 logical processors, 16 GB memory, macOS (Darwin 27.2.0), N
 | FeatureCollection, 50 MB        | 50.0 MB  | 0.85 s | 59.1 MB/s | 173 MB      | 72,403   |
 | FeatureCollection, 500 MB       | 500.0 MB | 7.75 s | 64.5 MB/s | 246 MB      | 721,899  |
 | One polygon, 1,000,000 vertices | 22.7 MB  | 0.71 s | 31.9 MB/s | 713 MB      | 1        |
+
+Baseline for 1.2.0, recorded on 2026-12-17 (geolint 1.2.0, Node 24.22.3, pnpm 12.23.0, Apple M4 with 10 logical processors, 16 GB memory, macOS, Darwin 27.3.0, quiet machine, one run each). These figures are for comparing a later change on the same machine, not promises: they vary with the machine, the load and the Node version, so measure the unchanged code again before you say something moved.
+
+`pnpm run bench`:
+
+| Input                           | Size     | Time   | Speed     | Peak memory | Features | Findings |
+| ------------------------------- | -------- | ------ | --------- | ----------- | -------- | -------- |
+| FeatureCollection, 1 MB         | 1.0 MB   | 0.03 s | 37.9 MB/s | 85 MB       | 1,456    | 0        |
+| FeatureCollection, 50 MB        | 50.0 MB  | 0.73 s | 68.8 MB/s | 263 MB      | 72,403   | 0        |
+| FeatureCollection, 500 MB       | 500.0 MB | 6.97 s | 71.8 MB/s | 242 MB      | 721,899  | 0        |
+| One polygon, 1,000,000 vertices | 22.7 MB  | 0.74 s | 30.6 MB/s | 707 MB      | 1        | 1        |
+
+`pnpm run bench:rules` (1,456 features, 1 MB of JSON, one pass over all of them for each rule):
+
+| Rule                  | Mean per pass | Per feature | Runs   |
+| --------------------- | ------------- | ----------- | ------ |
+| structure             | 0.24 ms       | 0.16 µs     | 1,701  |
+| winding-order         | 1.20 ms       | 0.82 µs     | 335    |
+| unclosed-ring         | 0.78 ms       | 0.53 µs     | 523    |
+| self-intersection     | 1.35 ms       | 0.93 µs     | 296    |
+| duplicate-vertices    | 1.50 ms       | 1.03 µs     | 267    |
+| coordinate-order      | 1.16 ms       | 0.80 µs     | 345    |
+| projected-coords      | 1.09 ms       | 0.75 µs     | 368    |
+| deprecated-crs-member | 0.01 ms       | 0.01 µs     | 51,208 |
+| precision             | 1.26 ms       | 0.87 µs     | 320    |
+| antimeridian          | 1.22 ms       | 0.84 µs     | 328    |
+| empty-geometry        | 0.04 ms       | 0.02 µs     | 11,421 |
+| null-island           | 1.08 ms       | 0.74 µs     | 371    |
 
 The speed target is met (33 to 65 MB/s), the polygon target is met (0.71 s, 713 MB) and so is the memory target for a collection (173 MB at 50 MB, 246 MB at 500 MB). Without the flag the same collections peaked at 248 MB and 389 MB when measured before the self-intersection change, also under 400 MB. The collections had no findings, and the polygon has one (a winding order warning): memory grows with the number of findings, because all of them are kept until the end to be sorted, at about 200 bytes each ([#12](https://github.com/MapCairn/geolint/issues/12) measured it and decided not to stream them out of the engine). Profiling showed that `self-intersection` (the exact sweep line) is about 80 percent of the CPU time on a collection of small polygons; the sweep is tracked in [#3](https://github.com/MapCairn/geolint/issues/3). To measure again, run `pnpm run build` and then `pnpm run bench`, on a quiet machine, with `-- --skip-large` to leave out the 500 MB file.
 
@@ -256,7 +290,7 @@ cd geolint
 pnpm install --frozen-lockfile
 pnpm run build             # tsc, to dist/
 pnpm test
-pnpm run test:coverage     # the 95 percent floors
+pnpm run test:coverage     # the 100 percent floors
 pnpm run lint
 pnpm run smoke             # build, npm pack, install the tarball outside the repository, run it
 pnpm run pack:lint         # build, then publint and Are the Types Wrong? over the packed package
