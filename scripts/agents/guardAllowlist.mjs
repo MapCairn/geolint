@@ -941,8 +941,10 @@ function placeProblem(entry, walk) {
 }
 
 /**
- * Takes a leading `cd <folder> &&` off the command, for `test-reviewer`, and
- * moves the walk there. The folder must be inside a worktree.
+ * Takes a leading `cd <worktree> &&` off the command, for `test-reviewer`, and
+ * moves the walk there. The folder must be the root of a registered worktree,
+ * never a folder below it: a pull request controls those, and git or pnpm run
+ * there could pick up a nested repository or configuration it holds.
  *
  * @param {Lexeme[]} lexemes
  * @param {string} agent
@@ -969,15 +971,15 @@ function takeCd(lexemes, agent, walk) {
   if (agent !== TEST_REVIEWER) {
     return { reason: "cd <worktree> && is only for test-reviewer" };
   }
-  const place = resolvePath(
-    words[1] ?? "",
-    walk.cwd,
-    walk.context.platform,
-    true,
-  );
-  if (place === undefined || !isRegisteredWorktree(place, walk.context)) {
+  const target = words[1] ?? "";
+  const place = resolvePath(target, walk.cwd, walk.context.platform);
+  if (
+    place === undefined ||
+    !isWorktreeFolder(target, { walk }) ||
+    !isRegisteredWorktree(place, walk.context)
+  ) {
     return {
-      reason: `cd ${words[1]} is not a folder inside a worktree under .claude/worktrees/<name>/`,
+      reason: `cd ${target} is not the root of a worktree under .claude/worktrees/<name>`,
     };
   }
   walk.cwd = show(place);

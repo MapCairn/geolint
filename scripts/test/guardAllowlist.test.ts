@@ -143,11 +143,13 @@ const FOR_TEST_REVIEWER: [string, string][] = [
     ROOT,
   ],
   ["pnpm install --frozen-lockfile --ignore-scripts", WORKTREE],
-  [`cd ${WORKTREE}/src/engine && pnpm exec vitest run src/a.test.ts`, ROOT],
+  [`cd ${WORKTREE} && pnpm exec vitest run src/engine/a.test.ts`, ROOT],
   [
-    `cd ${WORKTREE}/src/engine && pnpm exec vitest run --coverage --coverage.include=src/a.ts --coverage.reporter=text`,
+    `cd ${WORKTREE} && pnpm exec vitest run --coverage --coverage.include=src/a.ts --coverage.reporter=text`,
     ROOT,
   ],
+  [`cd ${WORKTREE}/ && git status`, ROOT],
+  [`cd ${WORKTREE}/src/.. && git status`, ROOT],
   ["pnpm exec vitest run src/a.test.ts", `${WORKTREE}/src/engine`],
   [
     `cd ${WORKTREE} && git restore --source=${SHA} -- src/engine/src/a.ts`,
@@ -558,6 +560,26 @@ describe("what the allowlist refuses", () => {
       ROOT,
     ],
     ["cd with a variable", "cd $HOME && git status", ROOT],
+    [
+      "cd into a folder below a worktree",
+      `cd ${WORKTREE}/src && git status`,
+      ROOT,
+    ],
+    [
+      "cd into a folder below a worktree, by a relative path",
+      "cd .claude/worktrees/review-12/src/engine && pnpm exec vitest run a.test.ts",
+      ROOT,
+    ],
+    [
+      "cd into a folder below a worktree, from inside it",
+      "cd src && pnpm install --frozen-lockfile --ignore-scripts",
+      WORKTREE,
+    ],
+    [
+      "cd into a dot folder a pull request could hold",
+      `cd ${WORKTREE}/.hidden && git status`,
+      ROOT,
+    ],
     ["cd with no command", `cd ${WORKTREE}`, ROOT],
     ["cd with an option", `cd -P ${WORKTREE} && git status`, ROOT],
     ["two cd forms", `cd ${WORKTREE} && cd x && git status`, ROOT],
@@ -625,7 +647,7 @@ describe("what the allowlist refuses", () => {
         `cd ${tree} && git status`,
         `cd ${tree} && git restore -- a.ts`,
         `cd ${tree} && pnpm install --frozen-lockfile --ignore-scripts`,
-        `cd ${tree}/src/engine && pnpm exec vitest run src/a.test.ts`,
+        `cd ${tree} && pnpm exec vitest run src/a.test.ts`,
       ]) {
         expect(bash(command, "test-reviewer").allow, command).toBe(false);
       }
@@ -684,6 +706,30 @@ describe("what the allowlist refuses", () => {
         true,
       );
     });
+  });
+
+  it("refuses cd to a link that leads below a worktree root", () => {
+    const link = `${ROOT}/.claude/worktrees/link`;
+    const realpath = (p: string) =>
+      p.startsWith(link) ? `${WORKTREE}/src${p.slice(link.length)}` : p;
+    const run = (command: string) =>
+      decide(
+        {
+          tool_name: "Bash",
+          tool_input: { command },
+          cwd: ROOT,
+          agent_type: "test-reviewer",
+        },
+        {
+          projectDir: ROOT,
+          platform: "linux",
+          realpath,
+          tempDirs: [],
+          readText,
+        },
+      ).allow;
+    expect(run(`cd ${WORKTREE} && git status`)).toBe(true);
+    expect(run(`cd ${link} && git status`)).toBe(false);
   });
 
   it.each([
