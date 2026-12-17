@@ -84,6 +84,18 @@ describe("fixNdjson", () => {
     expect(stats).toEqual({ features: 3, changed: 1 });
   });
 
+  it.each([
+    ["a number", "5"],
+    ["a string", '"text"'],
+    ["null", "null"],
+    ["an array", "[1, 2]"],
+  ])("leaves a line that holds %s as it is", async (_name, record) => {
+    const text = `${record}\n${JSON.stringify(messy)}\n`;
+    const { output, stats } = await run(fixNdjson, text);
+    expect(output).toBe(`${record}\n${fixedMessy}\n`);
+    expect(stats).toEqual({ features: 2, changed: 1 });
+  });
+
   it("gives the same text however the input is cut into chunks", async () => {
     const text = `${SPACED}\n${JSON.stringify(messy)}\n${SPACED}`;
     const whole = await run(fixNdjson, text);
