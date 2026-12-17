@@ -22,6 +22,8 @@ export interface CandidateSystem {
   readonly inverse: (x: number, y: number) => LonLat;
   /** Why a pair of numbers could be in this system, written for the finding. */
   readonly describeRange: string;
+  /** True when the registry's axes are not easting then northing, so a converter may read the numbers the other way round. */
+  readonly unusualAxes?: true;
 }
 
 /** How far outside its area of use a result may fall and still count as a fit, in degrees. */
@@ -334,6 +336,7 @@ function loSystem(zone: LoZone): CandidateSystem {
     areaOfUse: zone.areaOfUse,
     inverse: (westing, southing) =>
       inverseTransverseMercator(projection, -westing, -southing),
+    unusualAxes: true,
     describeRange:
       "a westing within a degree or so of the zone's central meridian and a southing of about 2,400,000 to 3,900,000",
   };
