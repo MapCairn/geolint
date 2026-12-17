@@ -219,6 +219,34 @@ Machine: Apple M4, 10 logical processors, 16 GB memory, macOS (Darwin 27.2.0), N
 | FeatureCollection, 500 MB       | 500.0 MB | 7.75 s | 64.5 MB/s | 246 MB      | 721,899  |
 | One polygon, 1,000,000 vertices | 22.7 MB  | 0.71 s | 31.9 MB/s | 713 MB      | 1        |
 
+Baseline for 1.2.0, recorded on 2026-12-17 (geolint 1.2.0, Node 24.22.3, pnpm 12.23.0, Apple M4 with 10 logical processors, 16 GB memory, macOS, Darwin 27.3.0, quiet machine, one run each). These figures are for comparing a later change on the same machine, not promises: they vary with the machine, the load and the Node version, so measure the unchanged code again before you say something moved.
+
+`pnpm run bench`:
+
+| Input                           | Size     | Time   | Speed     | Peak memory | Features | Findings |
+| ------------------------------- | -------- | ------ | --------- | ----------- | -------- | -------- |
+| FeatureCollection, 1 MB         | 1.0 MB   | 0.03 s | 37.9 MB/s | 85 MB       | 1,456    | 0        |
+| FeatureCollection, 50 MB        | 50.0 MB  | 0.73 s | 68.8 MB/s | 263 MB      | 72,403   | 0        |
+| FeatureCollection, 500 MB       | 500.0 MB | 6.97 s | 71.8 MB/s | 242 MB      | 721,899  | 0        |
+| One polygon, 1,000,000 vertices | 22.7 MB  | 0.74 s | 30.6 MB/s | 707 MB      | 1        | 1        |
+
+`pnpm run bench:rules` (1,456 features, 1 MB of JSON, one pass over all of them for each rule):
+
+| Rule                  | Mean per pass | Per feature | Runs   |
+| --------------------- | ------------- | ----------- | ------ |
+| structure             | 0.24 ms       | 0.16 µs     | 1,701  |
+| winding-order         | 1.20 ms       | 0.82 µs     | 335    |
+| unclosed-ring         | 0.78 ms       | 0.53 µs     | 523    |
+| self-intersection     | 1.35 ms       | 0.93 µs     | 296    |
+| duplicate-vertices    | 1.50 ms       | 1.03 µs     | 267    |
+| coordinate-order      | 1.16 ms       | 0.80 µs     | 345    |
+| projected-coords      | 1.09 ms       | 0.75 µs     | 368    |
+| deprecated-crs-member | 0.01 ms       | 0.01 µs     | 51,208 |
+| precision             | 1.26 ms       | 0.87 µs     | 320    |
+| antimeridian          | 1.22 ms       | 0.84 µs     | 328    |
+| empty-geometry        | 0.04 ms       | 0.02 µs     | 11,421 |
+| null-island           | 1.08 ms       | 0.74 µs     | 371    |
+
 The speed target is met (33 to 65 MB/s), the polygon target is met (0.71 s, 713 MB) and so is the memory target for a collection (173 MB at 50 MB, 246 MB at 500 MB). Without the flag the same collections peaked at 248 MB and 389 MB when measured before the self-intersection change, also under 400 MB. The collections had no findings, and the polygon has one (a winding order warning): memory grows with the number of findings, because all of them are kept until the end to be sorted, at about 200 bytes each ([#12](https://github.com/MapCairn/geolint/issues/12) measured it and decided not to stream them out of the engine). Profiling showed that `self-intersection` (the exact sweep line) is about 80 percent of the CPU time on a collection of small polygons; the sweep is tracked in [#3](https://github.com/MapCairn/geolint/issues/3). To measure again, run `pnpm run build` and then `pnpm run bench`, on a quiet machine, with `-- --skip-large` to leave out the 500 MB file.
 
 What a finding costs: `node --expose-gc bench/findings.mjs [megabytes]` (after `pnpm run build`) generates a collection in which every polygon is wound the wrong way, lints it and prints the heap the report keeps alive and the size of the text, JSON and SARIF output. On a 20 MB input (28,983 findings, 2026-11-24, same machine) the report holds 5.8 MB, about 200 bytes for each finding, and the output is 7.1 MB as text, 8.8 MB as JSON and 26.8 MB as SARIF, about 250, 305 and 930 characters for each finding. Findings are therefore small to keep; building the output costs more, and a string is limited to 536,870,888 characters. On a 500 MB input of the same kind (721,898 findings) the report holds 122 MB, the text is 179 MB and the JSON 221 MB, and the SARIF, 669 MB, is more than a string can hold, so `formatSarif` fails with `RangeError: Invalid string length`. The command writes it a piece at a time ([#56](https://github.com/MapCairn/geolint/issues/56)): on this input, with the output sent to a file, it takes 9 s and peaks at 632 MB for SARIF, 648 MB for JSON and 705 MB for text (the figures include linting). The command waits for standard output to drain between pieces, so a pipe read slowly does not make it hold the output: on a 200 MB input of the same kind, SARIF to a pipe peaked at 397 MB, and at 393 MB when the reader started 25 s late, where it had peaked at 1,916 MB and 2,025 MB before ([#61](https://github.com/MapCairn/geolint/issues/61)). The text output used to run out of memory there, because it built each escaped string one character at a time ([#55](https://github.com/MapCairn/geolint/issues/55)).
