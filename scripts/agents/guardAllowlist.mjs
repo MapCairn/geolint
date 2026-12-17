@@ -8,8 +8,8 @@
  *
  * A command is read with a strict lexer, not as a shell would read it. It
  * accepts plain words, single-quoted text and double-quoted text with no `$`,
- * backtick, backslash or `!`, separated by spaces, and one `cd <folder> &&`
- * in front for `test-reviewer`. Anything else (`;`, `|`, `&`, a redirection,
+ * backtick, backslash or `!`, separated by spaces, and one `cd <worktree> &&`
+ * in front for `test-reviewer`, to the root of its worktree only. Anything else (`;`, `|`, `&`, a redirection,
  * a here-document, `$`, a backtick, a glob, a brace, `~`, `#`, a tab or a
  * newline, a character outside printable ASCII, empty quotes) is refused
  * before any word is matched, so the list never has to agree with bash or zsh
@@ -20,8 +20,8 @@
  * (anywhere, the project folder only, or inside a worktree under
  * `.claude/worktrees/<name>/` that git registered, see `isRegisteredWorktree`)
  * and whether only `test-reviewer` may run it.
- * An option that is not listed is refused, so a new option of git, gh, grep or
- * rg that runs a program is refused until someone adds it on purpose.
+ * An option that is not listed is refused, so a new option of git, gh or
+ * Vitest that runs a program is refused until someone adds it on purpose.
  *
  * To add a command, a reviewer reports the exact command it needed; the
  * maintainer decides whether it joins the list. See "Keeping reviewers
@@ -832,79 +832,6 @@ const ENTRIES = [
     check: checkVitest,
   },
   { words: ["node"], where: "anywhere", check: checkNode },
-  {
-    words: ["grep"],
-    where: "anywhere",
-    check: withOptions(
-      "grep",
-      {
-        bundle: "rRnilLcwxEFohHsvI",
-        values: {
-          "-e": isText,
-          "-m": isNumber,
-          "-A": isCount,
-          "-B": isCount,
-          "-C": isCount,
-          "--include": isText,
-          "--exclude": isText,
-          "--exclude-dir": isText,
-        },
-      },
-      ({ options, operands }) => {
-        const needed = options.has("-e") ? 1 : 2;
-        return operands.length >= needed
-          ? undefined
-          : "grep needs a pattern and at least one path, so it never waits on standard input";
-      },
-    ),
-  },
-  {
-    words: ["rg"],
-    where: "anywhere",
-    check: withOptions(
-      "rg",
-      {
-        bundle: "niSlcwFovuHN",
-        flags: [
-          "--hidden",
-          "--no-ignore",
-          "--files",
-          "--files-with-matches",
-          "--count",
-          "--line-number",
-          "--ignore-case",
-          "--smart-case",
-          "--fixed-strings",
-          "--word-regexp",
-          "--no-config",
-          "--no-heading",
-          "--with-filename",
-        ],
-        values: {
-          "-e": isText,
-          "--regexp": isText,
-          "-g": isText,
-          "--glob": isText,
-          "-t": isLetters,
-          "--type": isLetters,
-          "-m": isNumber,
-          "--max-count": isNumber,
-          "-A": isCount,
-          "-B": isCount,
-          "-C": isCount,
-        },
-      },
-      ({ options, operands }) => {
-        const pattern =
-          options.has("-e") || options.has("--regexp") || options.has("--files")
-            ? 0
-            : 1;
-        return operands.length >= pattern + 1
-          ? undefined
-          : "rg needs at least one path, so it never waits on standard input";
-      },
-    ),
-  },
 ];
 
 /**

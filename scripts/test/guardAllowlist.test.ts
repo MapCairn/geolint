@@ -121,10 +121,7 @@ const FOR_EVERY_REVIEWER = [
   "git ls-files scripts/agents",
   "git blame -L 10,20 scripts/agents/guardWrites.mjs",
   "git worktree list",
-  "grep -rn 'write guard' docs",
-  "grep -rn --include='*.md' -e guardWrites docs AGENTS.md",
-  "rg -n --hidden guardWrites scripts",
-  "rg -n -g '*.mjs' -e 'node -e' scripts",
+  "git log --grep='write guard' -- docs",
   "node scripts/agents/thread.mjs issue 561",
   "node scripts/agents/thread.mjs pr 12",
   "node ./scripts/agents/thread.mjs issue 561",
@@ -246,15 +243,15 @@ const REFUSED: [string, string[]][] = [
       'git log $"a"',
       "git log ’x’",
       "git log x y",
-      // Each of these passes grep's own checks, so only the strict reading refuses it.
-      'grep -rn "$HOME" docs',
-      'grep -rn "a`id`b" docs',
-      "grep -rn '' docs",
-      'grep -rn "" docs',
-      "grep -rn x =ls",
-      "grep -rn 'a''b' docs",
-      "grep -rn x docs~",
-      "grep -rn x 'docs'\"\"",
+      // Each of these passes git log's own checks, so only the strict reading refuses it.
+      'git log --grep "$HOME" -- docs',
+      'git log --grep "a`id`b" -- docs',
+      "git log --grep '' -- docs",
+      'git log --grep "" -- docs',
+      "git log --grep x -- =ls",
+      "git log --grep 'a''b' -- docs",
+      "git log --grep x -- docs~",
+      "git log --grep x -- 'docs'\"\"",
     ],
   ],
   [
@@ -484,8 +481,12 @@ const REFUSED: [string, string[]][] = [
     ],
   ],
   [
-    "grep and rg",
+    "grep and rg, which reviewers replace with the Grep tool",
     [
+      "grep -rn 'write guard' docs",
+      "grep -rn --include='*.md' -e guardWrites docs AGENTS.md",
+      "rg -n --hidden guardWrites scripts",
+      "rg -n -g '*.mjs' -e 'node -e' scripts",
       "grep x",
       "grep -r x",
       "grep -f x y",
@@ -753,9 +754,9 @@ describe("what the allowlist refuses", () => {
     "git log -U 3",
     "git log -n --output=x",
     "git log --author --output=x",
-    "grep -e -x docs",
+    "git log --grep -x",
     `gh pr view 12 ${REPO_OPTION} --json --web`,
-    "rg -g --pre=cat x .",
+    "git log --since --output=x",
   ])("refuses an option whose value is another option: %s", (command) => {
     expect(bash(command).allow).toBe(false);
   });
@@ -765,6 +766,8 @@ describe("what the allowlist refuses", () => {
     "git diff --unified=3",
     "git diff -U3",
     "git log -n 5 --author dev",
+    "git log --grep x -- docs ls docs",
+    "git log --grep 'a b' -- docs",
   ])("still takes %s", (command) => {
     expect(bash(command)).toEqual({ allow: true });
   });
