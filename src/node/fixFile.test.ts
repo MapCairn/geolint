@@ -39,6 +39,14 @@ describe("fixedPathFor", () => {
     expect(fixedPathFor("data.json")).toBe("data.fixed.geojson");
     expect(fixedPathFor("data")).toBe("data.fixed.geojson");
   });
+
+  it("keeps the extension of a line-based file, so the copy is read the same way", () => {
+    expect(fixedPathFor(path.join("a", "rows.ndjson"))).toBe(
+      path.join("a", "rows.fixed.ndjson"),
+    );
+    expect(fixedPathFor("rows.GEOJSONL")).toBe("rows.fixed.GEOJSONL");
+    expect(fixedPathFor("rows.geojsons")).toBe("rows.fixed.geojsons");
+  });
 });
 
 describe("planFixInputs", () => {
@@ -48,6 +56,15 @@ describe("planFixInputs", () => {
     ).toEqual({
       inputs: ["b.geojson", "c.json"],
       skipped: ["a.fixed.geojson"],
+    });
+  });
+
+  it("skips the fixed copies of line-based files too, whatever the case of the extension", () => {
+    expect(
+      planFixInputs(["a.fixed.ndjson", "b.ndjson", "c.fixed.GEOJSONL"], dir),
+    ).toEqual({
+      inputs: ["b.ndjson"],
+      skipped: ["a.fixed.ndjson", "c.fixed.GEOJSONL"],
     });
   });
 
@@ -73,6 +90,80 @@ describe("planFixInputs", () => {
     expect(() =>
       planFixInputs(["x.geojson", path.join(dir, "x.json")], dir),
     ).toThrow(/for both/);
+  });
+});
+
+describe("fixFile of a line-based file", () => {
+  const messy = (x: number) =>
+    `{"type":"Feature","properties":null,"geometry":{"type":"Point","coordinates":[${x},2]}}`;
+
+  it("writes a copy with the same extension, changing only the line that needed a repair", async () => {
+    const folder = path.join(dir, "lines");
+    mkdirSync(folder);
+    const file = path.join(folder, "rows.ndjson");
+    const text = `${messy(1)}\n\n${messy(1.123456789)}\r\n${messy(3)}\n`;
+    writeFileSync(file, text);
+    const outcome = await fixFile(file, await buildContext({}), rules);
+    expect(outcome.written).toBe(path.join(folder, "rows.fixed.ndjson"));
+    expect(outcome.stats).toEqual({ features: 3, changed: 1 });
+    expect(readFileSync(outcome.written ?? "", "utf8")).toBe(
+      `${messy(1)}\n\n${messy(1.1234568)}\r\n${messy(3)}\n`,
+    );
+    expect(readFileSync(file, "utf8")).toBe(text);
+  });
+
+  it("writes no extra line end after the last line", async () => {
+    const folder = path.join(dir, "lines-no-end");
+    mkdirSync(folder);
+    const file = path.join(folder, "rows.ndjson");
+    writeFileSync(file, messy(1.123456789));
+    const outcome = await fixFile(file, await buildContext({}), rules);
+    expect(readFileSync(outcome.written ?? "", "utf8")).toBe(messy(1.1234568));
+  });
+
+  it("repairs a text sequence in place and keeps its record separators", async () => {
+    const folder = path.join(dir, "sequence");
+    mkdirSync(folder);
+    const file = path.join(folder, "rows.geojsons");
+    writeFileSync(file, `\u001e${messy(1)}\n\u001e${messy(1.123456789)}\n`);
+    const outcome = await fixInPlace(file, await buildContext({}), rules);
+    expect(outcome.written).toBe(realpathSync(file));
+    expect(readFileSync(file, "utf8")).toBe(
+      `\u001e${messy(1)}\n\u001e${messy(1.1234568)}\n`,
+    );
+  });
+
+  it("writes nothing for a file in which no line needed a repair, or one with a bad line", async () => {
+    const folder = path.join(dir, "lines-nothing");
+    mkdirSync(folder);
+    const ok = path.join(folder, "ok.ndjson");
+    writeFileSync(ok, `${messy(1)}\n`);
+    const bad = path.join(folder, "bad.ndjson");
+    writeFileSync(bad, `${messy(1.123456789)}\n{"type":\n`);
+    const context = await buildContext({});
+    expect((await fixFile(ok, context, rules)).problem).toBe(
+      "no feature needed a repair",
+    );
+    const outcome = await fixFile(bad, context, rules);
+    expect(outcome.written).toBeUndefined();
+    expect(outcome.problem).toMatch(/line 2/);
+    expect(readdirSync(folder).sort()).toEqual(["bad.ndjson", "ok.ndjson"]);
+  });
+
+  it("reads a file named for one format as another when the format is given", async () => {
+    const folder = path.join(dir, "override");
+    mkdirSync(folder);
+    const file = path.join(folder, "rows.txt");
+    writeFileSync(file, `${messy(1.123456789)}\n`);
+    const outcome = await fixFile(
+      file,
+      await buildContext({}),
+      rules,
+      "ndjson",
+    );
+    expect(readFileSync(outcome.written ?? "", "utf8")).toBe(
+      `${messy(1.1234568)}\n`,
+    );
   });
 });
 

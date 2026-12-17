@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -142,17 +142,56 @@ describe("choosing how to read the input", () => {
     expect(result.out).toContain("name the file .ndjson or .geojsonl");
   });
 
-  it("does not repair newline-delimited input, and says so", async () => {
-    const result = await run([
-      "--no-color",
-      "--no-config",
-      "--fix",
-      "a.ndjson",
-    ]);
-    expect(result.err).toContain(
-      "a.ndjson: nothing written: --fix repairs GeoJSON documents, not ndjson.",
-    );
-    expect(existsSync(path.join(dir, "a.fixed.geojson"))).toBe(false);
-    expect(result.code).toBe(1);
+  describe("--fix and --write", () => {
+    it("write a repaired copy of a newline-delimited file, leave the original as it was, and lint the copy", async () => {
+      const result = await run([
+        "--no-color",
+        "--no-config",
+        "--fix",
+        "a.ndjson",
+      ]);
+      expect(result.err).toContain(
+        "a.ndjson: wrote a.fixed.ndjson (1 of 2 features changed)",
+      );
+      expect(readFileSync(path.join(dir, "a.ndjson"), "utf8")).toBe(LINES);
+      const copy = readFileSync(path.join(dir, "a.fixed.ndjson"), "utf8");
+      const [first, blank, third] = copy.split("\n");
+      expect([first, blank]).toEqual([JSON.stringify(point), ""]);
+      expect(third).not.toBe(JSON.stringify(clockwise));
+      expect(result.code).toBe(0);
+    });
+
+    it("then leave the copy out of a directory search", async () => {
+      const result = await run([
+        "--no-color",
+        "--no-config",
+        "--jobs",
+        "1",
+        ".",
+      ]);
+      expect(result.out).not.toContain("a.fixed.ndjson");
+      expect(result.out).toContain("a.ndjson");
+    });
+
+    it("repair a text sequence in place with --write", async () => {
+      const file = path.join(dir, "write.geojsons");
+      const original = `${RS}${JSON.stringify(point)}\n${RS}${JSON.stringify(clockwise, null, 1)}\n`;
+      writeFileSync(file, original);
+      const result = await run([
+        "--no-color",
+        "--no-config",
+        "--write",
+        "write.geojsons",
+      ]);
+      expect(result.code).toBe(0);
+      const text = readFileSync(file, "utf8");
+      expect(text).not.toBe(original);
+      expect(text.startsWith(`${RS}${JSON.stringify(point)}\n${RS}`)).toBe(
+        true,
+      );
+      expect(
+        (await run(["--no-color", "--no-config", "write.geojsons"])).out,
+      ).not.toContain("winding-order");
+    });
   });
 });

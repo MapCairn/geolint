@@ -100,10 +100,11 @@ async function applyFix(
   task: FileTask,
   mode: FixMode,
   rules: readonly Rule[],
+  format: InputFormat,
 ): Promise<Applied> {
   const context = await buildContext({});
   const repair = mode === "in-place" ? fixInPlace : fixFile;
-  const outcome = await repair(task.path, context, rules);
+  const outcome = await repair(task.path, context, rules, format);
   if (outcome.written === undefined) {
     return {
       target: task.path,
@@ -120,8 +121,7 @@ async function applyFix(
 }
 
 /**
- * Repairs the file when the task asks for it and the input is GeoJSON, which
- * is all `--fix` repairs. Anything else is linted as it is, with a note.
+ * Repairs the file when the task asks for it. Anything else is linted as it is.
  */
 async function repairIfAsked(
   task: FileTask,
@@ -129,17 +129,9 @@ async function repairIfAsked(
   rules: readonly Rule[],
 ): Promise<Applied | undefined> {
   const mode = fixModeOf(task);
-  if (mode === undefined) {
-    return undefined;
-  }
-  if (inputFormat !== "geojson") {
-    return {
-      target: task.path,
-      shown: task.file,
-      note: `${task.file}: nothing written: --fix repairs GeoJSON documents, not ${inputFormat}.`,
-    };
-  }
-  return applyFix(task, mode, rules);
+  return mode === undefined
+    ? undefined
+    : applyFix(task, mode, rules, inputFormat);
 }
 
 /**

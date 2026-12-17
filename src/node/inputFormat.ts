@@ -43,3 +43,14 @@ export function isReadableByExtension(file: string): boolean {
   const extension = path.extname(file).toLowerCase();
   return extension === GEOJSON_EXTENSION || extension in FORMAT_BY_EXTENSION;
 }
+
+/** The part of a name, before the extension, that marks a copy `--fix` wrote. */
+export const FIXED_MARK = ".fixed";
+
+/** Whether the file is a copy that `--fix` wrote: `<name>.fixed.<extension of a format geolint reads>`. */
+export function isFixedCopy(file: string): boolean {
+  return (
+    isReadableByExtension(file) &&
+    path.parse(file).name.toLowerCase().endsWith(FIXED_MARK)
+  );
+}

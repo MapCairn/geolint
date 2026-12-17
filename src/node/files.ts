@@ -3,7 +3,7 @@
 import { createReadStream } from "node:fs";
 import { glob, stat } from "node:fs/promises";
 import path from "node:path";
-import { isReadableByExtension } from "./inputFormat.js";
+import { isFixedCopy, isReadableByExtension } from "./inputFormat.js";
 
 /** The name that stands for standard input in the list of inputs. */
 export const STDIN = "-";
@@ -17,8 +17,6 @@ const CHUNK_BYTES = 1024 * 1024;
 /** What a directory input is searched for, and the folders it never enters. */
 const DIRECTORY_GLOB = "**/*";
 const SKIPPED_FOLDER = "node_modules";
-/** The ending of a copy that `--fix` wrote: a directory input leaves such files out. */
-export const FIXED_SUFFIX = ".fixed.geojson";
 
 /** Thrown when an input argument matches nothing. */
 export class NoMatchError extends Error {
@@ -54,7 +52,7 @@ function inSkippedFolder(match: string): boolean {
  * The files under a directory whose extension names a format geolint reads
  * (`.geojson`, `.ndjson`, `.geojsonl` and `.geojsons`), as paths written from the directory
  * argument, sorted by name. `node_modules`, folders that start with a dot and
- * fixed copies are left out.
+ * copies that `--fix` wrote are left out.
  */
 async function directoryFiles(
   directory: string,
@@ -65,7 +63,7 @@ async function directoryFiles(
     cwd: path.resolve(cwd, directory),
     exclude: inSkippedFolder,
   })) {
-    if (isReadableByExtension(match) && !match.endsWith(FIXED_SUFFIX)) {
+    if (isReadableByExtension(match) && !isFixedCopy(match)) {
       matches.push(path.join(directory, match));
     }
   }

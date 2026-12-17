@@ -16,6 +16,7 @@ const TAB = 0x09;
 const CARRIAGE_RETURN = 0x0d;
 const SPACE = 0x20;
 const BYTE_ORDER_MARK = [0xef, 0xbb, 0xbf];
+const EMPTY = new Uint8Array(0);
 
 /** What every input of these formats stands for: a feature collection with no members of its own. */
 const DOCUMENT: DocumentInfo = {
@@ -36,11 +37,16 @@ interface Span {
   readonly offset: number;
 }
 
-/** A span that holds text: the piece that is one JSON value, and where its text starts. */
+/** A span with its place in the input: its text, which may be none, and where that text starts. */
 interface Piece {
-  /** The text, from its first character that is not white space. */
+  /** The whole span, white space and any byte order mark included. */
+  readonly raw: Uint8Array;
+  /** Where the text starts and ends in `raw`; equal for a span that holds white space only. */
+  readonly textStart: number;
+  readonly textEnd: number;
+  /** The text: the span from its first to its last character that is not white space. */
   readonly bytes: Uint8Array;
-  /** The byte offset of its first character that is not white space. */
+  /** The byte offset of the first character of the text in the input. */
   readonly offset: number;
   readonly line: number;
   /** In characters from 1; bytes are counted, which is exact for the white space and delimiter before the text. */
@@ -50,7 +56,7 @@ interface Piece {
 }
 
 /** How one format lays out its records, and how it words what it finds. */
-interface Layout {
+export interface Layout {
   readonly format: string;
   /** The byte that ends a record (a line feed) or starts one (a record separator). */
   readonly delimiter: number;
@@ -132,12 +138,30 @@ function textStart(bytes: Uint8Array): number | undefined {
   return index === -1 ? undefined : index;
 }
 
+/** The end of the text of a span that has some: the index after its last byte that is not white space. */
+function textEnd(bytes: Uint8Array): number {
+  let end = bytes.length;
+  while (end > 0 && isWhitespace(bytes[end - 1] as number)) {
+    end -= 1;
+  }
+  return end;
+}
+
+/** How many bytes of a span are a byte order mark: only one at the very start of the input is. */
+function byteOrderMarkLength(span: Span): number {
+  const isMark =
+    span.offset === 0 &&
+    BYTE_ORDER_MARK.every((byte, index) => span.bytes[index] === byte);
+  return isMark ? BYTE_ORDER_MARK.length : 0;
+}
+
 /**
- * Numbers the lines and gives the spans that hold text. A record separator is
- * taken to be the first character of its line, as the format lays it out, so a
- * record's column counts it.
+ * Numbers the lines and gives every span, those that are white space only
+ * included (their `bytes` are empty), so a caller can write the input back. A
+ * record separator is taken to be the first character of its line, as the
+ * format lays it out, so a record's column counts it.
  */
-async function* piecesOf(
+export async function* piecesOf(
   chunks: AsyncIterable<Uint8Array>,
   layout: Layout,
 ): AsyncGenerator<Piece> {
@@ -146,28 +170,26 @@ async function* piecesOf(
   let line = 1;
   let beforeFirstDelimiter = true;
   for await (const span of cut(chunks, layout.delimiter)) {
-    const skipped =
-      span.offset === 0 &&
-      BYTE_ORDER_MARK.every((byte, index) => span.bytes[index] === byte)
-        ? BYTE_ORDER_MARK.length
-        : 0;
-    const bytes = span.bytes.subarray(skipped);
-    const start = textStart(bytes);
-    if (start !== undefined) {
-      const lead = bytes.subarray(0, start);
-      const lastLineFeed = lead.lastIndexOf(LINE_FEED);
-      yield {
-        bytes: bytes.subarray(start),
-        offset: span.offset + skipped + start,
-        line: line + countLineFeeds(lead),
-        column:
-          lastLineFeed === -1
-            ? start + 1 + separatorWidth
-            : start - lastLineFeed,
-        beforeFirstDelimiter,
-      };
-    }
-    line += countLineFeeds(bytes) + endsLine;
+    const skipped = byteOrderMarkLength(span);
+    const body = span.bytes.subarray(skipped);
+    const start = textStart(body);
+    const lead = body.subarray(0, start ?? 0);
+    const lastLineFeed = lead.lastIndexOf(LINE_FEED);
+    const from = skipped + (start ?? 0);
+    yield {
+      raw: span.bytes,
+      textStart: from,
+      textEnd: start === undefined ? from : skipped + textEnd(body),
+      bytes: start === undefined ? EMPTY : body.subarray(start, textEnd(body)),
+      offset: span.offset + from,
+      line: line + countLineFeeds(lead),
+      column:
+        lastLineFeed === -1
+          ? (start ?? 0) + 1 + separatorWidth
+          : (start ?? 0) - lastLineFeed,
+      beforeFirstDelimiter,
+    };
+    line += countLineFeeds(body) + endsLine;
     beforeFirstDelimiter = false;
   }
 }
@@ -204,6 +226,9 @@ async function* featuresOf(
 ): AsyncGenerator<SourceFeature> {
   let index = 0;
   for await (const record of piecesOf(chunks, layout)) {
+    if (record.bytes.length === 0) {
+      continue;
+    }
     const misplaced = record.beforeFirstDelimiter
       ? layout.misplacedStart(record.line)
       : undefined;
@@ -253,30 +278,18 @@ function readerFor(layout: Layout): Reader {
   };
 }
 
-/**
- * Reads newline-delimited GeoJSON: one value, usually a Feature, on each line.
- * Blank lines are skipped. A line that is not a Feature (a bare geometry, an
- * array) goes to the rules as it is, and `structure` reports it. Findings use
- * the pointers of the equivalent FeatureCollection (`/features/<n>/...`, where
- * n counts the values and not the lines) and carry the line and column of the
- * value they are about. A line that is not JSON ends the read with an input error that names it.
- * Memory follows the longest line.
- */
-export const ndjsonReader: Reader = readerFor({
+/** Newline-delimited GeoJSON: one value on each line. */
+export const ndjsonLayout: Layout = {
   format: "ndjson",
   delimiter: LINE_FEED,
   describe: (line) => `line ${line}`,
   misplacedStart: () => undefined,
   firstRecordHint:
     " Newline-delimited GeoJSON holds one complete value on each line; a GeoJSON document that runs over several lines is not in that format.",
-});
+};
 
-/**
- * Reads a GeoJSON text sequence (RFC 8142): each record starts with a record
- * separator (U+001E) and may run over several lines. Everything else is as for
- * `ndjsonReader`. Text before the first separator is an input error.
- */
-export const geoJsonSequenceReader: Reader = readerFor({
+/** A GeoJSON text sequence (RFC 8142): records that each start with a record separator. */
+export const sequenceLayout: Layout = {
   format: "geojson-seq",
   delimiter: RECORD_SEPARATOR,
   describe: (line) => `the record at line ${line}`,
@@ -284,4 +297,22 @@ export const geoJsonSequenceReader: Reader = readerFor({
     `A GeoJSON text sequence starts each record with a record separator (U+001E), and line ${line} does not.`,
   firstRecordHint:
     " Records of a GeoJSON text sequence start with a record separator (U+001E).",
-});
+};
+
+/**
+ * Reads newline-delimited GeoJSON: one value, usually a Feature, on each line.
+ * Blank lines are skipped. A line that is not a Feature (a bare geometry, an
+ * array) goes to the rules as it is, and `structure` reports it. Findings use
+ * the pointers of the equivalent FeatureCollection (`/features/<n>/...`, where
+ * n counts the values and not the lines) and carry the line and column of the
+ * value they are about. A line that is not JSON ends the read with an input
+ * error that names it. Memory follows the longest line.
+ */
+export const ndjsonReader: Reader = readerFor(ndjsonLayout);
+
+/**
+ * Reads a GeoJSON text sequence (RFC 8142): each record starts with a record
+ * separator (U+001E) and may run over several lines. Everything else is as for
+ * `ndjsonReader`. Text before the first separator is an input error.
+ */
+export const geoJsonSequenceReader: Reader = readerFor(sequenceLayout);

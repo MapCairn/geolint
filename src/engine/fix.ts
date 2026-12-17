@@ -167,11 +167,29 @@ function fixRoot(
   stats: FixStats,
 ): string {
   const text = `{${members.map(({ key, text: value }) => `${JSON.stringify(key)}:${value}`).join(",")}}`;
-  const root = parse(text, 0) as Record<string, unknown>;
+  return fixValue(parse(text, 0), text, context, rules, stats);
+}
+
+/**
+ * Fixes one parsed value that stands for a feature: a Feature, or a bare
+ * geometry that is wrapped to be fixed and unwrapped again. Any other value is
+ * counted and left as it is. Gives `text` itself (the value's own text) when
+ * nothing changed, and otherwise the value written compactly.
+ */
+export function fixValue(
+  root: unknown,
+  text: string,
+  context: RuleContext,
+  rules: readonly Rule[],
+  stats: FixStats,
+): string {
   stats.features += 1;
-  const isGeometry =
-    typeof root.type === "string" && GEOMETRY_TYPES.has(root.type);
-  if (root.type !== "Feature" && !isGeometry) {
+  if (typeof root !== "object" || root === null || Array.isArray(root)) {
+    return text;
+  }
+  const { type } = root as { type?: unknown };
+  const isGeometry = typeof type === "string" && GEOMETRY_TYPES.has(type);
+  if (type !== "Feature" && !isGeometry) {
     return text;
   }
   const subject = isGeometry

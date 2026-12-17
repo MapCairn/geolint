@@ -81,7 +81,8 @@ Options:
   --no-config            Do not read a configuration file
   --color, --no-color    Colour the severity in text output (default: on for a terminal)
   --jobs <n>             Lint files in n worker threads (default: the number of processors)
-  --fix                  Write <name>.fixed.geojson with the safe repairs applied (the original is not changed)
+  --fix                  Write <name>.fixed.geojson (or .fixed.<ext> for a line-based file) with the safe
+                         repairs applied (the original is not changed)
   --write                Apply the safe repairs to the file itself (implies --fix)
   --rules                List the rules and exit (with --format json, as JSON)
   -v, --version          Show the version
