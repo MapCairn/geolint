@@ -21,9 +21,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { handle } from "../cli/worker.js";
 import { buildContext, LintUsageError } from "../engine/lint.js";
 import { rules } from "../engine/rules/index.js";
+import { isFileSystemError } from "./fileSystemErrors.js";
 import { expandInputs, fileChunks, NoMatchError, STDIN } from "./files.js";
 import { fixedPathFor, fixFile, fixInPlace, planFixInputs } from "./fixFile.js";
-import { isFileSystemError, lintFile } from "./lintFile.js";
+import { lintFile } from "./lintFile.js";
 import { mapInThreads } from "./pool.js";
 
 let dir: string;
@@ -319,6 +320,38 @@ describe("fixFile", () => {
   });
 });
 
+describe("fixFile into a folder that cannot be written", () => {
+  const asRoot = process.platform === "win32" || process.getuid?.() === 0;
+
+  it.skipIf(asRoot)(
+    "says why nothing was written instead of blaming the input",
+    async () => {
+      const folder = path.join(dir, "copy-locked");
+      mkdirSync(folder);
+      const file = path.join(folder, "a.geojson");
+      writeFileSync(file, '{"type":"Point","coordinates":[1.123456789,2]}');
+      chmodSync(folder, 0o555);
+      try {
+        const outcome = await fixFile(file, await buildContext({}), rules);
+        expect(outcome.written).toBeUndefined();
+        expect(outcome.problem).toMatch(/^cannot write the fixed copy: /);
+        const result = await lintFile({
+          file: "a.geojson",
+          path: file,
+          regions: [],
+          ignore: [],
+          fix: true,
+        });
+        expect(result.report.inputError).toBeUndefined();
+        expect(result.report.featureCount).toBe(1);
+        expect(result.notes?.[0]).toContain("nothing written");
+      } finally {
+        chmodSync(folder, 0o755);
+      }
+    },
+  );
+});
+
 describe("fixInPlace", () => {
   const messy = '{"type":"Point","coordinates":[1.123456789,2]}';
   const fresh = (name: string, text = messy) => {
@@ -482,6 +515,13 @@ describe("lintFile", () => {
     expect(result.report.featureCount).toBe(0);
   });
 
+  it("keeps a failure it did not expect as that file's input error", async () => {
+    const result = await lintFile(task("bad\0name.geojson"));
+    expect(result.file).toBe("bad\0name.geojson");
+    expect(result.report.inputError?.message).toContain("null bytes");
+    expect(result.report.featureCount).toBe(0);
+  });
+
   it("does not hide an error that is not a file system error", async () => {
     await expect(
       lintFile({ ...task("a.geojson"), ignore: ["no-such-rule"] }),
@@ -522,6 +562,23 @@ describe("the worker's handler", () => {
       },
     });
     expect(readFileSync(file, "utf8")).toContain("1.1234568");
+  });
+
+  it("answers with a report, not a failure, for a file that cannot be linted", async () => {
+    const reply = await handle({
+      index: 2,
+      input: {
+        file: "bad\0",
+        path: "bad\0",
+        regions: [],
+        ignore: [],
+        fix: false,
+      },
+    });
+    expect(reply).toMatchObject({
+      index: 2,
+      output: { report: { inputError: expect.anything() } },
+    });
   });
 
   it("answers with a failure message when the lint throws", async () => {
@@ -584,5 +641,12 @@ describe("mapInThreads", () => {
     await expect(mapInThreads(throws, [1], 1)).rejects.toThrow("boom");
     const exits = worker("exits.mjs", "process.exit(3);");
     await expect(mapInThreads(exits, [1], 1)).rejects.toThrow(/exit code 3/);
+  });
+
+  it("rejects when a worker exits cleanly without answering", async () => {
+    const quits = worker("quits.mjs", "process.exit(0);");
+    await expect(mapInThreads(quits, [1, 2], 2)).rejects.toThrow(
+      /stopped before it answered/,
+    );
   });
 });

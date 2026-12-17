@@ -14,6 +14,7 @@ import path from "node:path";
 import { FixError, type FixStats, fixBytes } from "../engine/fix.js";
 import { LintUsageError } from "../engine/lint.js";
 import type { Rule, RuleContext } from "../engine/types.js";
+import { isReplaceFailure } from "./fileSystemErrors.js";
 import { FIXED_SUFFIX, fileChunks } from "./files.js";
 
 /** How much fixed text is gathered before it is written, so a large file is not written in tiny pieces. */
@@ -90,23 +91,6 @@ const READ_ONLY = "the file is read-only";
 /** The permission bit that lets the owner write. */
 const OWNER_WRITE = 0o200;
 
-/** The error codes that mean a file cannot be replaced where it is: no permission, a read-only disk, or a file in use. */
-const REPLACE_FAILURE_CODES: ReadonlySet<string> = new Set([
-  "EACCES",
-  "EPERM",
-  "EROFS",
-  "EBUSY",
-]);
-
-function isReplaceFailure(error: unknown): error is Error {
-  const code = (error as NodeJS.ErrnoException | undefined)?.code;
-  return (
-    error instanceof Error &&
-    typeof code === "string" &&
-    REPLACE_FAILURE_CODES.has(code)
-  );
-}
-
 /** Whether `file` is no longer the file `before` described, judged by its size and modification time. */
 async function changedSince(file: string, before: Stats): Promise<boolean> {
   const now = await stat(file);
@@ -143,6 +127,28 @@ async function writeFixedText(
 }
 
 /**
+ * The outcome for an error that means the result cannot be put where it
+ * belongs (a folder that is not writable, a file in use). Any other error is
+ * thrown again: it is about the input or the run, not about the destination.
+ */
+function cannotPlace(
+  error: unknown,
+  stats: FixStats,
+  original: Stats | undefined,
+): FixOutcome {
+  if (!isReplaceFailure(error)) {
+    throw error;
+  }
+  const what =
+    original === undefined ? "write the fixed copy" : "replace the file";
+  return {
+    written: undefined,
+    stats,
+    problem: `cannot ${what}: ${error.message}`,
+  };
+}
+
+/**
  * Writes the repaired text of `file` to `target`. It is written inside a new
  * directory that only this call uses, beside the target, and moved into place
  * only when the whole input was read, so a truncated or invalid input leaves no
@@ -157,23 +163,32 @@ async function fixInto(
   context: RuleContext,
   rules: readonly Rule[],
 ): Promise<FixOutcome> {
-  const workDirectory = await mkdtemp(
-    path.join(path.dirname(target), WORK_DIRECTORY_PREFIX),
-  );
   const stats: FixStats = { features: 0, changed: 0 };
+  let workDirectory: string;
+  try {
+    workDirectory = await mkdtemp(
+      path.join(path.dirname(target), WORK_DIRECTORY_PREFIX),
+    );
+  } catch (error) {
+    return cannotPlace(error, stats, original);
+  }
   try {
     const temporary = path.join(workDirectory, "copy");
     await writeFixedText(temporary, file, context, rules, stats);
     if (stats.changed === 0) {
       return { written: undefined, stats, problem: NOTHING_TO_REPAIR };
     }
-    if (original !== undefined) {
-      if (await changedSince(target, original)) {
-        return { written: undefined, stats, problem: CHANGED_WHILE_FIXING };
-      }
-      await chmod(temporary, original.mode);
+    if (original !== undefined && (await changedSince(target, original))) {
+      return { written: undefined, stats, problem: CHANGED_WHILE_FIXING };
     }
-    await rename(temporary, target);
+    try {
+      if (original !== undefined) {
+        await chmod(temporary, original.mode);
+      }
+      await rename(temporary, target);
+    } catch (error) {
+      return cannotPlace(error, stats, original);
+    }
     return { written: target, stats, problem: undefined };
   } catch (error) {
     if (error instanceof FixError) {
@@ -217,16 +232,5 @@ export async function fixInPlace(
       problem: READ_ONLY,
     };
   }
-  try {
-    return await fixInto(real, real, original, context, rules);
-  } catch (error) {
-    if (!isReplaceFailure(error)) {
-      throw error;
-    }
-    return {
-      written: undefined,
-      stats: { features: 0, changed: 0 },
-      problem: `cannot replace the file: ${error.message}`,
-    };
-  }
+  return fixInto(real, real, original, context, rules);
 }

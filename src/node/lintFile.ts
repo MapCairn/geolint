@@ -4,6 +4,7 @@ import {
   activeRules,
   buildContext,
   type LintReport,
+  LintUsageError,
   lintBytes,
 } from "../engine/lint.js";
 import { locatePointers } from "../engine/locate.js";
@@ -30,42 +31,14 @@ export interface FileTask {
   readonly write?: boolean;
 }
 
-/** The error codes that mean this one file cannot be read, as opposed to a problem with the run (too many open files, say). */
-const UNREADABLE_FILE_CODES: ReadonlySet<string> = new Set([
-  "ENOENT",
-  "EISDIR",
-  "EACCES",
-  "EPERM",
-  "ENOTDIR",
-  "ELOOP",
-  "ENAMETOOLONG",
-]);
-
-/**
- * Whether an error says the file itself cannot be read: it is missing, is a
- * directory, is not allowed, or has a name the system rejects. Any other
- * system error (running out of open files, a full disk) is about the run and
- * is not blamed on the file.
- */
-export function isFileSystemError(
-  error: unknown,
-): error is NodeJS.ErrnoException {
-  const code = (error as NodeJS.ErrnoException | undefined)?.code;
-  return (
-    error instanceof Error &&
-    typeof code === "string" &&
-    UNREADABLE_FILE_CODES.has(code)
-  );
-}
-
-function unreadable(file: string, error: Error): FileReport {
+function unreadable(file: string, error: unknown): FileReport {
   return {
     file,
     report: {
       findings: [],
       featureCount: 0,
       inputError: {
-        message: error.message,
+        message: error instanceof Error ? error.message : String(error),
         offset: 0,
       },
     },
@@ -98,8 +71,9 @@ async function withPlaces(
  * Lints one file from disk. With `fix`, it first writes a fixed copy next to
  * the file (never changing the file) and lints the copy, so what is reported is
  * what is left to repair by hand. A file that cannot be opened or read becomes
- * a report with an input error, not an exception, so one bad file does not stop
- * a run over many. Anything else (an unknown rule or region) is thrown.
+ * a report with an input error, not an exception, and so does any other failure
+ * of this one file, so one bad file never discards the reports of the others.
+ * Only a bad request (an unknown rule or region) is thrown.
  */
 export async function lintFile(task: FileTask): Promise<FileReport> {
   try {
@@ -132,9 +106,9 @@ export async function lintFile(task: FileTask): Promise<FileReport> {
     });
     return { file: shown, report: await withPlaces(target, linted), notes };
   } catch (error) {
-    if (isFileSystemError(error)) {
-      return unreadable(task.file, error);
+    if (error instanceof LintUsageError) {
+      throw error;
     }
-    throw error;
+    return unreadable(task.file, error);
   }
 }
