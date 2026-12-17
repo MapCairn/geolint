@@ -17,7 +17,7 @@ const REPO = path.resolve(
 );
 
 const SETUP_ACTION = ".github/actions/setup/action.yml";
-const SETUP_USE = "uses: ./.github/actions/setup";
+const SETUP_USE = "uses: $/.github/actions/setup";
 const FULL_SHA_PIN = /uses: [\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+/;
 
 function read(file: string): string {
