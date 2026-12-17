@@ -87,9 +87,10 @@ Options:
   -v, --version          Show the version
   -h, --help             Show this help
 
-An input is a file, a glob, a directory (every .geojson file under it) or - for
-standard input. Exit codes: 0 clean, 1 warnings only, 2 errors, 3 unreadable or
-invalid input, a request that could not be understood, or an unexpected failure.
+An input is a file, a glob, a directory (every .geojson, .ndjson, .geojsonl and
+.geojsons file under it) or - for standard input. Exit codes: 0 clean, 1
+warnings only, 2 errors, 3 unreadable or invalid input, a request that could
+not be understood, or an unexpected failure.
 `;
 
 interface Parsed {

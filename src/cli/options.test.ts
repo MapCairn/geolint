@@ -24,20 +24,20 @@ const RING = [
 ];
 /** Clockwise: a warning only. */
 const CLOCKWISE = collection(feature({ type: "Polygon", coordinates: [RING] }));
-const BOWTIE = collection(
-  feature({
-    type: "Polygon",
-    coordinates: [
-      [
-        [0.5, 0.5],
-        [1.5, 1.5],
-        [1.5, 0.5],
-        [0.5, 1.5],
-        [0.5, 0.5],
-      ],
+const BOWTIE_FEATURE = feature({
+  type: "Polygon",
+  coordinates: [
+    [
+      [0.5, 0.5],
+      [1.5, 1.5],
+      [1.5, 0.5],
+      [0.5, 1.5],
+      [0.5, 0.5],
     ],
-  }),
-);
+  ],
+});
+const BOWTIE = collection(BOWTIE_FEATURE);
+const LINE = `${JSON.stringify(BOWTIE_FEATURE)}\n`;
 
 describe("more command options", () => {
   let dir: string;
@@ -55,6 +55,9 @@ describe("more command options", () => {
     write("tree/a.geojson", BOWTIE);
     write("tree/deep/c.geojson", BOWTIE);
     write("tree/notes.json", "not geojson");
+    write("tree/lines.ndjson", LINE);
+    write("tree/more.GEOJSONL", LINE);
+    write("tree/deep/seq.geojsons", `\u001e${LINE}`);
     write("tree/a.fixed.geojson", BOWTIE);
     write("tree/node_modules/pkg/d.geojson", BOWTIE);
     write("tree/.hidden/e.geojson", BOWTIE);
@@ -81,7 +84,7 @@ describe("more command options", () => {
   });
 
   describe("a directory as an input", () => {
-    it("lints every .geojson file under it in name order, and nothing else", async () => {
+    it("lints every GeoJSON and line-based file under it in name order, and nothing else", async () => {
       const result = await run(["--jobs", "1", "tree"]);
       const files = result.out
         .split("\n")
@@ -91,14 +94,17 @@ describe("more command options", () => {
         "tree/a.geojson",
         "tree/b.geojson",
         "tree/deep/c.geojson",
+        "tree/deep/seq.geojsons",
+        "tree/lines.ndjson",
+        "tree/more.GEOJSONL",
       ]);
       expect(result.code).toBe(2);
     });
 
-    it("says so when it holds no .geojson file", async () => {
+    it("says so when it holds no file it reads", async () => {
       const result = await run(["empty"]);
       expect(result.code).toBe(3);
-      expect(result.err).toContain("No .geojson file in empty");
+      expect(result.err).toContain("No GeoJSON file in empty");
     });
   });
 
