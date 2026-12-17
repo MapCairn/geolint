@@ -11,7 +11,7 @@ Status: done. The package is built as designed here; the follow-up speed and mem
 - The package is Apache-2.0 and the rest of the repository stays AGPL-3.0 (`AGENTS.md`, "About"). It imports nothing from any other package here, enforced by a dependency-cruiser rule that has a fixture proving it fails. Other packages may depend on it in future (Apache-2.0 into AGPL is compatible); none does now.
 - Dependencies are few, permissive only (MIT, BSD, ISC, Apache-2.0, Unlicense, CC0, 0BSD) and at least seven days old (`AGENTS.md`, "Dependencies and lockfiles"). A test checks the installed production tree. Each one is justified in the package README.
 - The engine has no Node built-in (a second dependency-cruiser rule). Only `src/node` (files, glob, workers) and `src/cli` use Node.
-- Tests first, with the same coverage floor as the SDK packages (95 on every measure), and no exclusions. The command's logic is a `main(argv, io)` function the tests call, so spawned processes and worker threads need no coverage.
+- Tests first, with a coverage floor of 100 on every measure, and no exclusions. The command's logic is a `main(argv, io)` function the tests call, so spawned processes and worker threads need no coverage.
 - It does not publish to npm. The manifest stays `private` until the maintainer releases it.
 - Adding a dataset needs the maintainer's decision (`AGENTS.md`, "Boundaries"). The country outlines are a build artefact of public-domain Natural Earth data, bundled only in this package, and the maintainer asked for them in the issue.
 - The permissive-licence check covers geolint only.

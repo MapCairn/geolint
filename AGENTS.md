@@ -35,7 +35,7 @@ pnpm run check
 ```
 
 - `test` runs Vitest over `src` and the tooling tests in `scripts/test`. Run one file with `pnpm exec vitest run path/to/file.test.ts`.
-- `test:coverage` enforces 95% for statements, branches, functions and lines over `src`. Aim for 100% behavioural coverage.
+- `test:coverage` enforces 100% for statements, branches, functions and lines over `src`, reached with behavioural tests and no exclusions. Code that no behaviour can reach is deleted or made unrepresentable, not excluded.
 - `lint` runs Biome, dependency-cruiser (`pnpm run depcruise`), the licence header check (`pnpm run licence`), the production dependency licence test (`pnpm run licence:deps`), the agent files check (`pnpm run agents:check`), the names check (`pnpm run names:check`, see "Boundaries") and the portability check (`pnpm run portability:check`, see "Conventions"). The pre-commit hook runs every one of them, the `commit-msg` hook runs the names check on the commit message, and neither runs typecheck, tests or coverage. The pre-push hook runs `pnpm run typecheck` when the push changes a `.ts`, `.tsx`, `.mjs`, `.cjs` or `.json` file, so a type error is caught before CI.
 - `build` compiles `src` to `dist` with `tsc`. `smoke` builds, runs `npm pack`, installs the tarball with npm (not pnpm: that is what users of the package run) in a temporary directory outside the repository and runs the installed `geolint` command there. `pack:lint` builds, then runs publint (strict) and Are the Types Wrong? (`attw`, ESM-only profile) over the packed package; both tools pack it themselves, so it needs no registry. It needs the npm registry.
 - `bench` and `bench:rules` time the linter after a build; see the README's "Performance". They are slow and not part of `check`.

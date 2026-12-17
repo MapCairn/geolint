@@ -260,7 +260,7 @@ cd geolint
 pnpm install --frozen-lockfile
 pnpm run build             # tsc, to dist/
 pnpm test
-pnpm run test:coverage     # the 95 percent floors
+pnpm run test:coverage     # the 100 percent floors
 pnpm run lint
 pnpm run smoke             # build, npm pack, install the tarball outside the repository, run it
 pnpm run pack:lint         # build, then publint and Are the Types Wrong? over the packed package
