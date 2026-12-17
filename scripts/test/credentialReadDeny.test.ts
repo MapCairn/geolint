@@ -104,6 +104,7 @@ describe("the deny rules that keep agents from reading credential files", () => 
     ["Read(//**/.env)", "app/.envrc", false],
     ["Read(//**/.env.*)", ".env.local", true],
     ["Read(~/.ssh/**)", "README.md", false],
+    ["Read(~/.ssh/**)", "keys/.ssh/id", true],
     ["Read(//**/.npmrc)", "pkg/.npmrc", true],
     ["Read(//**/.npmrc)", "docs/npmrc.md", false],
   ])("models %s on %s as %s", (rule, file, expected) => {
