@@ -173,9 +173,10 @@ export async function* piecesOf(
     const skipped = byteOrderMarkLength(span);
     const body = span.bytes.subarray(skipped);
     const start = textStart(body);
-    const lead = body.subarray(0, start ?? 0);
+    const leadLength = start ?? 0;
+    const lead = body.subarray(0, leadLength);
     const lastLineFeed = lead.lastIndexOf(LINE_FEED);
-    const from = skipped + (start ?? 0);
+    const from = skipped + leadLength;
     yield {
       raw: span.bytes,
       textStart: from,
@@ -185,8 +186,8 @@ export async function* piecesOf(
       line: line + countLineFeeds(lead),
       column:
         lastLineFeed === -1
-          ? (start ?? 0) + 1 + separatorWidth
-          : (start ?? 0) - lastLineFeed,
+          ? leadLength + 1 + separatorWidth
+          : leadLength - lastLineFeed,
       beforeFirstDelimiter,
     };
     line += countLineFeeds(body) + endsLine;
