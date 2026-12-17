@@ -108,4 +108,12 @@ describe("linting newline-delimited input", () => {
       /line 1.*one complete value on each line/s,
     );
   });
+
+  it("lints a very deeply nested line without throwing", async () => {
+    const depth = 100_000;
+    const deep = `{"type":"Feature","properties":null,"geometry":{"type":"Polygon","coordinates":${"[".repeat(depth)}${"]".repeat(depth)}}}`;
+    const report = await lintText(`${deep}\n`, { reader: ndjsonReader });
+    expect(report.featureCount).toBe(1);
+    expect(report.findings.length).toBeGreaterThan(0);
+  });
 });
