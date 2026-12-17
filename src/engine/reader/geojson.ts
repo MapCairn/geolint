@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
+import { LEAF_TYPES } from "../geometry/walk.js";
 import type {
   DocumentInfo,
   InputError,
@@ -18,12 +19,7 @@ const FEATURES_KEY = "features";
 const FEATURE_TYPE = "Feature";
 const GEOMETRY_PREFIX = "/geometry";
 const GEOMETRY_TYPES: ReadonlySet<string> = new Set([
-  "Point",
-  "MultiPoint",
-  "LineString",
-  "MultiLineString",
-  "Polygon",
-  "MultiPolygon",
+  ...LEAF_TYPES,
   "GeometryCollection",
 ]);
 
@@ -68,7 +64,7 @@ function identityPointer(relative: string): string {
  * document, where the geometry is the root. The wrapper's own members
  * (`type`, `properties`) are not in the document, so they map to the root.
  */
-function geometryPointer(relative: string): string {
+function wrapperToDocumentPointer(relative: string): string {
   if (relative === GEOMETRY_PREFIX) {
     return "";
   }
@@ -141,7 +137,7 @@ class GeoJsonSession {
       return {
         index: 0,
         value: { type: FEATURE_TYPE, properties: null, geometry: root },
-        toDocumentPointer: geometryPointer,
+        toDocumentPointer: wrapperToDocumentPointer,
       };
     }
     return undefined;
