@@ -126,6 +126,7 @@ async function applyFix(
 async function repairIfAsked(
   task: FileTask,
   inputFormat: InputFormat,
+  rules: readonly Rule[],
 ): Promise<Applied | undefined> {
   const mode = fixModeOf(task);
   if (mode === undefined) {
@@ -138,7 +139,7 @@ async function repairIfAsked(
       note: `${task.file}: nothing written: --fix repairs GeoJSON documents, not ${inputFormat}.`,
     };
   }
-  return applyFix(task, mode, activeRules(allRules, task.ignore));
+  return applyFix(task, mode, rules);
 }
 
 /**
@@ -151,8 +152,10 @@ async function repairIfAsked(
  */
 export async function lintFile(task: FileTask): Promise<FileReport> {
   try {
+    // First, so a request for a rule that does not exist fails before a file is opened.
+    const active = activeRules(allRules, task.ignore);
     const inputFormat = task.inputFormat ?? inputFormatOf(task.file);
-    const applied = await repairIfAsked(task, inputFormat);
+    const applied = await repairIfAsked(task, inputFormat, active);
     const target = applied?.target ?? task.path;
     const linted = await lintBytes(fileChunks(target), {
       regions: task.regions,
