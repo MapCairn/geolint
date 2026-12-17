@@ -31,6 +31,11 @@ import {
 } from "../node/config.js";
 import { expandInputs, NoMatchError, STDIN } from "../node/files.js";
 import { planFixInputs } from "../node/fixFile.js";
+import {
+  INPUT_FORMATS,
+  type InputFormat,
+  isInputFormat,
+} from "../node/inputFormat.js";
 import { type FileTask, lintFile } from "../node/lintFile.js";
 import { mapInThreads } from "../node/pool.js";
 import { type PieceOutput, writePieces } from "../node/writePieces.js";
@@ -64,6 +69,10 @@ Options:
   --format <text|json|sarif|github>
                          How to print findings (default text); github writes
                          workflow annotations
+  --input-format <geojson|ndjson|geojson-seq>
+                         How to read the input (default: by extension, .ndjson and
+                         .geojsonl are newline-delimited, .geojsons a text sequence,
+                         anything else GeoJSON; standard input is GeoJSON)
   --region <code>        ISO 3166-1 alpha-2 country the data should be in; repeat for several
   --ignore <rule-id>     Leave a rule out; repeat for several
   --fail-on <error|warning>
@@ -86,6 +95,8 @@ invalid input, a request that could not be understood, or an unexpected failure.
 interface Parsed {
   readonly inputs: readonly string[];
   readonly format: (typeof FORMATS)[number];
+  /** `--input-format`, or undefined to choose by file extension. */
+  readonly inputFormat: InputFormat | undefined;
   readonly regions: readonly string[];
   readonly ignore: readonly string[];
   readonly jobs: number;
@@ -123,6 +134,15 @@ function parseFormat(raw: string | undefined): Parsed["format"] {
   return format;
 }
 
+function parseInputFormat(raw: string | undefined): InputFormat | undefined {
+  if (raw === undefined || isInputFormat(raw)) {
+    return raw;
+  }
+  throw new LintUsageError(
+    `Unknown input format ${raw}. Use one of: ${Object.keys(INPUT_FORMATS).join(", ")}.`,
+  );
+}
+
 function parseFailOn(raw: string | undefined): FailOn {
   const failOn = FAIL_ON_VALUES.find(
     (candidate) => candidate === (raw ?? "warning"),
@@ -151,6 +171,7 @@ function parse(argv: readonly string[]): Parsed {
       allowPositionals: true,
       options: {
         format: { type: "string" },
+        "input-format": { type: "string" },
         region: { type: "string", multiple: true },
         ignore: { type: "string", multiple: true },
         jobs: { type: "string" },
@@ -173,6 +194,7 @@ function parse(argv: readonly string[]): Parsed {
   return {
     inputs: positionals,
     format: parseFormat(values.format as string | undefined),
+    inputFormat: parseInputFormat(values["input-format"] as string | undefined),
     regions: (values.region as string[] | undefined) ?? [],
     ignore: (values.ignore as string[] | undefined) ?? [],
     jobs: parseJobs(values.jobs as string | undefined),
@@ -333,6 +355,7 @@ async function lintAll(
       ...optionsFor(file, parsed, settings, io),
       fix: parsed.fix,
       write: parsed.write,
+      inputFormat: parsed.inputFormat,
     }));
   const lintedFiles =
     parsed.jobs > 1 && tasks.length > 1
@@ -349,6 +372,7 @@ async function lintAll(
       const report = await lintBytes(io.stdin(), {
         ...optionsFor(undefined, parsed, settings, io),
         countries: loadCountries,
+        reader: INPUT_FORMATS[parsed.inputFormat ?? "geojson"],
       });
       reports.push({ file: "<stdin>", report });
       continue;

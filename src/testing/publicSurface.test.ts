@@ -33,7 +33,6 @@ const manifest = JSON.parse(
  */
 const ENGINE_EXPORTS = [
   "EXIT",
-  "FIX_ORDER",
   "FixError",
   "LintUsageError",
   "MAX_FIX_PASSES",
@@ -51,12 +50,14 @@ const ENGINE_EXPORTS = [
   "formatSarif",
   "formatText",
   "geoJsonReader",
+  "geoJsonSequenceReader",
   "githubReportPieces",
   "jsonReportPieces",
   "lintBytes",
   "lintFeature",
   "lintText",
   "loadCountries",
+  "ndjsonReader",
   "parseConfig",
   "rules",
   "sarifReportPieces",

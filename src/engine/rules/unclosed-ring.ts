@@ -45,6 +45,7 @@ export const unclosedRingRule: Rule = {
   confidence: "high",
   summary: "A polygon ring must end at the position where it starts.",
   fixable: true,
+  fixOrder: 1,
   needsRegion: false,
   check(feature) {
     const found = new FindingCap(unclosedRingRule, feature);

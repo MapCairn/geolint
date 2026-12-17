@@ -11,7 +11,9 @@ export type Confidence = "high" | "medium" | "low";
 export interface Finding {
   /** The stable id of the rule that found it. */
   readonly ruleId: string;
+  /** How serious this finding is; it can differ from the rule's usual severity. */
   readonly severity: Severity;
+  /** How sure the rule is that this finding is a real mistake. */
   readonly confidence: Confidence;
   /**
    * An RFC 6901 JSON pointer. A rule gives it relative to the feature it was
@@ -124,9 +126,21 @@ export interface Rule {
   ) => readonly Finding[];
   /**
    * Returns a repaired copy of the feature, or the same object when there is
-   * nothing to repair. Never mutates its input. Present when `fixable` is true.
+   * nothing to repair. Never mutates its input. Present exactly when `fixable`
+   * is true (a test checks that the registered rules agree).
    */
   readonly fix?: (feature: unknown, context: RuleContext) => unknown;
+  /**
+   * Where `fix` runs among the fixes, lowest first; a fix with no order runs
+   * after those that have one. One fix can create work for another, so the order
+   * is part of the rule: it says what must have run before this fix.
+   */
+  readonly fixOrder?: number;
+  /**
+   * Whether `fix` can make a feature worse, so that `--fix` runs it only when
+   * the feature has no more problems with it than without (see `fixFeature`).
+   */
+  readonly fixMayDegrade?: boolean;
 }
 
 /** A feature (or a bare geometry, wrapped) read from an input, with where it came from. */
@@ -137,6 +151,14 @@ export interface SourceFeature {
   readonly value: unknown;
   /** Turns a feature-relative pointer (`/geometry/...`) into one for the whole document. */
   readonly toDocumentPointer: (relative: string) => string;
+  /**
+   * Where the feature starts in the input, when the reader knows it without a
+   * second pass: a line-based format sets it. The engine gives it to every
+   * finding of the feature, so a finding points at the start of the feature and
+   * not at the value inside it. A reader of one document leaves it out, and the
+   * Node helpers locate each finding exactly instead (see `locatePointers`).
+   */
+  readonly place?: { readonly line: number; readonly column: number };
 }
 
 /** An input that could not be read to its end. */

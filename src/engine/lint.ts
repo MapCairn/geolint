@@ -179,6 +179,7 @@ function withDocumentPaths(
   return findings.map((finding) => ({
     ...finding,
     path: source.toDocumentPointer(finding.path),
+    ...source.place,
   }));
 }
 

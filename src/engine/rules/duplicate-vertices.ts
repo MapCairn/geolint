@@ -96,6 +96,7 @@ export const duplicateVerticesRule: Rule = {
   confidence: "high",
   summary: "A line or ring repeats a position straight after itself.",
   fixable: true,
+  fixOrder: 2,
   needsRegion: false,
   check(feature) {
     const found = new FindingCap(duplicateVerticesRule, feature);

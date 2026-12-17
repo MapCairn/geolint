@@ -118,6 +118,8 @@ export const precisionRule: Rule = {
   summary:
     "Coordinates have more than 7 decimal places; 7 places of longitude or latitude is about a centimetre at the equator.",
   fixable: true,
+  fixOrder: 3,
+  fixMayDegrade: true,
   needsRegion: false,
   check(feature) {
     const findings: Finding[] = [];

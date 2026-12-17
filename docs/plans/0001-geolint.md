@@ -4,7 +4,7 @@ Status: done. The package is built as designed here; the follow-up speed and mem
 
 ## Goal
 
-`@mapcairn/geolint` finds the mistakes people make in GeoJSON that schema validation does not: swapped latitude and longitude, projected coordinates, wrong winding, self-crossing rings, unsplit antimeridian crossings, features in the wrong country. It is a `geolint` command and a pure library (the lint engine) that also runs in a browser or Worker. It works for any country, and a region hint sharpens the heuristics. GeoJSON is the only format now. A `Reader` interface keeps the rules independent of it, so NDJSON or TopoJSON can be added later without touching a rule.
+`@mapcairn/geolint` finds the mistakes people make in GeoJSON that schema validation does not: swapped latitude and longitude, projected coordinates, wrong winding, self-crossing rings, unsplit antimeridian crossings, features in the wrong country. It is a `geolint` command and a pure library (the lint engine) that also runs in a browser or Worker. It works for any country, and a region hint sharpens the heuristics. GeoJSON was the only format at first; newline-delimited GeoJSON and GeoJSON text sequences are read too ([#113](https://github.com/MapCairn/geolint/issues/113)). A `Reader` interface keeps the rules independent of the format, so TopoJSON can be added later without touching a rule.
 
 ## Ground rules
 

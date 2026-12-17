@@ -84,6 +84,7 @@ export const windingOrderRule: Rule = {
   summary:
     "Polygon exterior rings should run counter-clockwise and holes clockwise (RFC 7946).",
   fixable: true,
+  fixOrder: 4,
   needsRegion: false,
   check(feature) {
     const found = new FindingCap(windingOrderRule, feature);

@@ -33,6 +33,7 @@ To build it from a clone instead, see "Developing".
 ```bash
 geolint <file|glob|-> [...]
 geolint data.geojson
+geolint features.ndjson               # one feature on each line
 geolint "data/**/*.geojson" --format sarif > geolint.sarif
 geolint data/                         # every .geojson file under data/
 cat data.geojson | geolint -
@@ -46,6 +47,7 @@ geolint --rules
 | Option                  | What it does                                                                                                                          |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `--format <f>`          | `text` (the default), `json`, `sarif` or `github` (workflow annotations)                                                              |
+| `--input-format <f>`    | `geojson`, `ndjson` or `geojson-seq`: how to read the input, whatever the file is called. The default is by extension (see below)     |
 | `--region <code>`       | An ISO 3166-1 alpha-2 country the data should be in, such as `ZA`. Repeat it for several                                              |
 | `--ignore <rule-id>`    | Leave a rule out. Repeat it for several                                                                                               |
 | `--fail-on <s>`         | `warning` (the default) or `error`: the lowest severity that gives a failing exit code                                                |
@@ -60,6 +62,8 @@ geolint --rules
 
 An input is a file, a glob, a directory or `-`. A directory stands for every `.geojson` file under it, in name order, leaving out `node_modules`, folders that start with a dot and the `.fixed.geojson` copies that `--fix` writes. Other extensions are not guessed: a folder holds `package.json` and other files that are not GeoJSON, so name a `.json` file or use a glob.
 
+The extension chooses how a file is read: `.ndjson` and `.geojsonl` are newline-delimited GeoJSON (one value, usually a Feature, on each line), `.geojsons` is a GeoJSON text sequence (RFC 8142: each record starts with a record separator, U+001E, and may run over several lines), and anything else is a GeoJSON document. Standard input is a GeoJSON document unless `--input-format` says otherwise, and `--input-format` overrides the extension for every input of the run. Blank lines are skipped. A line that is not a Feature (a bare geometry, say) is reported by `structure`. Findings use the pointers of the equivalent FeatureCollection, so `/features/1/...` is the second value, not the second line, and every rule works unchanged. A line that is not JSON ends the read of that file with an input error that names the line (exit code 3). Directories are searched for `.geojson` files only, so name a newline-delimited file or use a glob. `--fix` and `--write` repair GeoJSON documents only: for a newline-delimited file or a text sequence they write nothing and say so.
+
 Exit codes: `0` clean, `1` warnings only, `2` errors, `3` an input that could not be read or is not valid JSON, or a request the command could not understand (an unknown option, rule or region), or an unexpected failure (one line on standard error: `geolint: unexpected error: ...`). Findings of `info` severity never change the code, and with `--fail-on error` neither do warnings. A rule's severity can be changed in the configuration file, and the code follows.
 
 A finding names the file, the line and column, the severity, the rule, how sure the rule is (its confidence), a JSON pointer to the place, and a sentence:
@@ -68,7 +72,7 @@ A finding names the file, the line and column, the severity, the rule, how sure 
 parcels.geojson:4817:21: error self-intersection (high confidence) /features/12/geometry/coordinates/0 Ring crosses itself at 18.4, -33.9.
 ```
 
-The line and column (columns count characters, from 1) are found in a second streaming pass over only the files that have findings, so a clean file is read once and no line table is built. Standard input has no position, because it cannot be read twice; its findings keep the pointer. A finding about something missing is placed at the nearest value that exists. Only `\n` ends a line, so a file that uses lone `\r` breaks reports line 1. When a member name is repeated, the position is that of the first one, although `JSON.parse` (and so the rules) keep the last value. The library's `lintText` and `lintBytes` return findings with no `line` or `column`; only the command adds them. A JSON pointer works with `jq` (`jq '.features[12]' parcels.geojson`).
+The line and column (columns count characters, from 1) are found in a second streaming pass over only the files that have findings, so a clean file is read once and no line table is built. Standard input has no position, because it cannot be read twice; its findings keep the pointer, except in a newline-delimited input or a text sequence, whose reader knows the line as it reads (see below). A finding about something missing is placed at the nearest value that exists. Only `\n` ends a line, so a file that uses lone `\r` breaks reports line 1. When a member name is repeated, the position is that of the first one, although `JSON.parse` (and so the rules) keep the last value. The library's `lintText` and `lintBytes` return findings with no `line` or `column` for GeoJSON; only the command adds them. With `ndjsonReader` or `geoJsonSequenceReader` as the `reader` option they carry the line and column where the finding's feature starts, so for these formats a finding points at the start of its feature and not at the value inside it. A JSON pointer works with `jq` (`jq '.features[12]' parcels.geojson`).
 
 ### Fixing
 
@@ -130,7 +134,7 @@ for (const finding of report.findings) {
 
 `lintBytes` takes an async iterable of `Uint8Array` and streams it, so it works on a `fetch` body or a file. `formatText`, `formatJson`, `formatSarif` and `formatGithub` turn reports into one string of output, and `textReportPieces`, `jsonReportPieces`, `sarifReportPieces` and `githubReportPieces` give the same bytes as an iterable of pieces of about 64 KB, produced one at a time, which the command uses and which a report of more findings than a string can hold (about 580,000 in SARIF) needs (the command waits for standard output to drain between pieces), `fixBytes` streams a fixed copy of a document, `rules` lists the rules, and `parseConfig` checks a configuration object, `loadConfig` (in `@mapcairn/geolint/node`) reads one from a file, and `LintOptions.severity` gives a rule's findings a severity. The Node helpers (reading files, expanding globs, linting a file, writing a fixed copy beside a file, worker threads) are in `@mapcairn/geolint/node`; the command itself is the `geolint` bin.
 
-A rule is a pure function `(feature, context) => Finding[]`, one file in `src/engine/rules` and one line in the registry. A `Reader` turns bytes into features and the document's own members, so another format (NDJSON, TopoJSON) can be added without touching a rule; only GeoJSON is implemented.
+A rule is a pure function `(feature, context) => Finding[]`, one file in `src/engine/rules` and one line in the registry. A `Reader` turns bytes into features and the document's own members, so another format can be added without touching a rule. Three are implemented: GeoJSON (`geoJsonReader`), newline-delimited GeoJSON (`ndjsonReader`) and GeoJSON text sequences (`geoJsonSequenceReader`); TopoJSON is not.
 
 ## Rules
 
@@ -191,7 +195,7 @@ Read this before you trust the heuristic rules.
 - **Positions need a file.** Findings from standard input carry JSON pointers only. A malformed file reports a byte offset.
 - **Memory follows the largest single feature and the findings,** not the file: features are read one at a time, but findings are kept until the end so that they can be sorted. A single polygon of a million vertices has to be parsed whole. A file with millions of findings holds them all, at about 170 to 200 bytes each (see "Performance"). The output is written a piece at a time, so its size is not limited by the length of a string. If writing fails partway (a closed pipe, which ends the command with exit code 3), the part already written stays on standard output, so a JSON or SARIF document may be cut short.
 - **`--fix` writes a re-serialised copy** (see above), as does `--write` over the original, and fixes only the rules marked fixable.
-- **One format only.** GeoJSON is the only reader. A feature collection must be in one file; there is no NDJSON reader yet, and an input that looks like it (a second value on a new line after the first) says so.
+- **The format is chosen by extension or `--input-format`, never from the content.** A newline-delimited file named `.geojson` fails with a message that says so (a second value on a new line), and a GeoJSON document named `.ndjson` fails at its first line with one input error and no findings. Only GeoJSON, newline-delimited GeoJSON and GeoJSON text sequences are read; TopoJSON is not, and a feature collection must be in one file. In the two line-based formats a finding is placed at the start of its feature, not at the value inside it, a column counts a text sequence's record separator as the first character of its line, and `--fix` does not apply. Each line or record is parsed whole, so memory follows the longest one.
 - **A severity set in the configuration applies to every finding of the rule.** A rule that reports some findings as errors and others as warnings (`self-intersection`, for a touch) reports them all at the severity you chose; `off` removes the rule for the file.
 
 ## Performance

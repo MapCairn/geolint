@@ -15,8 +15,8 @@ type Reply<Output> =
  * The worker script receives `{ index, input }` messages and answers each with
  * `{ index, output }` or `{ index, failure }` (an error message). Inputs and
  * outputs must be structured-clone safe. At most `jobs` threads run, and never
- * more than there are inputs. A worker that fails, or exits early, rejects the
- * call and stops the others.
+ * more than there are inputs. A worker that fails, or exits early with any
+ * exit code, rejects the call and stops the others.
  */
 export function mapInThreads<Input, Output>(
   workerUrl: URL,
@@ -75,10 +75,17 @@ export function mapInThreads<Input, Output>(
         dispatch(worker);
       });
       worker.on("error", fail);
+      worker.on("messageerror", fail);
       worker.on("exit", (code) => {
-        if (code !== 0 && !settled) {
-          fail(new Error(`A worker thread stopped with exit code ${code}.`));
-        }
+        // Once the call has settled `stopAll` ends every thread, so an exit
+        // before that, whatever its code, left an input without an answer.
+        fail(
+          new Error(
+            code === 0
+              ? "A worker thread stopped before it answered."
+              : `A worker thread stopped with exit code ${code}.`,
+          ),
+        );
       });
       dispatch(worker);
     }
