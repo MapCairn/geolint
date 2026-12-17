@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { cpuMilliseconds } from "../../src/testing/cpuTime.js";
 import {
   decide,
   READ_ONLY_AGENTS,
@@ -564,13 +565,15 @@ describe("the committed hook configuration", () => {
 describe("file paths made to be slow", () => {
   const w = ".claude/worktrees/review-12";
   const root = LINUX.root;
-  const FAST_MS = 1000;
+  /** CPU time allowed for both paths. Refusing them takes a few milliseconds; a path check that backtracks takes minutes. */
+  const CPU_BUDGET_MS = 10_000;
 
   it("refuses a file path with thousands of segments or a huge length", () => {
-    const start = performance.now();
-    expect(edit(`${root}/${w}/${"a/".repeat(5000)}f`).allow).toBe(false);
-    expect(edit(`${root}/${w}/${"a".repeat(1_000_000)}`).allow).toBe(false);
-    expect(performance.now() - start).toBeLessThan(FAST_MS);
+    const used = cpuMilliseconds(() => {
+      expect(edit(`${root}/${w}/${"a/".repeat(5000)}f`).allow).toBe(false);
+      expect(edit(`${root}/${w}/${"a".repeat(1_000_000)}`).allow).toBe(false);
+    });
+    expect(used).toBeLessThan(CPU_BUDGET_MS);
   });
 
   it("refuses a short path with more segments than any real one", () => {

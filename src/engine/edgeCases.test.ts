@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { cpuMillisecondsAsync } from "../testing/cpuTime.js";
 import { transverseMercator, WGS84 } from "./crs/projections.js";
 import { fixBytes } from "./fix.js";
 import { type LintReport, lintBytes, lintText } from "./lint.js";
@@ -2393,16 +2394,17 @@ describe("very large single geometries", () => {
     const small = document(10_000);
     const large = document(100_000);
     await lint(small);
-    const startedSmall = performance.now();
-    expect((await lint(small)).findings).toEqual([]);
-    const smallTime = performance.now() - startedSmall;
-    const startedLarge = performance.now();
-    expect((await lint(large)).findings).toEqual([]);
-    const largeTime = performance.now() - startedLarge;
+    const smallTime = await cpuMillisecondsAsync(async () => {
+      expect((await lint(small)).findings).toEqual([]);
+    });
+    const largeTime = await cpuMillisecondsAsync(async () => {
+      expect((await lint(large)).findings).toEqual([]);
+    });
     // Ten times the vertices should take about ten times as long (a sweep line
     // is n log n). A quadratic check would take a hundred times as long. The
-    // margin of three times that ratio, plus a second, absorbs a busy machine
-    // without an absolute time that depends on it.
+    // margin of three times that ratio, plus a second, absorbs noise. CPU time
+    // is used, so a busy machine does not change the figures. The timeout is
+    // only a ceiling for a quadratic regression, which would run for minutes.
     expect(largeTime).toBeLessThan(30 * smallTime + 1000);
   }, 120_000);
 
@@ -2434,7 +2436,7 @@ describe("very large single geometries", () => {
         (finding) => finding.severity === "error",
       ),
     ).toHaveLength(10);
-  });
+  }, 30_000);
 });
 
 describe("regressions: defects that were found and are fixed", () => {

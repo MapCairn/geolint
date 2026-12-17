@@ -2,6 +2,7 @@
 // Copyright MapCairn contributors
 import fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
+import { cpuMilliseconds } from "../../testing/cpuTime.js";
 import type { Position } from "./predicates.js";
 import { orientation } from "./predicates.js";
 import {
@@ -34,12 +35,6 @@ const HUB_PETALS = 8000;
 const HUB_BUDGET_MS = 10_000;
 
 vi.setConfig({ testTimeout: TEST_TIMEOUT_MS });
-
-/** CPU time used by this process, so a busy machine does not fail a timing check. */
-function cpuMilliseconds(): number {
-  const usage = process.cpuUsage();
-  return (usage.user + usage.system) / 1000;
-}
 
 function seg(ax: number, ay: number, bx: number, by: number): Segment {
   return { start: [ax, ay], end: [bx, by] };
@@ -1024,9 +1019,10 @@ describe("scaling", () => {
 
   it("finds no crossing in a flower of 8,000 petals, whose 16,000 edges meet at one point, quickly", () => {
     const ring = flower(HUB_PETALS);
-    const started = cpuMilliseconds();
-    const result = findRingIntersections(ring, { only: "cross" });
-    const elapsed = cpuMilliseconds() - started;
+    let result!: ReturnType<typeof findRingIntersections>;
+    const elapsed = cpuMilliseconds(() => {
+      result = findRingIntersections(ring, { only: "cross" });
+    });
     expect(result).toEqual({ intersections: [], stopped: false });
     expect(elapsed).toBeLessThan(HUB_BUDGET_MS);
   });
@@ -1043,9 +1039,10 @@ describe("scaling", () => {
 
   it("finds nothing in a simple 200,000-vertex circle, quickly", () => {
     const ring = circle(SCALE_VERTICES);
-    const started = cpuMilliseconds();
-    const result = findRingIntersections(ring);
-    const elapsed = cpuMilliseconds() - started;
+    let result!: ReturnType<typeof findRingIntersections>;
+    const elapsed = cpuMilliseconds(() => {
+      result = findRingIntersections(ring);
+    });
     expect(result.intersections).toEqual([]);
     expect(elapsed).toBeLessThan(SCALE_BUDGET_MS);
   });
@@ -1056,9 +1053,10 @@ describe("scaling", () => {
     const swapped = ring.slice();
     swapped[at] = ring[at + 1] as Position;
     swapped[at + 1] = ring[at] as Position;
-    const started = cpuMilliseconds();
-    const result = findRingIntersections(swapped);
-    const elapsed = cpuMilliseconds() - started;
+    let result!: ReturnType<typeof findRingIntersections>;
+    const elapsed = cpuMilliseconds(() => {
+      result = findRingIntersections(swapped);
+    });
     expect(result.stopped).toBe(false);
     expect(result.intersections).toHaveLength(1);
     expect(result.intersections[0]).toMatchObject({
@@ -1072,9 +1070,10 @@ describe("scaling", () => {
   it("finds nothing in a simple 200,000-vertex comb whose sweep line holds 100,000 edges", () => {
     const ring = comb(SCALE_VERTICES / 4);
     expect(ring.length).toBeGreaterThanOrEqual(SCALE_VERTICES);
-    const started = cpuMilliseconds();
-    const result = findRingIntersections(ring);
-    const elapsed = cpuMilliseconds() - started;
+    let result!: ReturnType<typeof findRingIntersections>;
+    const elapsed = cpuMilliseconds(() => {
+      result = findRingIntersections(ring);
+    });
     expect(result.intersections).toEqual([]);
     expect(elapsed).toBeLessThan(SCALE_BUDGET_MS);
   });
