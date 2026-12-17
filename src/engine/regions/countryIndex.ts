@@ -128,17 +128,7 @@ function box(ring: Ring, margin: number): [number, number, number, number] {
   return [minX - margin, minY - margin, maxX + margin, maxY + margin];
 }
 
-/**
- * Builds a country lookup from the artefact. Polygons are indexed by their
- * bounding boxes (grown by the country's tolerance) in an R-tree, so a lookup
- * touches only the polygons near the point.
- *
- * `contains` is true for a position inside a polygon of the country, or within
- * the country's tolerance of its outline. The tolerance exists because the
- * outlines are coarse: at 1:110m a real coastline can be tens of kilometres
- * from the drawn one.
- */
-export function createCountryIndex(artefact: CountryArtefact): CountryIndex {
+function decodePolygons(artefact: CountryArtefact): DecodedPolygon[] {
   const polygons: DecodedPolygon[] = [];
   for (const country of artefact.countries) {
     for (const rings of country.polygons) {
@@ -152,68 +142,104 @@ export function createCountryIndex(artefact: CountryArtefact): CountryIndex {
       }
     }
   }
-  const codes = new Set(artefact.countries.map((country) => country.code));
+  return polygons;
+}
+
+function union(known: Bounds | undefined, other: Bounds): Bounds {
+  if (known === undefined) {
+    return other;
+  }
+  return [
+    Math.min(known[0], other[0]),
+    Math.min(known[1], other[1]),
+    Math.max(known[2], other[2]),
+    Math.max(known[3], other[3]),
+  ];
+}
+
+/** The bounding box of every polygon of each country, by code. */
+function boundsByCode(
+  polygons: readonly DecodedPolygon[],
+): Map<string, Bounds> {
   const bounds = new Map<string, Bounds>();
   for (const polygon of polygons) {
-    const [west, south, east, north] = box(polygon.rings[0] as Ring, 0);
-    const known = bounds.get(polygon.code);
-    bounds.set(
-      polygon.code,
-      known === undefined
-        ? [west, south, east, north]
-        : [
-            Math.min(known[0], west),
-            Math.min(known[1], south),
-            Math.max(known[2], east),
-            Math.max(known[3], north),
-          ],
-    );
+    const outline = box(polygon.rings[0] as Ring, 0);
+    bounds.set(polygon.code, union(bounds.get(polygon.code), outline));
   }
-  const index = new Flatbush(Math.max(polygons.length, 1));
+  return bounds;
+}
+
+/** An R-tree over the polygons' bounding boxes, grown by each polygon's tolerance. */
+function buildTree(polygons: readonly DecodedPolygon[]): Flatbush {
+  const tree = new Flatbush(polygons.length);
   for (const polygon of polygons) {
     const [minX, minY, maxX, maxY] = box(
       polygon.rings[0] as Ring,
       polygon.tolerance,
     );
-    index.add(minX, minY, maxX, maxY);
+    tree.add(minX, minY, maxX, maxY);
   }
-  if (polygons.length === 0) {
-    index.add(0, 0, 0, 0);
-  }
-  index.finish();
+  tree.finish();
+  return tree;
+}
 
+function containsInCountry(
+  polygon: DecodedPolygon,
+  longitude: number,
+  latitude: number,
+): boolean {
+  return (
+    insidePolygon(polygon.rings, longitude, latitude) ||
+    nearOutline(
+      polygon.rings,
+      longitude,
+      latitude,
+      polygon.tolerance * polygon.tolerance,
+    )
+  );
+}
+
+/**
+ * Builds a country lookup from the artefact. Polygons are indexed by their
+ * bounding boxes (grown by the country's tolerance) in an R-tree, so a lookup
+ * touches only the polygons near the point.
+ *
+ * `contains` is true for a position inside a polygon of the country, or within
+ * the country's tolerance of its outline. The tolerance exists because the
+ * outlines are coarse: at 1:110m a real coastline can be tens of kilometres
+ * from the drawn one.
+ */
+export function createCountryIndex(artefact: CountryArtefact): CountryIndex {
+  const polygons = decodePolygons(artefact);
+  const codes = new Set(artefact.countries.map((country) => country.code));
+  const bounds = boundsByCode(polygons);
+  const known = {
+    has: (code: string) => codes.has(code),
+    bounds: (code: string) => bounds.get(code),
+  };
+  if (polygons.length === 0) {
+    return {
+      ...known,
+      locate: () => undefined,
+      contains: () => false,
+    };
+  }
+  const tree = buildTree(polygons);
+  const near = (longitude: number, latitude: number): DecodedPolygon[] =>
+    tree
+      .search(longitude, latitude, longitude, latitude)
+      .map((id) => polygons[id] as DecodedPolygon);
   return {
-    has: (code) => codes.has(code),
-    bounds: (code) => bounds.get(code),
-    locate: (longitude, latitude) => {
-      if (polygons.length === 0) {
-        return undefined;
-      }
-      const found = index
-        .search(longitude, latitude, longitude, latitude)
-        .map((id) => polygons[id] as DecodedPolygon)
-        .find((polygon) => insidePolygon(polygon.rings, longitude, latitude));
-      return found?.code;
-    },
-    contains: (code, longitude, latitude) => {
-      if (polygons.length === 0) {
-        return false;
-      }
-      return index
-        .search(longitude, latitude, longitude, latitude)
-        .some((id) => {
-          const polygon = polygons[id] as DecodedPolygon;
-          return (
-            polygon.code === code &&
-            (insidePolygon(polygon.rings, longitude, latitude) ||
-              nearOutline(
-                polygon.rings,
-                longitude,
-                latitude,
-                polygon.tolerance * polygon.tolerance,
-              ))
-          );
-        });
-    },
+    ...known,
+    locate: (longitude, latitude) =>
+      near(longitude, latitude).find((polygon) =>
+        insidePolygon(polygon.rings, longitude, latitude),
+      )?.code,
+    contains: (code, longitude, latitude) =>
+      near(longitude, latitude).some(
+        (polygon) =>
+          polygon.code === code &&
+          containsInCountry(polygon, longitude, latitude),
+      ),
   };
 }

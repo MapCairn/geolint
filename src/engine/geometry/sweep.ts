@@ -2,7 +2,13 @@
 // Copyright MapCairn contributors
 
 import type { Position } from "./predicates.js";
-import { onSegment, orientation, samePosition } from "./predicates.js";
+import {
+  onSegment,
+  orientation,
+  samePosition,
+  xOf,
+  yOf,
+} from "./predicates.js";
 import { isProvablySimpleRing } from "./starShapedRing.js";
 
 /**
@@ -164,14 +170,6 @@ const BITS_BASE = 2;
 
 const view = new DataView(new ArrayBuffer(FLOAT64_BYTES));
 
-function xOf(position: Position): number {
-  return position[0] as number;
-}
-
-function yOf(position: Position): number {
-  return position[1] as number;
-}
-
 function compareNumbers(a: number, b: number): Sign {
   if (a === b) {
     return 0;
@@ -299,6 +297,17 @@ function clamp(value: number, low: number, high: number): number {
   return Math.min(Math.max(value, low), high);
 }
 
+/** The span of x or y that both edges cover: the larger of their lows to the smaller of their highs. */
+function overlapRange(
+  s: Edge,
+  t: Edge,
+  of: (position: Position) => number,
+): readonly [number, number] {
+  const low = (edge: Edge): number => Math.min(of(edge.left), of(edge.right));
+  const high = (edge: Edge): number => Math.max(of(edge.left), of(edge.right));
+  return [Math.max(low(s), low(t)), Math.min(high(s), high(t))];
+}
+
 /** The single point where two edges cross in their interiors, exactly, and as a double. */
 function crossingOf(s: Edge, t: Edge): Contact {
   const a = scaledEdge(s);
@@ -316,23 +325,11 @@ function crossingOf(s: Edge, t: Edge): Contact {
     x = -x;
     y = -y;
   }
+  const [lowX, highX] = overlapRange(s, t, xOf);
+  const [lowY, highY] = overlapRange(s, t, yOf);
   const point: [number, number] = [
-    clamp(
-      scaledRatio(x, denominator),
-      Math.max(xOf(s.left), xOf(t.left)),
-      Math.min(xOf(s.right), xOf(t.right)),
-    ),
-    clamp(
-      scaledRatio(y, denominator),
-      Math.max(
-        Math.min(yOf(s.left), yOf(s.right)),
-        Math.min(yOf(t.left), yOf(t.right)),
-      ),
-      Math.min(
-        Math.max(yOf(s.left), yOf(s.right)),
-        Math.max(yOf(t.left), yOf(t.right)),
-      ),
-    ),
+    clamp(scaledRatio(x, denominator), lowX, highX),
+    clamp(scaledRatio(y, denominator), lowY, highY),
   ];
   return {
     kind: "cross",

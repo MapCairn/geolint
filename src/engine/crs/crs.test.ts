@@ -5,13 +5,21 @@ import {
   AIRY_1830,
   BESSEL_1841,
   GRS80,
-  inverseLambertConformalConic,
-  inverseTransverseMercator,
   inverseWebMercator,
+  lambertConformalConic,
+  transverseMercator,
   WEB_MERCATOR_RADIUS,
   WGS84,
 } from "./projections.js";
-import { allUtmZones, fitsArea, OTHER_SYSTEMS, utmSystem } from "./systems.js";
+import { fitsArea, OTHER_SYSTEMS, UTM_SYSTEMS } from "./systems.js";
+
+const utmZone = (code: number) => {
+  const found = UTM_SYSTEMS.find((system) => system.code === `EPSG:${code}`);
+  if (found === undefined) {
+    throw new Error(`no UTM system EPSG:${code}`);
+  }
+  return found;
+};
 
 const close = (
   actual: readonly number[],
@@ -31,21 +39,17 @@ const utm31 = {
   falseNorthing: 0,
 };
 
-describe("inverseTransverseMercator", () => {
+describe("transverseMercator", () => {
   it("puts the false origin on the central meridian at the equator", () => {
-    close(inverseTransverseMercator(utm31, 500000, 0), [3, 0], 9);
+    close(transverseMercator(utm31)(500000, 0), [3, 0], 9);
   });
 
   it("gives the published northing for 45 degrees on the central meridian", () => {
-    close(inverseTransverseMercator(utm31, 500000, 4982950.4), [3, 45], 6);
+    close(transverseMercator(utm31)(500000, 4982950.4), [3, 45], 6);
   });
 
   it("finds the Eiffel Tower from its UTM 31N coordinates", () => {
-    close(
-      inverseTransverseMercator(utm31, 448251.9, 5411932.7),
-      [2.2945, 48.8584],
-      3,
-    );
+    close(transverseMercator(utm31)(448251.9, 5411932.7), [2.2945, 48.8584], 3);
   });
 
   it("honours a latitude of origin, a false northing and another ellipsoid", () => {
@@ -118,7 +122,7 @@ describe("the South African Lo systems", () => {
   });
 });
 
-describe("inverseLambertConformalConic", () => {
+describe("lambertConformalConic", () => {
   const lambert = {
     ellipsoid: GRS80,
     firstParallel: 49,
@@ -130,15 +134,11 @@ describe("inverseLambertConformalConic", () => {
   };
 
   it("puts the false origin at its latitude and central meridian", () => {
-    close(inverseLambertConformalConic(lambert, 700000, 6600000), [3, 46.5], 9);
+    close(lambertConformalConic(lambert)(700000, 6600000), [3, 46.5], 9);
   });
 
   it("finds Paris from Lambert-93 coordinates", () => {
-    close(
-      inverseLambertConformalConic(lambert, 652000, 6862000),
-      [2.35, 48.85],
-      1,
-    );
+    close(lambertConformalConic(lambert)(652000, 6862000), [2.35, 48.85], 1);
   });
 
   it("finds Vienna on Austria Lambert, within the datum shift", () => {
@@ -183,31 +183,31 @@ describe("inverseWebMercator", () => {
 
 describe("the candidate systems", () => {
   it("lists a UTM zone with its EPSG code and name, north and south", () => {
-    expect(utmSystem(34, false)).toMatchObject({
+    expect(utmZone(32734)).toMatchObject({
       code: "EPSG:32734",
       name: "WGS 84 / UTM zone 34S",
     });
-    expect(utmSystem(31, true)).toMatchObject({
+    expect(utmZone(32631)).toMatchObject({
       code: "EPSG:32631",
       name: "WGS 84 / UTM zone 31N",
     });
   });
 
   it("has sixty zones in each hemisphere", () => {
-    const zones = allUtmZones();
+    const zones = UTM_SYSTEMS;
     expect(zones).toHaveLength(120);
     expect(new Set(zones.map((zone) => zone.code)).size).toBe(120);
   });
 
   it("puts a southern northing south of the equator", () => {
-    const zone = utmSystem(34, false);
+    const zone = utmZone(32734);
     const [longitude, latitude] = zone.inverse(262000, 6247000);
     expect(longitude).toBeCloseTo(18.4, 0);
     expect(latitude).toBeCloseTo(-33.9, 0);
   });
 
   it("decides whether a result is in the area of use, with a margin", () => {
-    const zone = utmSystem(34, false);
+    const zone = utmZone(32734);
     expect(fitsArea(zone, [18.4, -33.9])).toBe(true);
     expect(fitsArea(zone, [10, -33.9])).toBe(false);
     expect(fitsArea(zone, [18.4, 10])).toBe(false);
@@ -225,9 +225,38 @@ describe("the candidate systems", () => {
     }
   });
 
+  it("builds the UTM zone list once", async () => {
+    const again = await import("./systems.js");
+    expect(again.UTM_SYSTEMS).toBe(UTM_SYSTEMS);
+  });
+
   it("describes each other system's range", () => {
     for (const system of OTHER_SYSTEMS) {
       expect(system.describeRange.length).toBeGreaterThan(10);
     }
   });
+});
+
+describe("results at the edges of the zones and in the conic systems", () => {
+  const cases: readonly [string, number, number, number, number][] = [
+    ["EPSG:32631", 500000, 9330000, 3, 84.01707470947385],
+    ["EPSG:32631", 166000, 9330000, -23.61836660387424, 83.3137947054793],
+    ["EPSG:32631", 834000, 9330000, 29.618366603874236, 83.3137947054793],
+    ["EPSG:32734", 500000, 1120000, 21, -79.98579211807974],
+    ["EPSG:32734", 166000, 1120000, 4.278681853708202, -79.55309216320224],
+    ["EPSG:2154", 650000, 6500000, 2.358628108240028, 45.597689546472424],
+    ["EPSG:31287", 500000, 500000, 14.68415173953929, 48.39191958337961],
+    ["EPSG:3812", 500000, 500000, 2.3063923288923527, 49.29347501650915],
+    ["EPSG:3006", 650000, 6500000, 17.582449511121858, 58.61437229694774],
+  ];
+
+  it.each(cases)(
+    "%s at %d, %d is unchanged",
+    (code, x, y, longitude, latitude) => {
+      const system = [...OTHER_SYSTEMS, ...UTM_SYSTEMS].find(
+        (candidate) => candidate.code === code,
+      );
+      close(system?.inverse(x, y) ?? [], [longitude, latitude], 10);
+    },
+  );
 });
