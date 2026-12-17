@@ -58,7 +58,7 @@ export const ZONE = [".claude", "worktrees"];
  * @param {Platform} platform
  * @returns {{ root: string | null, rest: string }}
  */
-export function splitRoot(raw, platform) {
+function splitRoot(raw, platform) {
   if (platform !== "win32") {
     if (raw.startsWith("//")) {
       return { root: "//", rest: raw.slice(2) };

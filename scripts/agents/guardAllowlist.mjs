@@ -2,10 +2,9 @@
 // Copyright MapCairn contributors
 /**
  * The commands a read-only reviewer may run in Bash, as a default-deny
- * allowlist. `guardWrites.mjs` asks this module first: a command that is not
- * on the list is refused, whatever it does. A command that is on it is then
- * read by the older shell rules in `guardCommands.mjs`, which can only add a
- * refusal.
+ * allowlist. `guardWrites.mjs` asks this module about every Bash call: a
+ * command that is not on the list is refused, whatever it does, and nothing
+ * else reads a command that is on it.
  *
  * A command is read with a strict lexer, not as a shell would read it. It
  * accepts plain words, single-quoted text and double-quoted text with no `$`,
@@ -60,7 +59,15 @@ const IN_SINGLE = /^[\x20-\x7e]$/;
 
 /**
  * @typedef {{ word: string } | { op: "&&" }} Lexeme
- * @typedef {import("./guardCommands.mjs").Walk} Walk
+ */
+
+/**
+ * Where a command runs: the folder (`null` when it is not known), moved by a
+ * leading `cd`, and what the path checks need to know.
+ *
+ * @typedef {object} Walk
+ * @property {string | null} cwd
+ * @property {import("./guardPaths.mjs").Context} context
  */
 
 /**

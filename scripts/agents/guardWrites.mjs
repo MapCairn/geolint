@@ -23,10 +23,10 @@
  * Linux and Windows (backslashes, drive letters, Git Bash `/c/` paths, `\\?\`
  * prefixes, `.` and `..`, case-insensitive file systems, symbolic links).
  *
- * A Bash command must first be on the default-deny allowlist in
+ * A Bash command must be on the default-deny allowlist in
  * `guardAllowlist.mjs`: plain words with no shell syntax, matching one of the
- * listed commands and its options. A command that is on it is then read by the
- * older shell rules in `guardCommands.mjs`, which can only add a refusal.
+ * listed commands and its options. Nothing else reads the command, so the list
+ * is the whole rule.
  *
  * It is a tripwire, not a sandbox. The allowed commands run with the agent's
  * own permissions, `git fetch` and `gh` reach the network, and the guard sees
@@ -43,7 +43,6 @@ import { readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isEntryPoint } from "../entryPoint.mjs";
 import { checkAllowlist } from "./guardAllowlist.mjs";
-import { checkCommand } from "./guardCommands.mjs";
 import {
   canWrite,
   projectOf,
@@ -166,14 +165,9 @@ function decideFile(agent, raw, cwd, context) {
  */
 function decideCommand(agent, command, cwd, context) {
   const here = resolvePath(cwd, null, context.platform);
-  const walk = () => ({
-    cwd: here === undefined ? null : show(here),
-    context,
-    depth: 0,
-  });
+  const walk = { cwd: here === undefined ? null : show(here), context };
   const text = typeof command === "string" ? command : "";
-  const reason =
-    checkAllowlist(text, agent, walk()) ?? checkCommand(text, walk());
+  const reason = checkAllowlist(text, agent, walk);
   return reason === undefined ? { allow: true } : refuse(agent, reason);
 }
 

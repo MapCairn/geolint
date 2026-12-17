@@ -22,6 +22,7 @@ import {
   READ_ONLY_AGENTS,
   // @ts-expect-error The scripts are dependency-free JavaScript with JSDoc types.
 } from "../agents/guardWrites.mjs";
+import { FROM_PROJECT, FROM_WORKTREE, WINDOWS_FORMS } from "./guardRefusals.js";
 
 const REPO = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -924,6 +925,76 @@ describe("the commands each reviewer's role text names", () => {
         "utf8",
       );
       expect(text, agent).toContain(ALLOWLIST_FILE);
+    }
+  });
+});
+
+/** The corpus as commands and the folder each runs in, on Linux. */
+const LINUX_REFUSALS: [string, string][] = [
+  ...FROM_PROJECT.map((command): [string, string] => [command, ROOT]),
+  ...FROM_WORKTREE.map((command): [string, string] => [command, WORKTREE]),
+];
+
+describe("attacks the allowlist refuses on its own", () => {
+  it("has the attack corpus to check", () => {
+    expect(FROM_PROJECT.length).toBeGreaterThan(500);
+    expect(FROM_WORKTREE.length).toBeGreaterThan(20);
+    expect(WINDOWS_FORMS.length).toBeGreaterThan(5);
+  });
+
+  it.each(READ_ONLY_AGENTS as string[])(
+    "refuses all of them for %s",
+    (agent) => {
+      // The worktree is registered, so a refusal there is the command's own.
+      expect(bash("git restore src/a.ts", agent, WORKTREE).allow).toBe(
+        agent === "test-reviewer",
+      );
+      const allowed = LINUX_REFUSALS.filter(
+        ([command, cwd]) => bash(command, agent, cwd).allow,
+      );
+      expect(allowed).toEqual([]);
+    },
+  );
+
+  it.each(READ_ONLY_AGENTS as string[])(
+    "refuses the Windows forms for %s, in and out of a worktree",
+    (agent) => {
+      const windows = "C:\\Users\\dev\\geolint";
+      const tree = `${windows}\\.claude\\worktrees\\review-12`;
+      const allows = (command: string, cwd: string) =>
+        decide(
+          {
+            tool_name: "Bash",
+            tool_input: { command },
+            cwd,
+            agent_type: agent,
+          },
+          {
+            projectDir: windows,
+            platform: "win32",
+            realpath: (p: string) => p,
+            tempDirs: [],
+            readText: (file: string) =>
+              /review-12[\\/]\.git$/i.test(file)
+                ? "gitdir: C:/Users/dev/geolint/.git/worktrees/review-12\n"
+                : undefined,
+          },
+        ).allow;
+      expect(
+        allows("pnpm install --frozen-lockfile --ignore-scripts", tree),
+      ).toBe(agent === "test-reviewer");
+      const allowed = WINDOWS_FORMS.flatMap((command) =>
+        [windows, tree].filter((cwd) => allows(command, cwd)),
+      );
+      expect(allowed).toEqual([]);
+    },
+  );
+
+  it("says in each refusal that the caller is a read-only reviewer", () => {
+    for (const [command, cwd] of LINUX_REFUSALS) {
+      expect(bash(command, "test-reviewer", cwd).reason, command).toMatch(
+        /read-only reviewer/,
+      );
     }
   });
 });
