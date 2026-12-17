@@ -144,7 +144,7 @@ describe("fixFile of a line-based file", () => {
     const file = path.join(folder, "rows.geojsons");
     writeFileSync(file, `\u001e${messy(1)}\n\u001e${messy(1.123456789)}\n`);
     const outcome = await fixInPlace(file, await buildContext({}), rules);
-    expect(outcome.written).toBe(realpathSync(file));
+    expect(outcome.written).toBe(realpathSync.native(file));
     expect(readFileSync(file, "utf8")).toBe(
       `\u001e${messy(1)}\n\u001e${messy(1.1234568)}\n`,
     );
