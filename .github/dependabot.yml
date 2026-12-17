@@ -22,8 +22,11 @@ updates:
       npm:
         patterns:
           - "*"
+  # `/` covers the workflows; the composite action under `.github/actions` is listed too.
   - package-ecosystem: "github-actions"
-    directory: "/"
+    directories:
+      - "/"
+      - "/.github/actions/setup"
     schedule:
       interval: "weekly"
       day: "thursday"
@@ -36,6 +39,14 @@ updates:
   # The TruffleHog scanner image pinned in `.github/trufflehog/Dockerfile`.
   - package-ecosystem: "docker"
     directory: "/.github/trufflehog"
+    schedule:
+      interval: "weekly"
+      day: "thursday"
+      time: "12:00"
+      timezone: "Africa/Johannesburg"
+  # The zizmor image pinned in `.github/zizmor/Dockerfile`.
+  - package-ecosystem: "docker"
+    directory: "/.github/zizmor"
     schedule:
       interval: "weekly"
       day: "thursday"

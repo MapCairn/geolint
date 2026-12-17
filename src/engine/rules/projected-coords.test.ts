@@ -381,3 +381,59 @@ describe("projected-coords with a region", () => {
     expect(found[0]?.data?.candidates).toEqual([]);
   });
 });
+
+describe("projected-coords reprojection command", () => {
+  const COMMAND = "ogr2ogr -s_srs";
+
+  it("adds a command for one system that fits every position, and keeps the guess visible", async () => {
+    const [finding] = projectedCoordsRule.check(
+      point(530000, 180000),
+      await withRegion("GB"),
+    );
+    expect(codes([finding] as never)).toEqual(["EPSG:27700"]);
+    expect(finding?.message).toContain(
+      "If the data is in EPSG:27700, check that first and then run: ogr2ogr -s_srs EPSG:27700 -t_srs EPSG:4326 -f GeoJSON out.geojson in.geojson",
+    );
+    expect(finding?.data?.command).toBe(
+      "ogr2ogr -s_srs EPSG:27700 -t_srs EPSG:4326 -f GeoJSON out.geojson in.geojson",
+    );
+  });
+
+  it("adds none when several systems fit", async () => {
+    const [finding] = projectedCoordsRule.check(
+      point(262000, 6247000),
+      noRegion,
+    );
+    expect(finding?.message).not.toContain(COMMAND);
+    expect(finding?.data?.command).toBeUndefined();
+  });
+
+  it("adds none when the numbers fit no system", () => {
+    const [finding] = projectedCoordsRule.check(point(1e9, 1e9), noRegion);
+    expect(finding?.message).not.toContain(COMMAND);
+  });
+
+  it("adds none for a Lo zone, whose axes are westing then southing", async () => {
+    const found = projectedCoordsRule.check(
+      point(-25000, -3750000),
+      await withRegion("ZA"),
+    );
+    expect(found[0]?.message).not.toContain(COMMAND);
+  });
+
+  it("adds none when the one system fits only part of the positions", async () => {
+    const found = projectedCoordsRule.check(
+      feature({
+        type: "MultiPoint",
+        coordinates: [
+          [530000, 180000],
+          [530000, 180000],
+          [530000, 180000],
+          [1, 1000],
+        ],
+      }),
+      await withRegion("GB"),
+    );
+    expect(found[0]?.message).not.toContain(COMMAND);
+  });
+});

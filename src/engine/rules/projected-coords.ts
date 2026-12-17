@@ -33,6 +33,8 @@ interface Candidate {
   readonly name: string;
   readonly reason: string;
   readonly share: number;
+  /** Whether a converter can be told this code without it reading the axes the wrong way round. */
+  readonly reprojectable: boolean;
 }
 
 /** The largest a swapped (latitude, longitude) pair's second number can be and still be a longitude. */
@@ -109,6 +111,7 @@ function candidatesWithoutRegion(
           reason:
             "easting between 100,000 and 900,000 and a northing that fits a hemisphere; give --region to find the zone",
           share: 1,
+          reprojectable: false,
         });
       }
     } else if (fitShare(system, points) === 1) {
@@ -117,6 +120,7 @@ function candidatesWithoutRegion(
         name: system.name,
         reason: system.describeRange,
         share: 1,
+        reprojectable: system.unusualAxes !== true,
       });
     }
   }
@@ -149,15 +153,35 @@ function candidatesWithRegion(
         name: system.name,
         reason: `puts ${Math.round(share * PERCENT)} per cent of the positions checked in ${context.regions.join(" or ")}`,
         share,
+        reprojectable: system.unusualAxes !== true,
       });
     }
   }
   return scored.sort((a, b) => b.share - a.share);
 }
 
+/**
+ * A command that converts a file from the one system the finding names, or
+ * `undefined`. It is given only when a single system fits every position
+ * checked, because a wrong code gives a clean-looking file in the wrong place.
+ */
+function reprojectionCommand(
+  candidates: readonly Candidate[],
+): string | undefined {
+  const [only] = candidates;
+  if (candidates.length !== 1 || only === undefined) {
+    return undefined;
+  }
+  if (only.share < 1 || !only.reprojectable) {
+    return undefined;
+  }
+  return `ogr2ogr -s_srs ${only.code} -t_srs EPSG:4326 -f GeoJSON out.geojson in.geojson`;
+}
+
 function describeCandidates(
   candidates: readonly Candidate[],
   regions: readonly string[],
+  command: string | undefined,
 ): string {
   if (candidates.length === 0) {
     const where =
@@ -169,7 +193,11 @@ function describeCandidates(
     others.length > 0
       ? ` Also possible: ${others.map((c) => c.code).join(", ")}.`
       : "";
-  return `The most likely system is ${best.name} (${best.code}): ${best.reason}.${more}`;
+  const convert =
+    command === undefined
+      ? ""
+      : ` If the data is in ${best.code}, check that first and then run: ${command}`;
+  return `The most likely system is ${best.name} (${best.code}): ${best.reason}.${more}${convert}`;
 }
 
 function check(feature: unknown, context: RuleContext): Finding[] {
@@ -187,13 +215,14 @@ function check(feature: unknown, context: RuleContext): Finding[] {
         ? candidatesWithRegion(points, context)
         : candidatesWithoutRegion(points)
     ).slice(0, MAX_CANDIDATES);
+    const command = reprojectionCommand(candidates);
     return [
       {
         ruleId: "projected-coords",
         severity: "error",
         confidence: "high",
         path: first.pointer,
-        message: `${projected.length === 1 ? "A position is" : `${projected.length} positions are`} outside the range of longitude (-180 to 180) and latitude (-90 to 90), so the coordinates are probably projected and not WGS 84. ${describeCandidates(candidates, context.regions)}`,
+        message: `${projected.length === 1 ? "A position is" : `${projected.length} positions are`} outside the range of longitude (-180 to 180) and latitude (-90 to 90), so the coordinates are probably projected and not WGS 84. ${describeCandidates(candidates, context.regions, command)}`,
         fixable: false,
         data: {
           count: projected.length,
@@ -202,6 +231,7 @@ function check(feature: unknown, context: RuleContext): Finding[] {
             name,
             reason,
           })),
+          ...(command === undefined ? {} : { command }),
         },
       } satisfies Finding,
     ];

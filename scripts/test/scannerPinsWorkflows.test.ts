@@ -22,38 +22,10 @@ function code(file: string): string {
     .join("\n");
 }
 
-/** Every value given to a `version:` input in the workflow. */
-function versions(source: string): string[] {
-  return [...source.matchAll(/^\s+version:\s*(\S+)\s*$/gm)].map(
-    (m) => m[1] ?? "",
-  );
-}
-
-const EXACT_VERSION = /^\d+\.\d+\.\d+$/;
-const SHA = /^[0-9a-f]{40}$/;
-
-describe(".github/workflows/zizmor.yml", () => {
-  const source = code("zizmor.yml");
-  const actionUses = [
-    ...source.matchAll(/uses:\s*zizmorcore\/zizmor-action@(\S+)/g),
-  ];
-
-  it("runs the zizmor action pinned by commit SHA in both jobs", () => {
-    expect(actionUses).toHaveLength(2);
-    for (const use of actionUses) {
-      expect(use[1]).toMatch(SHA);
-    }
-  });
-
-  it("names one exact zizmor version for each run, never latest or missing", () => {
-    const found = versions(source);
-    expect(found).toHaveLength(actionUses.length);
-    for (const version of found) {
-      expect(version).toMatch(EXACT_VERSION);
-    }
-    expect(new Set(found).size).toBe(1);
-  });
-});
+const DEPENDABOT = readFileSync(
+  path.join(REPO, ".github/dependabot.yml"),
+  "utf8",
+);
 
 describe("the TruffleHog scanner pin", () => {
   const source = code("secret-scan.yml");
@@ -77,11 +49,7 @@ describe("the TruffleHog scanner pin", () => {
   });
 
   it("is kept current by one Dependabot docker entry", () => {
-    const dependabot = readFileSync(
-      path.join(REPO, ".github/dependabot.yml"),
-      "utf8",
-    );
-    expect(dependabot).toMatch(
+    expect(DEPENDABOT).toMatch(
       /package-ecosystem:\s*"docker"\s+directory:\s*"\/\.github\/trufflehog"/,
     );
   });
@@ -99,6 +67,45 @@ describe("the TruffleHog scanner pin", () => {
 
   it("still reports verified results only", () => {
     expect(source).toContain("--results=verified");
+  });
+});
+
+describe("the zizmor scanner pin", () => {
+  const source = code("zizmor.yml");
+  const dockerfile = readFileSync(
+    path.join(REPO, ".github/zizmor/Dockerfile"),
+    "utf8",
+  );
+  const from = dockerfile.split("\n").filter((line) => /^\s*FROM\s/.test(line));
+
+  it("is one image line in a Dockerfile, by exact tag and digest, never latest", () => {
+    expect(from).toHaveLength(1);
+    expect(from[0]).toMatch(
+      /^FROM ghcr\.io\/zizmorcore\/zizmor:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/,
+    );
+  });
+
+  it("is the only place the workflow gets the scanner from, in both jobs", () => {
+    expect(source).not.toMatch(/zizmorcore\/zizmor/);
+    expect(source).not.toMatch(/^\s+version:/m);
+    expect(source.match(/p' \.github\/zizmor\/Dockerfile >>/g)).toHaveLength(2);
+  });
+
+  it("is kept current by one Dependabot docker entry", () => {
+    expect(DEPENDABOT).toMatch(
+      /package-ecosystem:\s*"docker"\s+directory:\s*"\/\.github\/zizmor"/,
+    );
+  });
+
+  it("lints again when the pinned image changes", () => {
+    expect(source).toMatch(/^\s+- "\.github\/zizmor\/Dockerfile"$/m);
+  });
+
+  it("keeps the default persona and uploads the SARIF results from the report job", () => {
+    expect(source.match(/--persona=regular/g)).toHaveLength(2);
+    expect(source).toContain("--format=github");
+    expect(source).toContain("--format=sarif");
+    expect(source).toMatch(/upload-sarif@[0-9a-f]{40}/);
   });
 });
 
