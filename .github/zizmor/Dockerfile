@@ -1,0 +1,4 @@
+# The one place the zizmor workflow linter is pinned. `.github/workflows/zizmor.yml`
+# runs this image and nothing builds from this file. Dependabot's docker ecosystem
+# raises the tag and the digest together (`.github/dependabot.yml`).
+FROM ghcr.io/zizmorcore/zizmor:1.32.0@sha256:3014cc8f68f663935f69b3c3e0e41f5ce102b268d97db13db0f62208747f860d
