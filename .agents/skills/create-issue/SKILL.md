@@ -41,7 +41,7 @@ Label an issue `good first issue` when someone new to the code could finish it i
 
 ## File it
 
-Write the body to a temporary file so formatting survives, then:
+Write the body to a file in your own new folder (`node scripts/agents/scratchDir.mjs new-issue-<topic>` prints it; never a shared name such as `issue.md`) so formatting survives, then:
 
 ```bash
 gh issue create --repo MapCairn/geolint --title "<title>" --body-file <path> --label "enhancement" [--milestone "<title>"]
@@ -53,5 +53,5 @@ On a fork, or without write access to the repository, labels and milestones may 
 
 - `ROADMAP.md` lists milestones, not issues, so an issue is never added to it. Only an outcome a release note could carry becomes a new milestone; say so in the issue, and the maintainer decides whether it joins the list and where.
 - If the issue is a child of a tracking issue, tick or add it in the tracker's task list: start from the current body (`node scripts/agents/issue-body.mjs <n> <file>` (the exact body, saved outside the repository as `pick-up-issue` section 4 says)), change only that line, and save it with `gh issue edit <n> --repo MapCairn/geolint --body-file <file>`. Without triage rights, post the child's number as a comment on the tracker.
-- If the person asked, start the work with the `pick-up-issue` skill.
+- If the work is queued for you or another agent, say so in your reply and, if the person asked, start it with the `pick-up-issue` skill.
 - Hand off with the report in `AGENTS.md` ("Definition of done"): the issue URL goes under **PR**, a duplicate found or a label refused under **Deviations**.

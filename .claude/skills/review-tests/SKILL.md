@@ -59,7 +59,7 @@ Choose two to four mutations from the code diff, preferring the places a wrong v
 - a member dropped from a list or a set the code checks against;
 - a parser rule loosened or tightened (accept an extra argument, refuse a valid form).
 
-For each, one at a time: edit only code in the scratch worktree, with your edit tool, and check with `git diff --stat` that exactly one line changed; run the narrowest set that should catch it, then the whole suite; record killed or survived and the test that killed it; restore with `git restore -- <file>` and check `git status` is clean. A survivor is a finding. Write the smallest case that would kill it, run that case against the mutant in a temporary test file, then delete the file. If your case does not kill the mutant either, say "fix unproven" rather than offer it.
+For each, one at a time: edit only code in the scratch worktree, with your edit tool, and check with `git diff --stat` that exactly one line changed; run the narrowest set that should catch it, then the whole suite; record killed or survived and the test that killed it; restore with `git restore -- <file>` and check `git status` is clean. A survivor is a finding. Write the smallest case that would kill it, run that case against the mutant in one clearly named temporary test file (`tmpKill.test.ts`), and give its path in your report: a reviewer does not delete files. If your case does not kill the mutant either, say "fix unproven" rather than offer it.
 
 A survivor counts only if the mutated line runs. Coverage shows that for a line (`pnpm exec vitest run --coverage --coverage.include=<file> --coverage.reporter=text`), but a covered line that no mutation can break proves nothing: the survivors are the measure, not the percentage.
 
@@ -82,7 +82,7 @@ When a test fails sometimes:
 
 ## 7. Clean up
 
-Delete any temporary test file, check `git status` is clean, `git worktree remove .claude/worktrees/review-<n>`, and confirm that nothing you started is still running. If a restore fails or `git worktree remove` refuses on a dirty tree, report the path and its state under Deviations; do not use `--force` or touch other worktrees.
+Check `git status` shows only your temporary test file, if you made one. With none, `git worktree remove .claude/worktrees/review-<n>`; with one, leave the worktree and report its path for your caller to remove. Confirm that nothing you started is still running. If a restore fails or `git worktree remove` refuses on a dirty tree, report the path and its state under Deviations; do not use `--force` or touch other worktrees.
 
 ## Report
 

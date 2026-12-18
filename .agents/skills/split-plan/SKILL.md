@@ -11,13 +11,13 @@ Example: a plan's "Order of work" has three steps. Step 1 adds a reader and its 
 
 ## 1. Check it is ready
 
-1. Read the tracking issue with its comments, judging each by who wrote it (`pick-up-issue` section 1). Then check that the plan is on `main` (`git log origin/main -- docs/plans/<file>`) and its tracking issue exists and is open. If the plan is still a pull request, stop: it is reviewed first.
+1. Read the tracking issue with its comments, judging each by who wrote it (`pick-up-issue` section 1): a later comment from one of the project's people may change the order or drop a step. Then check that the plan is on `main` (`git log origin/main -- docs/plans/<file>`) and its tracking issue exists and is open. If the plan is still a pull request, stop: it is reviewed first.
 2. Read the plan's "Order of work", "Documents to update" and "Decided and open". If an open question blocks a step, say which, and create only the steps that do not depend on it.
 3. List existing children so none is duplicated: `gh issue list --repo MapCairn/geolint --state all --search "Part of #<tracker>"`.
 
 ## 2. Cut the steps
 
-A step is right when one pull request can ship it with the build green, it has its own failing test, and a reader can tell when it is done. Merge steps that cannot ship alone. Do not invent work the plan does not describe; if the plan is missing a step, raise it in a comment on the tracker.
+A step is right when one pull request can ship it with the build green, it has its own failing test, and a reader can tell when it is done. Merge steps that cannot ship alone. Do not invent work the plan does not describe; if the plan is missing a step, raise it on the plan's pull request or in a comment on the tracker.
 
 ## 3. Create the issues
 

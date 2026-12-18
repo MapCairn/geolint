@@ -39,6 +39,10 @@ Use the lowest level that can fail for the right reason. Most changes use two or
 
 A heuristic rule also needs the cases that make it wrong (valid data it flags, a mistake it misses), because "Failure modes and limitations" has to say what they are.
 
+A build-output test runs in CI only where a step runs it. Before a test depends on CI or on a file another step writes, read the job in `.github/workflows/` and check the order (the coverage run, where `CI` is already set, may come before the build). Name the step that runs the test in the plan.
+
+A check that is itself the test (a release script leg, a lint script, a CI step) is unit-tested in its pure helpers with Vitest, and its own failure path is shown once by hand: break its input, see the named failure, restore, and record it in the pull request. A leg that skips when its tool is missing is not a pass: say where a skip is a warning and where it must fail. A check that starts a process stops it on failure too, and the plan names the process check that proves it.
+
 ## 4. Time, files and order
 
 - No sleeps. Use fake timers where code has a delay, and wait for the observable event, not a duration.
@@ -55,7 +59,8 @@ For each test, write the wrong implementation it rejects. If you cannot name one
 - Source: where the same result could come from somewhere else (a default, a cached file, the installed copy instead of the packed one), check where it came from.
 - "Reports nothing" cases are paired with a positive control through the same helper, so a helper that never runs the rule fails the pair.
 - Hostile input, for anything that parses text from outside: empty, whitespace, wrong case, very long input, very deep nesting, numbers out of range, `NaN` and infinities, objects of the wrong shape, truncated files and invalid UTF-8. Valid input written every way the format allows needs cases too, and so does invalid input the parser might accept rather than refuse.
-- A regular expression on input from outside runs in linear time.
+- A regular expression on input from outside runs in linear time, and markup is parsed rather than matched by a hand-rolled tag pattern, which CodeQL flags as `js/bad-tag-filter`.
+- Weights and factors: a case where dropping one (a scale, a unit factor) changes the result.
 
 ## 6. The failing-first test
 
