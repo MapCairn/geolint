@@ -167,7 +167,7 @@ Run `geolint --rules` for the same list from the installed version. A finding's 
 
 ## Failure modes and limitations
 
-Read this before you trust the heuristic rules.
+Read this before you trust the heuristic rules. How often they raised false alarms on a small sample of public data (Natural Earth and the USGS earthquake catalogue) is in [`docs/measurements/false-alarms.md`](docs/measurements/false-alarms.md).
 
 - **Without `--region`, `coordinate-order` can see a swap only where one order is impossible.** Data written as latitude, longitude in the Asia-Pacific and the Americas (Perth, Sydney, Auckland, Tokyo, Anchorage, Honolulu) has a second number above 90, and is caught. A swap in Europe or Africa (Cape Town, Johannesburg, Nairobi, London, Paris) leaves two valid positions, and the rule is silent. It will not guess from one position, and it decides for a geometry only when every sampled position fits. It is info severity and low confidence for that reason.
 - **Without `--region`, `projected-coords` cannot say which projected system the data uses.** Many sets of numbers fit several systems. It lists the ones that fit in a fixed order and says it cannot choose; it never states a zone. A system it does not know (state plane, most national grids) is not offered, and the message says so when nothing fits.
@@ -296,6 +296,7 @@ pnpm run smoke             # build, npm pack, install the tarball outside the re
 pnpm run pack:lint         # build, then publint and Are the Types Wrong? over the packed package
 pnpm run bench             # the benchmark; run the build first
 pnpm run bench:rules
+pnpm run measure:false-alarms  # build, fetch public data, count the heuristic findings; needs the network
 ```
 
 Each rule has a passing and a failing fixture in `fixtures/<rule-id>/`, which one test runs through the whole engine. [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md) says how to send a change, [`AGENTS.md`](AGENTS.md) holds the working rules for people and coding agents, [`ATTRIBUTIONS.md`](ATTRIBUTIONS.md) has the data and software credits, [`ROADMAP.md`](ROADMAP.md) says what is planned and what is not, and [`docs/plans/0001-geolint.md`](docs/plans/0001-geolint.md) is the design.

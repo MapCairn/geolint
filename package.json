@@ -79,7 +79,8 @@
     "pack:lint": "pnpm run build && publint run --pack npm --strict && attw --pack . --profile esm-only",
     "build:countries": "node scripts/build-countries.mjs",
     "bench": "node bench/run.mjs",
-    "bench:rules": "node bench/rules.mjs"
+    "bench:rules": "node bench/rules.mjs",
+    "measure:false-alarms": "pnpm run build && node scripts/false-alarms.mjs"
   },
   "dependencies": {
     "flatbush": "^4.10.0",
