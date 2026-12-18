@@ -167,6 +167,30 @@ describe("unclosedRingRule", () => {
       expect(findings).toHaveLength(1);
     });
 
+    it("does not call a three-position ring fixable when closing it leaves too few positions", () => {
+      const open = polygon([
+        [0, 0],
+        [1, 0],
+        [0, 0, 5],
+      ]);
+      const findings = unclosedRingRule.check(open, CONTEXT);
+      expect(findings).toHaveLength(1);
+      expect(findings[0]?.fixable).toBe(false);
+      expect(unclosedRingRule.fix?.(open, CONTEXT)).toBe(open);
+    });
+
+    it("calls a three-position ring fixable when closing it gives a ring", () => {
+      const findings = unclosedRingRule.check(
+        polygon([
+          [0, 0],
+          [1, 0],
+          [1, 1],
+        ]),
+        CONTEXT,
+      );
+      expect(findings[0]?.fixable).toBe(true);
+    });
+
     it("leaves a ring with fewer than three positions to the structure rule", () => {
       const item = polygon(
         [],
@@ -349,12 +373,14 @@ describe("unclosedRingRule", () => {
         .map((coordinates) => feature({ type: "MultiPolygon", coordinates })),
     );
 
-    it("fixes to a feature with no findings, idempotently, without mutating", () => {
+    it("fixes to a feature with no fixable findings, idempotently, without mutating", () => {
       void fc.assert(
         fc.property(anyFeature, (item) => {
           const frozen = deepFreeze(structuredClone(item));
           const fixed = unclosedRingRule.fix?.(frozen, CONTEXT);
-          expect(unclosedRingRule.check(fixed, CONTEXT)).toEqual([]);
+          for (const finding of unclosedRingRule.check(fixed, CONTEXT)) {
+            expect(finding.fixable).toBe(false);
+          }
           expect(unclosedRingRule.fix?.(fixed, CONTEXT)).toBe(fixed);
           expect(frozen).toEqual(item);
         }),

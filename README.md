@@ -188,6 +188,7 @@ Read this before you trust the heuristic rules.
 - **On projected data `precision` also reports fractional metres,** and on a tie between systems with the same share `EPSG:3857` is listed ahead of a UTM zone, because Web Mercator comes first in the list of candidates.
 - **`antimeridian` does not flag a step of exactly 180 degrees in longitude,** and flags one of 180.0000001.
 - **A fourth number in a position is a `structure` warning,** and `--fix` leaves it unrounded.
+- **A three-position ring that differs from closed only in altitude is not fixable.** Closing it would leave three positions, which is still not a ring, so `unclosed-ring` reports it as not fixable, `--fix` leaves it, and `structure` reports it.
 - **A repeated `features` member is a `structure` error, and only the first array is checked.** `--fix` fixes the first and copies a later one through unchanged.
 - **A syntax error reports the input error alone.** The checks on the document as a whole are not run when the input could not be read to its end; the features read before the error are still checked.
 - **Some invalid polygons are not reported:** a hole identical to its exterior, a hole that encloses its exterior, one hole inside another, a hole that shares a segment with the exterior, and (as above) a hole wholly outside it.

@@ -3,6 +3,7 @@
 import { type Position, samePosition } from "../geometry/predicates.js";
 import { leafGeometries, ringsOf } from "../geometry/walk.js";
 import type { Rule } from "../types.js";
+import { MIN_RING_POSITIONS } from "./constants.js";
 import { makeFinding } from "./finding.js";
 import { FindingCap } from "./findingCap.js";
 import { fixLeaves, identicalPositions, mapRuns } from "./fixSupport.js";
@@ -33,6 +34,15 @@ function closed(positions: readonly Position[]): readonly Position[] {
 }
 
 /**
+ * Whether closing the ring gives a ring. A three-position ring whose last
+ * position differs from the first only in altitude would close to three
+ * positions, which is still not a ring (`structure` reports it).
+ */
+function isClosable(positions: readonly Position[]): boolean {
+  return closed(positions).length >= MIN_RING_POSITIONS;
+}
+
+/**
  * A polygon ring whose last position is not identical to its first. RFC 7946
  * requires a closed ring, and parsers differ in what they do with an open one.
  * At most twenty rings of a feature are reported and the rest are counted, but
@@ -54,6 +64,7 @@ export const unclosedRingRule: Rule = {
           found.add("error", () =>
             makeFinding(unclosedRingRule, {
               path: ring.pointer,
+              fixable: isClosable(ring.positions),
               message:
                 "The ring is not closed: its last position is not the same as its first.",
             }),
@@ -66,7 +77,9 @@ export const unclosedRingRule: Rule = {
   fix(feature) {
     return fixLeaves(feature, (leaf) =>
       mapRuns(leaf, (run, info) =>
-        info.kind === "ring" && isOpen(run) ? closed(run) : run,
+        info.kind === "ring" && isOpen(run) && isClosable(run)
+          ? closed(run)
+          : run,
       ),
     );
   },
