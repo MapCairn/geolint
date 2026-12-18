@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { cpuMilliseconds } from "../../testing/cpuTime.js";
-import type { RuleContext } from "../types.js";
+import type { Finding, RuleContext } from "../types.js";
 import { selfIntersectionRule } from "./self-intersection.js";
 
 const CONTEXT: RuleContext = { regions: [], countries: undefined };
@@ -555,6 +555,28 @@ describe("selfIntersectionRule", () => {
     });
     expect(findings).toEqual([]);
     expect(used).toBeLessThan(FLOWER_BUDGET_MS);
+  });
+
+  it("marks the last finding as truncated when a ring or a polygon has more than are listed, and no other", () => {
+    const truncatedAt = (findings: readonly Finding[]): number[] =>
+      findings.flatMap((finding, index) =>
+        finding.data?.truncated === true ? [index] : [],
+      );
+    expect(truncatedAt(check(polygonFeature(star(STAR_POINTS, 10))))).toEqual([
+      9,
+    ]);
+    const crossingHole = polygonFeature(
+      [
+        [0, 0],
+        [10, 0],
+        [10, 20],
+        [0, 20],
+        [0, 0],
+      ],
+      zigzagHole(ZIGZAG_SEGMENTS),
+    );
+    expect(truncatedAt(check(crossingHole))).toEqual([9]);
+    expect(truncatedAt(check(polygonFeature(star(9, 2))))).toEqual([]);
   });
 
   it("does not claim more when a ring has fewer crossings than the cap", () => {

@@ -62,6 +62,12 @@ function describe(spot: Spot): string {
   return describeOwn(spot);
 }
 
+/**
+ * The finding for one spot. `note` is empty, or the sentence that says there
+ * are more intersections than are listed; a finding with a note also carries
+ * `truncated: true` in its data, so a program can tell without reading the
+ * message.
+ */
 function toFinding(path: string, spot: Spot, note: string): Finding {
   return makeFinding(selfIntersectionRule, {
     severity: spot.kind === "cross" ? "error" : "warning",
@@ -72,6 +78,7 @@ function toFinding(path: string, spot: Spot, note: string): Finding {
       kind: spot.kind,
       edges: [...spot.edges],
       ...(spot.rings === undefined ? {} : { rings: [...spot.rings] }),
+      ...(note === "" ? {} : { truncated: true }),
     },
   });
 }

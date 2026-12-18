@@ -2,7 +2,7 @@
 // Copyright MapCairn contributors
 import { GEOMETRY_TYPES } from "./geometry/geometryTypes.js";
 import { objectMembers, splitJson } from "./reader/jsonSplitter.js";
-import type { Rule, RuleContext } from "./types.js";
+import type { Finding, Rule, RuleContext } from "./types.js";
 
 /** How many times the fixes are applied to one feature before giving up on it settling. */
 export const MAX_FIX_PASSES = 8;
@@ -70,24 +70,68 @@ function applyOnce(
   return fixers.reduce((current, { fix }) => fix(current, context), value);
 }
 
-/** How many findings above `info` the rules without a degrading fix make for a feature. */
-function problemCount(
+/**
+ * What the rules without a degrading fix find in a feature: the errors and the
+ * warnings, each counting the findings a cap left out of the report, and
+ * whether a rule found more than it could count.
+ */
+interface Problems {
+  readonly error: number;
+  readonly warning: number;
+  /** Whether a finding says its rule stopped before it had counted everything (`data.truncated`). */
+  readonly uncounted: boolean;
+}
+
+/**
+ * How many findings one finding stands for: the number it counts when it is
+ * the one a cap adds for the findings it left out (`data.suppressed`, see
+ * `FindingCap`), and otherwise 1.
+ */
+function weightOf(finding: Finding): number {
+  const suppressed = finding.data?.suppressed;
+  return typeof suppressed === "number" ? suppressed : 1;
+}
+
+function problemsOf(
   value: unknown,
   context: RuleContext,
   rules: readonly Rule[],
-): number {
-  return rules
-    .filter((rule) => !rule.fixMayDegrade)
-    .flatMap((rule) => rule.check(value, context))
-    .filter((finding) => finding.severity !== "info").length;
+): Problems {
+  const problems = { error: 0, warning: 0, uncounted: false };
+  for (const rule of rules) {
+    if (rule.fixMayDegrade) {
+      continue;
+    }
+    for (const finding of rule.check(value, context)) {
+      problems.uncounted ||= finding.data?.truncated === true;
+      if (finding.severity !== "info") {
+        problems[finding.severity] += weightOf(finding);
+      }
+    }
+  }
+  return problems;
+}
+
+/**
+ * Whether `after` is worse than `before`: more errors, more warnings, or a
+ * rule that could not count what it found in `after`, so that nothing shows it
+ * is no worse.
+ */
+function isWorse(after: Problems, before: Problems): boolean {
+  return (
+    after.uncounted ||
+    after.error > before.error ||
+    after.warning > before.warning
+  );
 }
 
 /**
  * One round of repair: every active fix in order, until a pass changes
  * nothing. Rounding to seven decimals can break a feature that small (a new
  * self-intersection, or a ring collapsed onto repeated vertices), so when a
- * fix that may degrade data leaves more problems than the other fixes do
- * alone, the feature is repaired without it.
+ * fix that may degrade data leaves more errors or more warnings than the other
+ * fixes do alone (counting those a cap leaves out of the report), or leaves a
+ * rule unable to count what it found, the feature is repaired without it.
  */
 function repairOnce(
   value: unknown,
@@ -106,8 +150,10 @@ function repairOnce(
     return all;
   }
   const others = settle(safe);
-  return problemCount(all, context, rules) >
-    problemCount(others, context, rules)
+  return isWorse(
+    problemsOf(all, context, rules),
+    problemsOf(others, context, rules),
+  )
     ? others
     : all;
 }

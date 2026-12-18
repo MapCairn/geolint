@@ -146,7 +146,8 @@ export interface Rule {
   readonly fixOrder?: number;
   /**
    * Whether `fix` can make a feature worse, so that `--fix` runs it only when
-   * the feature has no more problems with it than without (see `fixFeature`).
+   * the feature has no more errors and no more warnings with it than without,
+   * counting those a cap leaves out of the report (see `fixFeature`).
    */
   readonly fixMayDegrade?: boolean;
 }

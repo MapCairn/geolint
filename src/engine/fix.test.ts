@@ -10,8 +10,10 @@ import {
   MAX_FIX_PASSES,
 } from "./fix.js";
 import { lintText } from "./lint.js";
+import { makeFinding } from "./rules/finding.js";
+import { FindingCap } from "./rules/findingCap.js";
 import { rules } from "./rules/index.js";
-import type { Rule, RuleContext } from "./types.js";
+import type { Finding, Rule, RuleContext, Severity } from "./types.js";
 
 const context: RuleContext = { regions: [], countries: undefined };
 
@@ -248,6 +250,145 @@ describe("fixFeature", () => {
     };
     const once = fixFeature(degenerate, context, rules);
     expect(fixFeature(once, context, rules)).toBe(once);
+  });
+
+  describe("a fix that may degrade a feature", () => {
+    /** A degrading fix that marks the feature, so a check can tell a rounded feature from one that was not. */
+    const marking: Rule = {
+      id: "marking",
+      severity: "info",
+      confidence: "high",
+      summary: "Marks a feature.",
+      fixable: true,
+      fixOrder: 0,
+      fixMayDegrade: true,
+      needsRegion: false,
+      check: () => [],
+      fix: (feature) =>
+        (feature as { marked?: boolean }).marked
+          ? feature
+          : { ...(feature as object), marked: true },
+    };
+
+    /** A rule that reports `before` on an unmarked feature and `after` on a marked one. */
+    const reporting = (
+      before: readonly Severity[],
+      after: readonly Severity[],
+      data?: Readonly<Record<string, unknown>>,
+    ): Rule => {
+      const facts = {
+        id: "reporting",
+        severity: "warning" as const,
+        confidence: "high" as const,
+        fixable: false,
+      };
+      return {
+        ...facts,
+        summary: "Reports findings.",
+        needsRegion: false,
+        check: (feature) => {
+          const found = new FindingCap(facts, feature);
+          const severities = (feature as { marked?: boolean }).marked
+            ? after
+            : before;
+          for (const severity of severities) {
+            found.push(
+              makeFinding(facts, { severity, path: "", message: "x", data }),
+            );
+          }
+          return found.result();
+        },
+      };
+    };
+
+    const plain = { type: "Feature", properties: null, geometry: null };
+    const repeat = (severity: Severity, count: number): Severity[] =>
+      Array.from({ length: count }, () => severity);
+    const outcome = (rule: Rule): unknown =>
+      fixFeature(plain, context, [marking, rule]);
+
+    it("is held back when it turns a warning into an error", () => {
+      expect(outcome(reporting(["warning"], ["error"]))).toBe(plain);
+    });
+
+    it("is held back when it adds findings beyond the cap on what is reported", () => {
+      expect(
+        outcome(reporting(repeat("warning", 25), repeat("warning", 40))),
+      ).toBe(plain);
+    });
+
+    it("is held back when a rule says the feature has more findings than it lists", () => {
+      expect(
+        outcome(reporting(["warning"], ["warning"], { truncated: true })),
+      ).toBe(plain);
+    });
+
+    it("is held back when it trades errors for as many warnings", () => {
+      expect(outcome(reporting(repeat("error", 2), repeat("warning", 2)))).toBe(
+        plain,
+      );
+    });
+
+    it("keeps full precision where rounding turns a touch into a crossing among more findings than are reported", () => {
+      /** A ring whose vertices touch its slanted first edge, `touches` times. */
+      const comb = (shift: number, touches: number): number[][] => {
+        const ring = [
+          [shift, 0],
+          [shift + 4 * touches, touches],
+          [shift + 4 * touches, 20],
+        ];
+        for (let x = 4 * touches - 1; x > 0; x -= 4) {
+          ring.push([shift + x, x / 4], [shift + x - 2, 20]);
+        }
+        ring.push([shift, 20], [shift, 0]);
+        return ring;
+      };
+      /** Touches its first edge at a point that rounding to seven decimals moves to the other side, so it crosses. */
+      const tip = 0.12345649;
+      const tipped = [
+        [0, 0],
+        [32, 8],
+        [32, 20],
+        [1, 20],
+        [tip, tip / 4],
+        [0, 20],
+        [0, 0],
+      ];
+      const polygon = {
+        type: "Feature",
+        properties: null,
+        geometry: {
+          type: "MultiPolygon",
+          coordinates: [
+            [tipped],
+            ...[100, 200, 300, 400].map((shift) => [comb(shift, 8)]),
+          ],
+        },
+      };
+      const selfIntersection = rules.find(
+        (rule) => rule.id === "self-intersection",
+      ) as Rule;
+      const severities = (value: unknown): Finding["severity"][] =>
+        selfIntersection
+          .check(value, context)
+          .map((finding) => finding.severity);
+      expect(severities(polygon)).toHaveLength(21);
+      expect(severities(polygon)).not.toContain("error");
+      expect(severities(fixFeature(polygon, context, rules))).not.toContain(
+        "error",
+      );
+    });
+
+    it("runs when it leaves no more errors and no more warnings", () => {
+      const kept = [
+        reporting(repeat("warning", 25), repeat("warning", 25)),
+        reporting(["error", "warning"], ["warning"]),
+        reporting(["warning"], ["info", "info"]),
+      ];
+      for (const rule of kept) {
+        expect(outcome(rule)).toEqual({ ...plain, marked: true });
+      }
+    });
   });
 
   it("is the same when applied twice", () => {
