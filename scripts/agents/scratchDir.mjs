@@ -67,6 +67,7 @@ export function isScratchName(name) {
  * @property {() => string} [random] Eight hex digits for the folder name.
  * @property {number} [attempts] How many names to try before giving up.
  * @property {number} [uid] The user id that must own the folders.
+ * @property {NodeJS.Platform} [platform] The operating system; on `win32` the permission bits are not read, because Windows reports them as 0o666 or 0o777.
  * @property {(file: string) => Stat} [lstat] Reads a path without following a link.
  * @property {(line: string) => void} [log] Receives the path.
  * @property {(line: string) => void} [error] Receives a usage or other error.
@@ -91,9 +92,10 @@ function isOwnFolder(found, uid) {
  * @param {string} tempFolder
  * @param {number | undefined} uid
  * @param {(file: string) => Stat} lstat
+ * @param {NodeJS.Platform} platform
  * @returns {string}
  */
-function sharedParent(tempFolder, uid, lstat) {
+function sharedParent(tempFolder, uid, lstat, platform) {
   const parent = path.join(realpathSync(tempFolder), PARENT_NAME);
   try {
     mkdirSync(parent, { mode: PRIVATE_MODE });
@@ -103,7 +105,8 @@ function sharedParent(tempFolder, uid, lstat) {
     }
   }
   const found = lstat(parent);
-  if (!isOwnFolder(found, uid) || (found.mode & GROUP_OTHER_WRITE) !== 0) {
+  const shared = platform !== "win32" && (found.mode & GROUP_OTHER_WRITE) !== 0;
+  if (!isOwnFolder(found, uid) || shared) {
     throw new Error(
       `${parent} is not your own folder that only you can write, so it is not used`,
     );
@@ -126,13 +129,14 @@ export function createScratchDir(name, dependencies = {}) {
     attempts = DEFAULT_ATTEMPTS,
     uid = process.getuid?.(),
     lstat = lstatSync,
+    platform = process.platform,
   } = dependencies;
   if (!isScratchName(name)) {
     throw new Error(
       "the name must be lower-case words and digits joined by single hyphens, at most 40 characters",
     );
   }
-  const parent = sharedParent(tmpdir(), uid, lstat);
+  const parent = sharedParent(tmpdir(), uid, lstat, platform);
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     const folder = path.join(parent, `${name}-${random()}`);
     try {

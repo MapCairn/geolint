@@ -91,10 +91,51 @@ describe("createScratchDir", () => {
     expect(statSync(made).isDirectory()).toBe(true);
   });
 
-  it("makes the folder private to the person", () => {
+  it.skipIf(process.platform === "win32")(
+    "makes the folder private to the person",
+    () => {
+      const root = temp();
+      const made = createScratchDir("pr-1", { tmpdir: () => root });
+      expect(statSync(made).mode & 0o077).toBe(0);
+    },
+  );
+
+  it("on Windows, where modes read as 0o777, accepts a folder of the person's own", () => {
     const root = temp();
-    const made = createScratchDir("pr-1", { tmpdir: () => root });
-    expect(statSync(made).mode & 0o077).toBe(0);
+    const lstat = (file: string) => {
+      const found = lstatSync(file);
+      return {
+        isDirectory: () => found.isDirectory(),
+        uid: found.uid,
+        mode: 0o777,
+      };
+    };
+    expect(() =>
+      createScratchDir("pr-1", {
+        tmpdir: () => root,
+        platform: "win32",
+        lstat,
+      }),
+    ).not.toThrow();
+  });
+
+  it("elsewhere, refuses a shared folder that others can write", () => {
+    const root = temp();
+    const lstat = (file: string) => {
+      const found = lstatSync(file);
+      return {
+        isDirectory: () => found.isDirectory(),
+        uid: found.uid,
+        mode: 0o777,
+      };
+    };
+    expect(() =>
+      createScratchDir("pr-1", {
+        tmpdir: () => root,
+        platform: "linux",
+        lstat,
+      }),
+    ).toThrow(/only you can write/);
   });
 
   it("gives two agents with the same name two different folders", () => {

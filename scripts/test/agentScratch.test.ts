@@ -57,3 +57,14 @@ describe("each agent's scratch files", () => {
     );
   });
 });
+
+describe("waiting for CI", () => {
+  it.each([
+    ".claude/skills/land-pr/SKILL.md",
+    ".claude/skills/pick-up-issue/SKILL.md",
+    ".claude/agents/implementer.md",
+    "docs/guides/working-with-agents.md",
+  ])("%s names the wait script", (file) => {
+    expect(read(file)).toContain("scripts/agents/waitForChecks.mjs");
+  });
+});

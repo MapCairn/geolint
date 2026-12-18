@@ -18,10 +18,11 @@
  * is `pass` or `skipping`, the head did not change and the set of check names
  * is the same, and the required checks (`gh pr checks <n> --required`) are a
  * non-empty list in which every name is in the full list as passing, so a
- * check that registers late (the `e2e` shards) or one that flaps cannot slip
+ * check that registers late (a matrix job) or one that flaps cannot slip
  * through. A pull request with no required check never passes. A failed or
- * cancelled check on the current head ends the wait at once; one seen while the head was changing is ignored,
- * because it belongs to the older head, and the wait starts again.
+ * cancelled check on the current head ends the wait at once; one seen while
+ * the head was changing is ignored, because it belongs to the older head, and
+ * the wait starts again.
  *
  * Run it in the background and read its output when it finishes.
  *
