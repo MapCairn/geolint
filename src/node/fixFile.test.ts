@@ -2,6 +2,7 @@
 // Copyright MapCairn contributors
 import {
   chmodSync,
+  existsSync,
   lstatSync,
   mkdirSync,
   readdirSync,
@@ -311,6 +312,18 @@ describe("fixFile", () => {
     expect(outcome.problem).toBeDefined();
   });
 
+  it("reports a problem and writes no copy when a member after the features is not valid JSON", async () => {
+    const file = path.join(dir, "bad-member.geojson");
+    writeFileSync(
+      file,
+      '{"type":"FeatureCollection","features":[{"type":"Point","coordinates":[1.123456789,2]}],"count":NaN}',
+    );
+    const outcome = await fixFile(file, await buildContext({}), rules);
+    expect(outcome.written).toBeUndefined();
+    expect(outcome.problem).toMatch(/Invalid JSON/);
+    expect(existsSync(fixedPathFor(file))).toBe(false);
+  });
+
   it("reports a missing file as a problem and writes nothing", async () => {
     const outcome = await fixFile(
       path.join(dir, "gone.geojson"),
@@ -386,6 +399,16 @@ describe("fixInPlace", () => {
     const outcome = await fixInPlace(file, await buildContext({}), rules);
     expect(outcome.written).toBeUndefined();
     expect(readFileSync(file, "utf8")).toBe(cut);
+    expect(readdirSync(folder)).toEqual(["a.geojson"]);
+  });
+
+  it("leaves the file as it was when a member beside the features is not valid JSON", async () => {
+    const broken = `{"type":"FeatureCollection","name":tru,"features":[{"type":"Feature","properties":null,"geometry":${messy}}]}`;
+    const { folder, file } = fresh("in-place-bad-member", broken);
+    const outcome = await fixInPlace(file, await buildContext({}), rules);
+    expect(outcome.written).toBeUndefined();
+    expect(outcome.problem).toMatch(/Invalid JSON/);
+    expect(readFileSync(file, "utf8")).toBe(broken);
     expect(readdirSync(folder)).toEqual(["a.geojson"]);
   });
 

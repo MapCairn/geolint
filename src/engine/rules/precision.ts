@@ -80,7 +80,11 @@ function maxDecimalsOf(position: Position): number {
     );
 }
 
-/** Rounds to the allowed decimals, and turns `-0` into 0. */
+/**
+ * Rounds to the allowed decimals, and turns `-0` into 0. A `-0` that needs no
+ * rounding is a change only when something else in its position is rounded
+ * (see `roundPosition`).
+ */
 function roundCoordinate(value: unknown): unknown {
   if (!isFiniteNumber(value)) {
     return value;
@@ -91,11 +95,16 @@ function roundCoordinate(value: unknown): unknown {
   return rounded === 0 ? 0 : rounded;
 }
 
+/**
+ * The position with its coordinates rounded, or the same position when no
+ * coordinate changes value. `-0` and 0 count as the same value, as they do in
+ * the check, so a position the check does not report is never replaced.
+ */
 function roundPosition(position: Position): Position {
   const rounded = position.map((value, axis) =>
     axis < COORDINATE_AXES ? (roundCoordinate(value) as number) : value,
   );
-  return rounded.every((value, axis) => Object.is(value, position[axis]))
+  return rounded.every((value, axis) => value === position[axis])
     ? position
     : rounded;
 }

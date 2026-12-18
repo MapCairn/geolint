@@ -225,11 +225,12 @@ function onlyGeometryChanged(
 
 /**
  * The text of a feature that a repair changed. When only its geometry changed,
- * every other member keeps its original text, so a number past 2^53, a number
- * too large for a double and a repeated key come through as written, and only
- * the last `geometry` member (the one `JSON.parse` read) is written again.
- * Line breaks between their tokens are dropped, so the feature is one line, as
- * a line-based file needs. Otherwise the whole feature is written compactly.
+ * every other member keeps the text of its value, so a number past 2^53, a
+ * number too large for a double and a repeated key come through as written,
+ * and only the last `geometry` member (the one `JSON.parse` read) is written
+ * again. Member names are written again, compactly, and line breaks inside the
+ * kept values are dropped, so the feature is one line, as a line-based file
+ * needs. Otherwise the whole feature is written compactly.
  */
 function repairedText(value: unknown, fixed: unknown, text: string): string {
   const before = value as Readonly<Record<string, unknown>>;
@@ -365,11 +366,16 @@ class FixWriter {
     return this.append(`${this.elementSeparator()}${text}`);
   }
 
-  /** A member of the root object other than the streamed array. */
-  member(key: string, bytes: Uint8Array): string {
+  /**
+   * A member of the root object other than the streamed array. Its text is
+   * copied as written, but parsed first, so a value that is not valid JSON
+   * (`tru`, `NaN`, `01`) stops the fix rather than reaching the copy.
+   */
+  member(key: string, bytes: Uint8Array, offset: number): string {
     const closing = this.closeArray();
     this.featuresSeen ||= key === FEATURES_KEY;
     const entry = { key, text: decode(bytes) };
+    parse(entry.text, offset);
     if (!this.started) {
       this.pending.push(entry);
       return closing;
@@ -454,7 +460,7 @@ export async function* fixBytes(
           text += writer.element(event.bytes, event.offset);
           break;
         case "member":
-          text += writer.member(event.key, event.bytes);
+          text += writer.member(event.key, event.bytes, event.offset);
           break;
       }
     }

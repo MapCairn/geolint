@@ -229,6 +229,12 @@ describe("precisionRule", () => {
       expect(Object.is(fixed[1], 0)).toBe(true);
     });
 
+    it("leaves -0 as it is when nothing in the position needs rounding, as the check reports nothing", () => {
+      const item = point(-0, -0, -0);
+      expect(check(item)).toEqual([]);
+      expect(fix(item)).toBe(item);
+    });
+
     it("rounds every kind of geometry", () => {
       const a = [0.123456789, 1];
       const rounded = [0.1234568, 1];
@@ -388,6 +394,27 @@ describe("precisionRule", () => {
           expect(check(fixed)).toEqual([]);
           expect(fix(fixed)).toBe(fixed);
           expect(frozen).toEqual(item);
+        }),
+      );
+    });
+
+    it("returns a feature with no finding unchanged", () => {
+      const tidy = fc.oneof(
+        fc.constant(-0),
+        fc
+          .integer({ min: -1_800_000_000, max: 1_800_000_000 })
+          .map((n) => n / 1e7),
+      );
+      const tidyFeature = fc
+        .array(fc.array(tidy, { minLength: 2, maxLength: 3 }), {
+          minLength: 1,
+          maxLength: 6,
+        })
+        .map((coordinates) => feature({ type: "MultiPoint", coordinates }));
+      void fc.assert(
+        fc.property(tidyFeature, (item) => {
+          expect(check(item)).toEqual([]);
+          expect(fix(item)).toBe(item);
         }),
       );
     });
