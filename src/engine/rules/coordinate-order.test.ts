@@ -141,6 +141,20 @@ describe("coordinateOrderRule", () => {
       },
     );
 
+    it.each([
+      ["Rothera Station, Antarctica", "AQ", -68.123541, -67.564776],
+      ["Palmer Station, Antarctica", "AQ", -64.046876, -64.762413],
+      ["Scott Base, Antarctica", "AQ", 166.749102, -77.846938],
+      ["Nsanje, Malawi", "MW", 35.266667, -16.916667],
+    ])(
+      "must not flag %s, which the coarse outline draws just outside its country but whose swap is also valid",
+      (_name, region, longitude, latitude) => {
+        expect(check(point(longitude, latitude), inRegions(region))).toEqual(
+          [],
+        );
+      },
+    );
+
     it("says in one plain sentence what it saw", () => {
       const [finding] = check(point(-33.92, 18.42), inRegions("ZA"));
       expect(finding?.message).toBe(
@@ -412,6 +426,10 @@ describe("coordinateOrderRule", () => {
         contains: (code, longitude, latitude) => {
           calls += 1;
           return countries.contains(code, longitude, latitude);
+        },
+        containsWidely: (code, longitude, latitude) => {
+          calls += 1;
+          return countries.containsWidely(code, longitude, latitude);
         },
       };
       const swapped = Array.from({ length: 1_000_000 }, (_, index) => [

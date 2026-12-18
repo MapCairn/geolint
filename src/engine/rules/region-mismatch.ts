@@ -34,12 +34,12 @@ function mostlyElsewhere(
   return sampled.length > 0 && elsewhere.length * 2 >= sampled.length;
 }
 
-/** Whether any sampled position of the geometry is inside a region. */
+/** Whether any sampled position of the geometry is inside a region or within its clearance (wider than the allowance for the coarse outlines), so a coarse outline short of a real border does not decide it. */
 function touchesRegion(leaf: LeafGeometry, lookup: Lookup): boolean {
   return samplePositions(leaf, SAMPLE_SIZE).some(
     ({ position: [longitude = 0, latitude = 0] }) =>
       lookup.regions.some((code) =>
-        lookup.countries.contains(code, longitude, latitude),
+        lookup.countries.containsWidely(code, longitude, latitude),
       ),
   );
 }

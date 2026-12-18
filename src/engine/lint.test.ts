@@ -84,7 +84,7 @@ describe("buildContext", () => {
     createCountryIndex({
       format: 1,
       quantum: 1,
-      countries: [{ code: "ZA", tolerance: 0, polygons: [] }],
+      countries: [{ code: "ZA", tolerance: 0, clearance: 0, polygons: [] }],
     });
 
   it("has no regions and loads nothing when none were given", async () => {

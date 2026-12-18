@@ -43,6 +43,12 @@ export interface Finding {
 export interface CountryIndex {
   /** Whether a position (longitude, latitude) is inside the country, within the coastline tolerance. */
   contains(code: string, longitude: number, latitude: number): boolean;
+  /**
+   * Like `contains`, with the country's clearance in place of its tolerance: wider for the coarse outlines, the same for the fine ones. A rule that says a
+   * position is outside a country asks this one, so the claim does not rest on
+   * a coarse outline being a little short of the real border or coast.
+   */
+  containsWidely(code: string, longitude: number, latitude: number): boolean;
   /** Whether a country with this ISO 3166-1 alpha-2 code is known. */
   has(code: string): boolean;
   /**

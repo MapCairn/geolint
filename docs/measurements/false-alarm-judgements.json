@@ -2,22 +2,6 @@
   "judgements": [
     {
       "source": "ne-10m-places-by-country",
-      "region": "AQ",
-      "feature": "1159146083",
-      "rule": "coordinate-order",
-      "verdict": "false-alarm",
-      "reason": "Rothera Station is at about 67.57 S, 68.12 W, and the data gives -68.123541, -67.564776: longitude then latitude, the right order. The position is outside the AQ outline (the station is on Adelaide Island) and the swapped one is inside it."
-    },
-    {
-      "source": "ne-10m-places-by-country",
-      "region": "MW",
-      "feature": "1159118357",
-      "rule": "region-mismatch",
-      "verdict": "false-alarm",
-      "reason": "Nsanje is a town in the far south of Malawi, at 35.27 E, 16.92 S as the data gives it. The outlines place the position in Mozambique and not within the allowance of Malawi's outline."
-    },
-    {
-      "source": "ne-10m-places-by-country",
       "region": "NZ",
       "feature": "1159151741",
       "rule": "region-mismatch",

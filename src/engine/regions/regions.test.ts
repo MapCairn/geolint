@@ -31,6 +31,7 @@ const tiny: CountryArtefact = {
     {
       code: "AA",
       tolerance: 1,
+      clearance: 2,
       polygons: [
         [square, hole],
         [ring([20, 0], [30, 0], [30, 10], [20, 10], [20, 0])],
@@ -39,9 +40,10 @@ const tiny: CountryArtefact = {
     {
       code: "BB",
       tolerance: 0,
+      clearance: 0,
       polygons: [[ring([50, 50], [60, 50], [60, 60], [50, 60], [50, 50])]],
     },
-    { code: "CC", tolerance: 0, polygons: [] },
+    { code: "CC", tolerance: 0, clearance: 0, polygons: [] },
   ],
 };
 
@@ -73,6 +75,16 @@ describe("createCountryIndex", () => {
     expect(index.contains("AA", 10.99, 5)).toBe(true);
     expect(index.contains("AA", 11.2, 5)).toBe(false);
     expect(index.contains("BB", 60.01, 55)).toBe(false);
+  });
+
+  it("counts a point within the clearance as inside when asked to be generous, and no further out", () => {
+    expect(index.containsWidely("AA", 11.2, 5)).toBe(true);
+    expect(index.containsWidely("AA", 11.99, 5)).toBe(true);
+    expect(index.containsWidely("AA", 12.2, 5)).toBe(false);
+    expect(index.containsWidely("AA", 2, 2)).toBe(true);
+    expect(index.containsWidely("BB", 60.01, 55)).toBe(false); // clearance 0: no wider than the outline
+    expect(index.containsWidely("CC", 2, 2)).toBe(false);
+    expect(index.containsWidely("AA", 55, 55)).toBe(false);
   });
 
   it("is exact on a vertex and along an edge when the tolerance is zero", () => {
@@ -117,7 +129,7 @@ describe("createCountryIndex", () => {
     const hollow = createCountryIndex({
       format: 1,
       quantum: 1,
-      countries: [{ code: "EE", tolerance: 0, polygons: [[]] }],
+      countries: [{ code: "EE", tolerance: 0, clearance: 0, polygons: [[]] }],
     });
     expect(hollow.has("EE")).toBe(true);
     expect(hollow.bounds("EE")).toBeUndefined();
@@ -127,6 +139,7 @@ describe("createCountryIndex", () => {
   it("copes with no polygons at all", () => {
     const empty = createCountryIndex({ format: 1, quantum: 1, countries: [] });
     expect(empty.contains("AA", 1, 1)).toBe(false);
+    expect(empty.containsWidely("AA", 1, 1)).toBe(false);
     expect(empty.has("AA")).toBe(false);
   });
 
@@ -138,6 +151,7 @@ describe("createCountryIndex", () => {
         {
           code: "DD",
           tolerance: 1,
+          clearance: 1,
           polygons: [[ring([0, 0], [0, 0], [4, 0], [4, 4], [0, 0])]],
         },
       ],
@@ -155,6 +169,7 @@ describe("createCountryLoader", () => {
       {
         code: "AA",
         tolerance: 0,
+        clearance: 0,
         polygons: [[ring([0, 0], [2, 0], [2, 2], [0, 2], [0, 0])]],
       },
     ],
@@ -263,6 +278,14 @@ describe("the bundled country outlines", () => {
     expect(countries.locate(2.35, 48.85)).toBe("FR");
     expect(countries.locate(0, 0)).toBeUndefined();
     expect(countries.locate(37.75, -46.9)).toBeUndefined();
+  });
+
+  it("keeps Nsanje and Rothera Station, which the coarse outlines draw 0.26 and 0.43 degrees away, out of their country's plain allowance but within the wide one", async () => {
+    const countries = await loadCountries();
+    expect(countries.contains("MW", 35.266667, -16.916667)).toBe(false);
+    expect(countries.containsWidely("MW", 35.266667, -16.916667)).toBe(true);
+    expect(countries.contains("AQ", -68.123541, -67.564776)).toBe(false);
+    expect(countries.containsWidely("AQ", -68.123541, -67.564776)).toBe(true);
   });
 
   it("loads once and gives the same index", async () => {

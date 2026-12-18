@@ -136,6 +136,18 @@ describe("regionMismatchRule", () => {
     });
   });
 
+  describe("a town the coarse outline places just across the border", () => {
+    it("does not flag Nsanje, Malawi, 0.26 degrees from the outline of MW", () => {
+      expect(check(point(35.266667, -16.916667), inRegions("MW"))).toEqual([]);
+    });
+
+    it("still flags the same position for a region far from it", () => {
+      expect(check(point(35.266667, -16.916667), inRegions("ZA"))).toHaveLength(
+        1,
+      );
+    });
+  });
+
   describe("a feature that must be flagged", () => {
     it.each([
       ["Paris", "ZA", 2.35, 48.85],
@@ -323,6 +335,7 @@ describe("regionMismatchRule", () => {
         has: () => true,
         bounds: () => undefined,
         contains: () => false,
+        containsWidely: () => false,
         locate: () => "FR",
       };
       expect(
@@ -348,6 +361,10 @@ describe("regionMismatchRule", () => {
         contains: (code, longitude, latitude) => {
           calls += 1;
           return countries.contains(code, longitude, latitude);
+        },
+        containsWidely: (code, longitude, latitude) => {
+          calls += 1;
+          return countries.containsWidely(code, longitude, latitude);
         },
         locate: (longitude, latitude) => {
           calls += 1;

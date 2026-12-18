@@ -33,12 +33,21 @@ const SOURCES = {
     sha256: "6866c877d39cba9c357620878839b336d569f8c662d3cfab4cb1dbe2d39c977f",
     /** A position within this many degrees of an outline counts as inside it (the coast is coarse). */
     toleranceDegrees: 0.25,
+    /**
+     * A position within this many degrees of an outline is not clearly outside
+     * it: the coarse outline can stop short of a real border or coast by more
+     * than the tolerance (Nsanje is 0.26 degrees from Malawi's, Rothera Station
+     * 0.43 from Antarctica's). A rule that says a position is outside asks this.
+     */
+    clearanceDegrees: 0.5,
   },
   fine: {
     scale: "1:50m",
     path: "geojson/ne_50m_admin_0_countries.geojson",
     sha256: "3e458fc036ad0a66411f2c1e6cac49c5d7bfb81cb1123bc513b22511a2b7fdeb",
     toleranceDegrees: 0.05,
+    /** The fine outlines are close to the real border, so the tolerance is the clearance. */
+    clearanceDegrees: 0.05,
   },
 };
 
@@ -112,6 +121,7 @@ function entriesFrom(collection, source, skip) {
     entries.push({
       code,
       tolerance: Math.round(source.toleranceDegrees * QUANTUM),
+      clearance: Math.round(source.clearanceDegrees * QUANTUM),
       polygons: encodeGeometry(feature.geometry),
     });
   }

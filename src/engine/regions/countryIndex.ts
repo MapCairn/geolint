@@ -9,6 +9,8 @@ export interface CountryRecord {
   readonly code: string;
   /** How far outside the outline a position may be and still count as inside, in 1/quantum degrees. */
   readonly tolerance: number;
+  /** How far outside the outline a position may be and still not be clearly outside it, in 1/quantum degrees; never below `tolerance`. */
+  readonly clearance: number;
   /** Each polygon is its exterior ring then its holes; a ring is `[x0, y0, dx, dy, ...]`. */
   readonly polygons: readonly (readonly (readonly number[])[])[];
 }
@@ -30,6 +32,7 @@ type Ring = Float64Array;
 interface DecodedPolygon {
   readonly code: string;
   readonly tolerance: number;
+  readonly clearance: number;
   readonly rings: readonly Ring[];
 }
 
@@ -137,6 +140,7 @@ function decodePolygons(artefact: CountryArtefact): DecodedPolygon[] {
         polygons.push({
           code: country.code,
           tolerance: country.tolerance / artefact.quantum,
+          clearance: country.clearance / artefact.quantum,
           rings: decoded,
         });
       }
@@ -169,13 +173,13 @@ function boundsByCode(
   return bounds;
 }
 
-/** An R-tree over the polygons' bounding boxes, grown by each polygon's tolerance. */
+/** An R-tree over the polygons' bounding boxes, grown by the widest allowance of each polygon's tolerance. */
 function buildTree(polygons: readonly DecodedPolygon[]): Flatbush {
   const tree = new Flatbush(polygons.length);
   for (const polygon of polygons) {
     const [minX, minY, maxX, maxY] = box(
       polygon.rings[0] as Ring,
-      polygon.tolerance,
+      polygon.clearance,
     );
     tree.add(minX, minY, maxX, maxY);
   }
@@ -187,15 +191,11 @@ function containsInCountry(
   polygon: DecodedPolygon,
   longitude: number,
   latitude: number,
+  reach: number,
 ): boolean {
   return (
     insidePolygon(polygon.rings, longitude, latitude) ||
-    nearOutline(
-      polygon.rings,
-      longitude,
-      latitude,
-      polygon.tolerance * polygon.tolerance,
-    )
+    nearOutline(polygon.rings, longitude, latitude, reach * reach)
   );
 }
 
@@ -205,7 +205,7 @@ function containsInCountry(
  * touches only the polygons near the point.
  *
  * `contains` is true for a position inside a polygon of the country, or within
- * the country's tolerance of its outline. The tolerance exists because the
+ * the country's tolerance of its outline (`containsWidely`: within its clearance, which is wider for the coarse outlines). The tolerance exists because the
  * outlines are coarse: at 1:110m a real coastline can be tens of kilometres
  * from the drawn one.
  */
@@ -222,6 +222,7 @@ export function createCountryIndex(artefact: CountryArtefact): CountryIndex {
       ...known,
       locate: () => undefined,
       contains: () => false,
+      containsWidely: () => false,
     };
   }
   const tree = buildTree(polygons);
@@ -239,7 +240,13 @@ export function createCountryIndex(artefact: CountryArtefact): CountryIndex {
       near(longitude, latitude).some(
         (polygon) =>
           polygon.code === code &&
-          containsInCountry(polygon, longitude, latitude),
+          containsInCountry(polygon, longitude, latitude, polygon.tolerance),
+      ),
+    containsWidely: (code, longitude, latitude) =>
+      near(longitude, latitude).some(
+        (polygon) =>
+          polygon.code === code &&
+          containsInCountry(polygon, longitude, latitude, polygon.clearance),
       ),
   };
 }

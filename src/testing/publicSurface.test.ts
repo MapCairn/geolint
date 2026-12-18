@@ -93,6 +93,7 @@ describe("the published package surface", () => {
     const country: engine.CountryRecord = {
       code: "ZA",
       tolerance: 0,
+      clearance: 0,
       polygons: [],
     };
     const format: node.InputFormat = "ndjson";
