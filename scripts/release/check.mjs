@@ -16,7 +16,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { isEntryPoint } from "../entryPoint.mjs";
-import { parseView, runNpm } from "./npm.mjs";
+import { parseView, runNpm, VIEW_FLAGS } from "./npm.mjs";
 import { changelogSection, checkTarball } from "./verifyRelease.mjs";
 
 /** The package a release publishes. */
@@ -55,7 +55,9 @@ export function versionReport({ manifest, source, changelog }) {
     report.lines.push(`package.json and src/engine/version.ts say ${manifest}`);
   } else {
     report.problems.push(
-      `src/engine/version.ts says ${source}, package.json says ${manifest}`,
+      source === undefined
+        ? "src/engine/version.ts has no exported VERSION"
+        : `src/engine/version.ts says ${source}, package.json says ${manifest}`,
     );
   }
   try {
@@ -84,7 +86,7 @@ export function tagReport({ version, local, remote }) {
   } else if (remote.trim() !== "") {
     report.problems.push(`the tag v${version} already exists on the remote`);
   }
-  if (report.problems.length === 0) {
+  if (report.problems.length === 0 && remote !== null) {
     report.lines.push(`the tag v${version} does not exist yet`);
   }
   return report;
@@ -141,7 +143,7 @@ export function registryReport({ version, versions, latest }) {
 /**
  * Reads the `npm` environment's protection. It only describes; it fails nothing.
  *
- * @param {{ environment: { protection_rules?: { type: string }[], deployment_branch_policy?: { custom_branch_policies?: boolean } | null }, policies: { name: string }[] } | null} input Null when `gh` could not read the environment.
+ * @param {{ environment: { protection_rules?: { type: string }[], deployment_branch_policy?: { custom_branch_policies?: boolean } | null }, policies: { name: string, type?: string }[] } | null} input Null when `gh` could not read the environment.
  * @returns {Report}
  */
 export function environmentReport(input) {
@@ -158,8 +160,8 @@ export function environmentReport(input) {
       : `the ${ENVIRONMENT} environment has no required reviewer`,
   ];
   if (input.environment.deployment_branch_policy?.custom_branch_policies) {
-    const allowsTags = input.policies.some((policy) =>
-      policy.name.startsWith("v"),
+    const allowsTags = input.policies.some(
+      (policy) => policy.type === "tag" && policy.name.startsWith("v"),
     );
     lines.push(
       allowsTags
@@ -236,10 +238,10 @@ export function checkRelease({ read, git, npm, gh }) {
   );
 
   const versions = /** @type {string[] | null} */ (
-    json(npm(["view", PACKAGE_NAME, "versions", "--json"]))
+    json(npm(["view", PACKAGE_NAME, "versions", "--json", ...VIEW_FLAGS]))
   );
   const tags = /** @type {{ latest?: string } | null} */ (
-    json(npm(["view", PACKAGE_NAME, "dist-tags", "--json"]))
+    json(npm(["view", PACKAGE_NAME, "dist-tags", "--json", ...VIEW_FLAGS]))
   );
   parts.push(
     registryReport({

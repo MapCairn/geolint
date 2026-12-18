@@ -29,6 +29,14 @@ describe("versionReport", () => {
       versionReport({ manifest: "2.1.0", source: "2.1.0", changelog }).problems,
     ).toEqual([]);
   });
+  it("does not print undefined for a source without VERSION", () => {
+    const { problems } = versionReport({
+      manifest: "2.1.0",
+      source: undefined,
+      changelog,
+    });
+    expect(problems[0]).not.toMatch(/undefined/);
+  });
   it("fails on a source that differs and a changelog without the section", () => {
     const problems = versionReport({
       manifest: "2.2.0",
@@ -131,7 +139,10 @@ describe("environmentReport", () => {
         protection_rules: [{ type: "required_reviewers" }],
         deployment_branch_policy: { custom_branch_policies: true },
       },
-      policies: [{ name: "main", type: "branch" }],
+      policies: [
+        { name: "main", type: "branch" },
+        { name: "v-fix", type: "branch" },
+      ],
     });
     expect(report.lines.join("\n")).toMatch(/required reviewer/);
     expect(report.lines.join("\n")).toMatch(/does not allow a v\* tag/);

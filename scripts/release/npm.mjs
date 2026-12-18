@@ -115,3 +115,42 @@ export function runNode(args, options = {}) {
     stderr: String(result.stderr ?? ""),
   };
 }
+
+/** Pins the registry, so a configured mirror or scope setting cannot answer. */
+export const REGISTRY_FLAG = "--registry=https://registry.npmjs.org/";
+
+/** The flags of every `npm view`: the pinned registry and no stale cache. */
+export const VIEW_FLAGS = [REGISTRY_FLAG, "--prefer-online"];
+
+/** The variables a command needs to start, on Linux, macOS and Windows. */
+const SANDBOX_KEEP = new Set([
+  "PATH",
+  "SYSTEMROOT",
+  "WINDIR",
+  "COMSPEC",
+  "PATHEXT",
+  "TEMP",
+  "TMP",
+  "TMPDIR",
+  "LANG",
+  "LC_ALL",
+  "TERM",
+]);
+
+/**
+ * The environment for the commands that install and run the published
+ * package: only what a command needs to start, with the home folders pointed
+ * at the throwaway folder. Tokens (`NODE_AUTH_TOKEN`, `GH_TOKEN`,
+ * `GITHUB_TOKEN`, `NPM_TOKEN`), `NODE_OPTIONS`, `NODE_PATH`, the `npm_*`
+ * settings and the user's `~/.npmrc` do not reach the published code.
+ *
+ * @param {string} home The throwaway folder.
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {NodeJS.ProcessEnv}
+ */
+export function sandboxEnvironment(home, env = process.env) {
+  const kept = Object.entries(env).filter(([name]) =>
+    SANDBOX_KEEP.has(name.toUpperCase()),
+  );
+  return { ...Object.fromEntries(kept), HOME: home, USERPROFILE: home };
+}

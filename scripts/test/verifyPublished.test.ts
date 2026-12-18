@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   distTagReport,
   integrityReport,
@@ -112,6 +112,13 @@ describe("integrityReport", () => {
 });
 
 describe("verifyPublished", () => {
+  const tools = (t: { npm: unknown; node: unknown; installed?: string }) => ({
+    ...t,
+    workFolder: "/w",
+    repository: "/r",
+    installedVersion: () => t.installed ?? "2.0.0",
+  });
+
   const ok = { status: 0, stderr: "" };
   const view = (value: unknown) => ({ ...ok, stdout: JSON.stringify(value) });
 
@@ -155,10 +162,7 @@ describe("verifyPublished", () => {
 
   it("passes for a healthy release and only reads the registry", () => {
     const { calls, npm, node } = fakes();
-    const result = verifyPublished(
-      { version: "2.0.0" },
-      { npm, node, workFolder: "/w", repository: "/r" },
-    );
+    const result = verifyPublished({ version: "2.0.0" }, tools({ npm, node }));
     expect(result.problems).toEqual([]);
     const verbs = calls.map((call) => call[0]);
     expect(
@@ -170,23 +174,79 @@ describe("verifyPublished", () => {
     const { npm, node } = fakes({
       "dist --json": { status: 1, stdout: "", stderr: "npm error code E404" },
     });
-    const result = verifyPublished(
-      { version: "9.9.9" },
-      { npm, node, workFolder: "/w", repository: "/r" },
-    );
+    const result = verifyPublished({ version: "9.9.9" }, tools({ npm, node }));
     expect(result.problems.join("\n")).toMatch(/not on the registry/);
   });
 
-  it("reports a failed signature audit and a failing installed command", () => {
+  it("stops before the installed command when signatures fail", () => {
     const { npm } = fakes({
       "audit signatures": { status: 1, stdout: "", stderr: "bad" },
     });
-    const node = () => ({ status: 1, stdout: "", stderr: "" });
+    const node = vi.fn(() => ({ status: 0, stdout: "", stderr: "" }));
+    const result = verifyPublished({ version: "2.0.0" }, tools({ npm, node }));
+    expect(result.problems.join("\n")).toMatch(/signatures/);
+    expect(node).not.toHaveBeenCalled();
+  });
+
+  it("stops before installing or running anything on an integrity failure", () => {
+    const { calls, npm } = fakes();
+    const node = vi.fn(() => ({ status: 0, stdout: "", stderr: "" }));
+    const folder = mkdtempSync(path.join(tmpdir(), "geolint-published-test-"));
+    writeFileSync(path.join(folder, "a.tgz"), "other bytes");
+    const result = verifyPublished(
+      { version: "2.0.0", folder },
+      tools({ npm, node }),
+    );
+    expect(result.problems.join("\n")).toMatch(/differs/);
+    expect(calls.some((call) => call[0] === "install")).toBe(false);
+    expect(node).not.toHaveBeenCalled();
+  });
+
+  it("stops before installing when there is no provenance", () => {
+    const { calls, npm } = fakes({
+      "dist --json": {
+        status: 0,
+        stdout: JSON.stringify({ integrity: INTEGRITY, shasum: SHASUM }),
+        stderr: "",
+      },
+    });
+    const node = vi.fn(() => ({ status: 0, stdout: "", stderr: "" }));
+    const result = verifyPublished({ version: "2.0.0" }, tools({ npm, node }));
+    expect(result.problems.join("\n")).toMatch(/provenance/);
+    expect(calls.some((call) => call[0] === "install")).toBe(false);
+    expect(node).not.toHaveBeenCalled();
+  });
+
+  it("compares the installed package version for equality", () => {
+    const { npm, node } = fakes();
     const result = verifyPublished(
       { version: "2.0.0" },
-      { npm, node, workFolder: "/w", repository: "/r" },
+      tools({ npm, node, installed: "2.0.0-rc.1" }),
     );
-    expect(result.problems.join("\n")).toMatch(/signatures/);
+    expect(result.problems.join("\n")).toMatch(
+      /installed package is 2.0.0-rc.1/,
+    );
+  });
+
+  it("pins the registry on every npm call and reads fresh", () => {
+    const { calls, npm, node } = fakes();
+    verifyPublished({ version: "2.0.0" }, tools({ npm, node }));
+    for (const call of calls) {
+      expect(call).toContain("--registry=https://registry.npmjs.org/");
+    }
+    for (const call of calls.filter((c) => c[0] === "view")) {
+      expect(call).toContain("--prefer-online");
+    }
+  });
+
+  it("reports a failing installed command", () => {
+    const { npm } = fakes();
+    const node = () => ({ status: 1, stdout: "", stderr: "" });
+    const result = verifyPublished({ version: "2.0.0" }, tools({ npm, node }));
     expect(result.problems.join("\n")).toMatch(/installed geolint/);
+  });
+
+  it("does not print undefined for a missing dist-tag", () => {
+    expect(distTagReport({}, "2.0.0").problems[0]).not.toMatch(/undefined/);
   });
 });
