@@ -26,7 +26,7 @@ describe("the worker's handler", () => {
         path: path.join(dir, "a.geojson"),
         regions: [],
         ignore: [],
-        fix: false,
+        severity: {},
       },
     });
     expect(reply).toMatchObject({
@@ -45,8 +45,8 @@ describe("the worker's handler", () => {
         path: file,
         regions: [],
         ignore: [],
-        fix: true,
-        write: true,
+        severity: {},
+        fix: "write",
       },
     });
     expect(readFileSync(file, "utf8")).toContain("1.1234568");
@@ -60,7 +60,7 @@ describe("the worker's handler", () => {
         path: "bad\0",
         regions: [],
         ignore: [],
-        fix: false,
+        severity: {},
       },
     });
     expect(reply).toMatchObject({
@@ -77,7 +77,7 @@ describe("the worker's handler", () => {
         path: "x",
         regions: [],
         ignore: ["nope"],
-        fix: false,
+        severity: {},
       },
     });
     expect(reply).toMatchObject({
@@ -100,7 +100,7 @@ describe("serve", () => {
         path: path.join(dir, "a.geojson"),
         regions: [],
         ignore: [],
-        fix: false,
+        severity: {},
       },
     });
 

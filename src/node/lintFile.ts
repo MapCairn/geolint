@@ -31,16 +31,18 @@ export interface FileTask {
   readonly path: string;
   readonly regions: readonly string[];
   readonly ignore: readonly string[];
-  /** A severity to give every finding of a rule, by rule id. Optional, so a task written for 1.0.0 still works. */
-  readonly severity?: Readonly<Record<string, Severity>>;
-  /** Write `<name>.fixed.geojson` and lint that copy instead of the original. */
-  readonly fix: boolean;
-  /** With `fix`, replace the file itself with the repaired text instead of writing a copy. */
-  readonly write?: boolean;
+  /** A severity to give every finding of a rule, by rule id; a rule not named keeps its own. */
+  readonly severity: Readonly<Record<string, Severity>>;
+  /**
+   * Repair the file before linting it: `"copy"` writes the fixed copy beside it
+   * (see `fixedPathFor`) and lints the copy, `"write"` replaces the file itself
+   * with the repaired text. Left out, the file is only linted.
+   */
+  readonly fix?: "copy" | "write";
   /** How to read the file. Left out, the extension decides (see `inputFormatOf`). */
   readonly inputFormat?: InputFormat;
   /**
-   * With `write`, leave the file unchanged when it is a symbolic link, and lint
+   * With `fix: "write"`, leave the file unchanged when it is a symbolic link, and lint
    * it as it is. The command sets it for a file found through a directory or a
    * glob, so expanding a folder never rewrites a file outside it. Left out, a
    * link is written through.
@@ -88,17 +90,6 @@ async function withPlaces(
   return { ...report, findings: report.findings.map(located) };
 }
 
-/** How `--fix` repairs a file: a copy beside it, or the file itself. */
-type FixMode = "copy" | "in-place";
-
-/** The fix mode a task asks for, or undefined when it only lints. */
-function fixModeOf(task: FileTask): FixMode | undefined {
-  if (!task.fix) {
-    return undefined;
-  }
-  return task.write === true ? "in-place" : "copy";
-}
-
 /** What `applyFix` leaves to lint: the file to read, the name to show for it, and a note on standard error. */
 interface Applied {
   readonly target: string;
@@ -112,12 +103,12 @@ interface Applied {
  */
 async function applyFix(
   task: FileTask,
-  mode: FixMode,
+  mode: NonNullable<FileTask["fix"]>,
   rules: readonly Rule[],
   format: InputFormat,
 ): Promise<Applied> {
   if (
-    mode === "in-place" &&
+    mode === "write" &&
     task.skipLink === true &&
     (await lstat(task.path)).isSymbolicLink()
   ) {
@@ -128,7 +119,7 @@ async function applyFix(
     };
   }
   const context = await buildContext({});
-  const repair = mode === "in-place" ? fixInPlace : fixFile;
+  const repair = mode === "write" ? fixInPlace : fixFile;
   const outcome = await repair(task.path, context, rules, format);
   if (outcome.written === undefined) {
     return {
@@ -137,8 +128,7 @@ async function applyFix(
       note: `${task.file}: nothing written: ${outcome.problem}`,
     };
   }
-  const shown =
-    mode === "in-place" ? task.file : fixedPathFor(task.file, format);
+  const shown = mode === "write" ? task.file : fixedPathFor(task.file, format);
   return {
     target: outcome.written,
     shown,
@@ -147,22 +137,8 @@ async function applyFix(
 }
 
 /**
- * Repairs the file when the task asks for it. Anything else is linted as it is.
- */
-async function repairIfAsked(
-  task: FileTask,
-  inputFormat: InputFormat,
-  rules: readonly Rule[],
-): Promise<Applied | undefined> {
-  const mode = fixModeOf(task);
-  return mode === undefined
-    ? undefined
-    : applyFix(task, mode, rules, inputFormat);
-}
-
-/**
- * Lints one file from disk. With `fix`, it first writes a fixed copy next to
- * the file (never changing the file) and lints the copy, so what is reported is
+ * Lints one file from disk. With `fix`, it first repairs the file (into a copy
+ * beside it, or the file itself) and lints the result, so what is reported is
  * what is left to repair by hand. A file that cannot be opened or read becomes
  * a report with an input error, not an exception, and so does any other failure
  * of this one file, so one bad file never discards the reports of the others.
@@ -173,7 +149,10 @@ export async function lintFile(task: FileTask): Promise<FileReport> {
     // First, so a request for a rule that does not exist fails before a file is opened.
     const active = activeRules(allRules, task.ignore);
     const inputFormat = task.inputFormat ?? inputFormatOf(task.file);
-    const applied = await repairIfAsked(task, inputFormat, active);
+    const applied =
+      task.fix === undefined
+        ? undefined
+        : await applyFix(task, task.fix, active, inputFormat);
     const target = applied?.target ?? task.path;
     const linted = await lintBytes(fileChunks(target), {
       regions: task.regions,

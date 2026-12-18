@@ -4,7 +4,7 @@ import { rmSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { makeSampleDirectory } from "../testing/sampleFiles.js";
-import { lintFile } from "./lintFile.js";
+import { type FileTask, lintFile } from "./lintFile.js";
 
 let dir: string;
 
@@ -22,7 +22,13 @@ describe("lintFile", () => {
     path: path.join(dir, file),
     regions: [],
     ignore: [],
-    fix: false,
+    severity: {},
+  });
+
+  it("needs the severity map, which the command always sends", () => {
+    // @ts-expect-error: `severity` is required, so typecheck fails if it becomes optional again.
+    const missing: FileTask = { file: "a", path: "a", regions: [], ignore: [] };
+    expect(missing.severity).toBeUndefined();
   });
 
   it("lints a file", async () => {
@@ -41,7 +47,7 @@ describe("lintFile", () => {
   it("turns a file system failure while writing the fixed copy into an input error too", async () => {
     const result = await lintFile({
       ...task(path.join("no-such-folder", "a.geojson")),
-      fix: true,
+      fix: "copy",
     });
     expect(result.file).toBe(path.join("no-such-folder", "a.geojson"));
     expect(result.report.inputError?.message).toContain("ENOENT");

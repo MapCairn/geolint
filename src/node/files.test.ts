@@ -95,6 +95,13 @@ describe("expandInputs", () => {
     });
   });
 
+  it("refuses a directory with no file it reads, with the same error as a glob that matches nothing", async () => {
+    mkdirSync(path.join(dir, "no-geojson"));
+    const refusal = expandInputs(["no-geojson"], dir);
+    await expect(refusal).rejects.toThrow(NoMatchError);
+    await expect(refusal).rejects.toThrow("No GeoJSON file in no-geojson.");
+  });
+
   it("refuses a glob that matches nothing", async () => {
     await expect(expandInputs(["*.nothing"], dir)).rejects.toThrow(
       NoMatchError,

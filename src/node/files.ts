@@ -18,19 +18,11 @@ const CHUNK_BYTES = 1024 * 1024;
 const DIRECTORY_GLOB = "**/*";
 const SKIPPED_FOLDER = "node_modules";
 
-/** Thrown when an input argument matches nothing. */
+/** Thrown when an input argument matches nothing, or is a directory that holds no file geolint reads. */
 export class NoMatchError extends Error {
   constructor(pattern: string, message = `No file matches ${pattern}.`) {
     super(message);
     this.name = "NoMatchError";
-  }
-}
-
-/** Thrown when a directory input holds no file geolint reads. A `NoMatchError`, so callers that catch that one catch this. */
-export class EmptyDirectoryError extends NoMatchError {
-  constructor(directory: string) {
-    super(directory, `No GeoJSON file in ${directory}.`);
-    this.name = "EmptyDirectoryError";
   }
 }
 
@@ -113,7 +105,7 @@ export async function expandInputs(
     if (pattern !== STDIN && (await isDirectory(pattern, cwd))) {
       const inDirectory = await directoryFiles(pattern, cwd);
       if (inDirectory.length === 0) {
-        throw new EmptyDirectoryError(pattern);
+        throw new NoMatchError(pattern, `No GeoJSON file in ${pattern}.`);
       }
       addFound(inDirectory);
       continue;

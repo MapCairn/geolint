@@ -355,7 +355,8 @@ describe("fixFile into a folder that cannot be written", () => {
           path: file,
           regions: [],
           ignore: [],
-          fix: true,
+          severity: {},
+          fix: "copy",
         });
         expect(result.report.inputError).toBeUndefined();
         expect(result.report.featureCount).toBe(1);

@@ -110,9 +110,8 @@ interface Parsed {
   readonly noConfig: boolean;
   /** `--color` (true), `--no-color` (false), or neither. */
   readonly color: boolean | undefined;
-  readonly fix: boolean;
-  /** `--write`: repair the file itself, not a copy. */
-  readonly write: boolean;
+  /** `--fix` (`"copy"`), `--write` (`"write"`, with or without `--fix`), or neither. */
+  readonly fix: FileTask["fix"];
   readonly listRules: boolean;
   readonly help: boolean;
   readonly version: boolean;
@@ -166,6 +165,14 @@ function parseColor(color: boolean, noColor: boolean): boolean | undefined {
   return color || (noColor ? false : undefined);
 }
 
+/** How `--fix` and `--write` ask for a repair: `--write` implies `--fix` and replaces the file itself. */
+function fixModeOf(fix: boolean, write: boolean): FileTask["fix"] {
+  if (write) {
+    return "write";
+  }
+  return fix ? "copy" : undefined;
+}
+
 /** Reads the arguments with `parseArgs`; the options it knows are the ones the usage text lists. */
 function readArgs(argv: readonly string[]) {
   try {
@@ -209,8 +216,7 @@ function parse(argv: readonly string[]): Parsed {
     config: values.config,
     noConfig: values["no-config"] === true,
     color: parseColor(values.color === true, values["no-color"] === true),
-    fix: values.fix === true || values.write === true,
-    write: values.write === true,
+    fix: fixModeOf(values.fix === true, values.write === true),
     listRules: values.rules === true,
     help: values.help === true,
     version: values.version === true,
@@ -394,7 +400,6 @@ async function lintAll(
       path: path.resolve(io.cwd, file),
       ...optionsFor(file, parsed, settings, io),
       fix: parsed.fix,
-      write: parsed.write,
       inputFormat: parsed.inputFormat,
       skipLink: !named.has(path.resolve(io.cwd, file)),
     }));
@@ -473,7 +478,7 @@ function selectInputs(
   parsed: Parsed,
   io: CliIo,
 ): readonly string[] {
-  if (parsed.write || !parsed.fix) {
+  if (parsed.fix !== "copy") {
     return files;
   }
   const plan = planFixInputs(files, io.cwd, parsed.inputFormat);
@@ -529,7 +534,7 @@ export async function main(
       io.stderr.write(`\n${USAGE}`);
       return EXIT.unreadable;
     }
-    if (parsed.fix && parsed.inputs.includes(STDIN)) {
+    if (parsed.fix !== undefined && parsed.inputs.includes(STDIN)) {
       throw new LintUsageError(
         "--fix and --write change a file, so they cannot be used with standard input.",
       );

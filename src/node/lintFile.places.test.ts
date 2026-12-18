@@ -12,7 +12,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Finding } from "../engine/types.js";
 import * as files from "./files.js";
-import { lintFile } from "./lintFile.js";
+import { type FileTask, lintFile } from "./lintFile.js";
 
 vi.mock("./files.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./files.js")>();
@@ -78,11 +78,12 @@ describe("lintFile with positions", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  const task = (file: string, fix = false) => ({
+  const task = (file: string, fix?: "copy"): FileTask => ({
     file,
     path: file,
     regions: [],
     ignore: [],
+    severity: {},
     fix,
   });
 
@@ -99,7 +100,7 @@ describe("lintFile with positions", () => {
 
   it("finds the places in the fixed copy when it lints one", async () => {
     const file = write("tofix.geojson", DOCUMENT);
-    const { file: shown, report } = await lintFile(task(file, true));
+    const { file: shown, report } = await lintFile(task(file, "copy"));
     expect(shown).toMatch(/tofix\.fixed\.geojson$/);
     const fixed = readFileSync(
       shown.startsWith(dir) ? shown : path.join(dir, shown),
