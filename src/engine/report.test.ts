@@ -236,6 +236,18 @@ describe("formatText escaping", () => {
       "\\x1bred\\x1b",
     ],
     ["controls next to each other", "a\r\n\u001bb", "a\\x0d\\n\\x1bb"],
+    ["the first bidirectional embedding control", "a\u202ab", "a\\u202ab"],
+    ["right-to-left override", "a\u202eb", "a\\u202eb"],
+    ["the last bidirectional embedding control", "\u202e", "\\u202e"],
+    ["the first bidirectional isolate", "\u2066", "\\u2066"],
+    ["the last bidirectional isolate", "\u2069", "\\u2069"],
+    ["a line separator", "a\u2028b", "a\\u2028b"],
+    ["a paragraph separator", "a\u2029b", "a\\u2029b"],
+    [
+      "the characters beside the escaped ranges",
+      "\u2027\u202f\u2065\u206a",
+      "\u2027\u202f\u2065\u206a",
+    ],
     ["a control between two emoji", "😀\u0007😀", "😀\\x07😀"],
   ])("writes %s as expected", (_name, message, expected) => {
     expect(messageLine(message)).toBe(expected);
