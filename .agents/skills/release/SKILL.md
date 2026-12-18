@@ -1,11 +1,11 @@
 ---
 name: release
-description: "Prepare a release of @mapcairn/geolint as a Release pull request, with the gh CLI: choose the version, write the CHANGELOG.md section, check readiness, open the pull request with a go/no-go checklist, and, when the request says so, follow it through: merge, tag, approve the `npm` deployment and verify. Use when someone asks to cut, prepare, check or ship a release or a release candidate. It never publishes by hand and never removes `private` on its own."
+description: "Prepare a release of @mapcairn/geolint as a Release pull request, with the gh CLI: choose the version, write the CHANGELOG.md section, check readiness, open the pull request with a go/no-go checklist, and, when the request says so, follow it through: merge, tag, approve the `npm` deployment and verify. Use when someone asks to cut, prepare, check or ship a release or a release candidate. It never publishes by hand."
 ---
 
 # Prepare a release
 
-`AGENTS.md` and `docs/guides/releasing.md` are the authority; this is the procedure. A release is a Release pull request, then the tag, the approval of the `npm` deployment and a check of the result. A request that names a step authorises it and the steps after it, so do not ask again between them. "Cut a release" or "prepare a release" stops at the pull request; "ship it", "release it" or "follow it through" covers the rest (section 6). The first upload by hand and removing `private` stay with the maintainer.
+`AGENTS.md` and `docs/guides/releasing.md` are the authority; this is the procedure. A release is a Release pull request, then the tag, the approval of the `npm` deployment and a check of the result. A request that names a step authorises it and the steps after it, so do not ask again between them. "Cut a release" or "prepare a release" stops at the pull request; "ship it", "release it" or "follow it through" covers the rest (section 6).
 
 Unless you ran `gh repo set-default MapCairn/geolint`, add `--repo MapCairn/geolint` to every `gh` command here.
 
@@ -26,19 +26,18 @@ Unless you ran `gh repo set-default MapCairn/geolint`, add `--repo MapCairn/geol
 1. Edit `version` in `package.json` with an edit, and `VERSION` in `src/engine/version.ts` to the same value (a test fails if they differ). `npm version` and `npm pkg set` would also work for the manifest, but an edit keeps the change plain.
 2. Run a real `pnpm install --ignore-scripts` so `pnpm-lock.yaml` agrees, and commit both files together.
 3. Add a `## <version>` section at the top of `CHANGELOG.md`: plain, specific facts in British English, grouped as Added, Changed, Fixed and Removed, each item linking its pull request. A section the release workflow cannot read (a missing or empty `## <version>` heading) fails the release, so run `node scripts/release/verifyRelease.mjs notes <version>` and read what it prints.
-4. Do not remove `private`, add a dist-tag or touch the workflow. Removing `private` belongs to the first Release pull request and only when the maintainer says so in words.
+4. Do not add a dist-tag or touch the workflow.
 
 ## 4. Check readiness
 
-Run `npm run check` (lint, typecheck, coverage, build, smoke test, `pack:lint`). Pack once with `npm pack --ignore-scripts --pack-destination <scratch folder>` and run `node scripts/release/verifyRelease.mjs tarball <scratch folder> <version>`; with `private` still set this fails by design, and the failure is the expected result.
+Run `pnpm run check` (lint, typecheck, coverage, build, smoke test, `pack:lint`). Pack once with `npm pack --ignore-scripts --pack-destination <scratch folder>` and run `node scripts/release/verifyRelease.mjs tarball <scratch folder> <version>`; it must pass.
 
 ## 5. Open the pull request
 
 Title `chore(release): v<version>`. The body, written to a file, has: the version and dist-tag, the notes, the commands you ran with their results, and this checklist for the maintainer:
 
 - [ ] Go or no-go on the version and the notes.
-- [ ] `private` removed (first release only), by the maintainer's decision.
-- [ ] After merge: the tag `v<version>` on the merge commit, the first upload by hand (first release only), the trusted publisher linked, the `npm` deployment approved. `docs/guides/releasing.md` lists each step.
+- [ ] After merge: the tag `v<version>` on the merge commit and the `npm` deployment approved. `docs/guides/releasing.md` lists each step.
 
 No attribution line. Use `land-pr` to watch CI. If the request only asked to prepare the release, stop and report the pull request.
 
