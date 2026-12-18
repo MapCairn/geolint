@@ -2,9 +2,10 @@
 // Copyright MapCairn contributors
 /**
  * What the hook entry (`guardHook.mjs`) needs before it loads the rest of the
- * guard: which agents the guard applies to, and how to read the hook input. It
- * imports nothing, so it cannot fail to load, which is what lets the entry
- * block a guarded agent's call when the rest of the guard will not load.
+ * guard: which agents the guard applies to, and how to read the hook input and
+ * report the result. It imports nothing, so it cannot fail to load, which is
+ * what lets the entry block a guarded agent's call when the rest of the guard
+ * will not load.
  */
 
 /**
@@ -51,4 +52,50 @@ export function isReviewerCall(input) {
     typeof (/** @type {any} */ (input).agent_type) === "string" &&
     READ_ONLY_AGENTS.includes(/** @type {any} */ (input).agent_type)
   );
+}
+
+/**
+ * Describes a thrown value for a refusal, falling back when describing it
+ * throws too (a value with a null prototype, a \`toString\` or a \`message\`
+ * getter that throws), so the caller can still block the call.
+ *
+ * @param {unknown} error
+ * @returns {string}
+ */
+export function describeError(error) {
+  try {
+    return error instanceof Error ? String(error.message) : String(error);
+  } catch {
+    return "unknown error";
+  }
+}
+
+/**
+ * Reads the hook input from standard input.
+ *
+ * @returns {Promise<string>} The complete input, or empty text after a read failure.
+ */
+export async function readInput() {
+  const chunks = [];
+  try {
+    for await (const chunk of process.stdin) {
+      chunks.push(chunk);
+    }
+  } catch {
+    return "";
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+/**
+ * Hands the hook result to Claude Code: any message on standard error, and the
+ * code as the exit code.
+ *
+ * @param {{ code: 0 | 2, message?: string }} result
+ */
+export function finish({ code, message }) {
+  if (message !== undefined) {
+    process.stderr.write(`${message}\n`);
+  }
+  process.exitCode = code;
 }

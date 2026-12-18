@@ -40,11 +40,15 @@
  */
 import { readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { isEntryPoint } from "../entryPoint.mjs";
 import {
+  describeError,
+  finish,
   INSTEAD,
   isReviewerCall,
   parseHookInput,
   READ_ONLY_AGENTS,
+  readInput,
   UNREADABLE_MESSAGE,
 } from "./guardAgents.mjs";
 import { checkAllowlist } from "./guardAllowlist.mjs";
@@ -254,7 +258,7 @@ export function runHook(raw, env = {}, options = {}) {
       ? { code: 2, message: decision.reason }
       : { code: 0 };
   } catch (error) {
-    const why = error instanceof Error ? error.message : String(error);
+    const why = describeError(error);
     return {
       code: 2,
       message: `guardWrites could not decide on this call by ${input.agent_type} (${why}), so it blocked the call. ${INSTEAD}`,
@@ -263,3 +267,9 @@ export function runHook(raw, env = {}, options = {}) {
 }
 
 export { READ_ONLY_AGENTS };
+
+// The hook used to run this file directly, and a session started before the
+// settings changed still does: decide its calls rather than exit 0.
+if (isEntryPoint(import.meta.url)) {
+  finish(runHook(await readInput(), process.env));
+}

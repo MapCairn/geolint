@@ -20,9 +20,12 @@
  */
 import { isEntryPoint } from "../entryPoint.mjs";
 import {
+  describeError,
+  finish,
   INSTEAD,
   isReviewerCall,
   parseHookInput,
+  readInput,
   UNREADABLE_MESSAGE,
 } from "./guardAgents.mjs";
 
@@ -45,9 +48,10 @@ function loadDecisions() {
  *
  * @param {string} raw The text on standard input.
  * @param {{ CLAUDE_PROJECT_DIR?: string }} [env]
+ * @param {typeof loadDecisions} [load] Loads the decision code; tests replace it.
  * @returns {Promise<HookResult>}
  */
-export async function runHookSafely(raw, env = {}) {
+export async function runHookSafely(raw, env = {}, load = loadDecisions) {
   /** @type {unknown} */
   let input;
   try {
@@ -59,10 +63,10 @@ export async function runHookSafely(raw, env = {}) {
     return { code: 0 };
   }
   try {
-    const { runHook } = await loadDecisions();
-    return runHook(raw, env);
+    const { runHook } = await load();
+    return await runHook(raw, env);
   } catch (error) {
-    const why = error instanceof Error ? error.message : String(error);
+    const why = describeError(error);
     return {
       code: 2,
       message: `guardWrites could not load its decision code (${why}), so it blocked this call by ${input.agent_type}. ${INSTEAD}`,
@@ -70,27 +74,6 @@ export async function runHookSafely(raw, env = {}) {
   }
 }
 
-/**
- * Reads the hook input from standard input.
- *
- * @returns {Promise<string>} The complete input, or empty text after a read failure.
- */
-async function readInput() {
-  const chunks = [];
-  try {
-    for await (const chunk of process.stdin) {
-      chunks.push(chunk);
-    }
-  } catch {
-    return "";
-  }
-  return Buffer.concat(chunks).toString("utf8");
-}
-
 if (isEntryPoint(import.meta.url)) {
-  const { code, message } = await runHookSafely(await readInput(), process.env);
-  if (message !== undefined) {
-    process.stderr.write(`${message}\n`);
-  }
-  process.exitCode = code;
+  finish(await runHookSafely(await readInput(), process.env));
 }
