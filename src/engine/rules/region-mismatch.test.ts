@@ -136,33 +136,24 @@ describe("regionMismatchRule", () => {
     });
   });
 
-  describe("a town the coarse outline places just across the border", () => {
-    it("does not flag Nsanje, Malawi, 0.26 degrees from the outline of MW", () => {
+  describe("a place the 1:110m outline draws in the neighbouring country", () => {
+    it("does not flag Nsanje, the southern tip of Malawi, for MW", () => {
       expect(check(point(35.266667, -16.916667), inRegions("MW"))).toEqual([]);
     });
 
-    it("still flags the same position for a region far from it", () => {
-      expect(check(point(35.266667, -16.916667), inRegions("ZA"))).toHaveLength(
-        1,
-      );
-    });
-  });
-
-  describe("an index without containsWidely", () => {
-    it("falls back to contains, so Nsanje is reported again", () => {
-      const plain: CountryIndex = {
-        has: (code) => countries.has(code),
-        bounds: (code) => countries.bounds(code),
-        locate: (x, y) => countries.locate(x, y),
-        contains: (code, x, y) => countries.contains(code, x, y),
-      };
-      expect(
-        check(point(35.266667, -16.916667), {
-          regions: ["MW"],
-          countries: plain,
-        }),
-      ).toHaveLength(1);
-    });
+    it.each([
+      ["Bahrain", "SA", 50.55, 26.07],
+      ["Luxembourg", "BE", 6.13, 49.61],
+      ["Mbabane, Eswatini", "ZA", 31.13, -26.31],
+      ["Doha, Qatar", "SA", 51.53, 25.29],
+    ])(
+      "still flags %s against %s, a small country inside the outline of another",
+      (_name, region, longitude, latitude) => {
+        expect(
+          check(point(longitude, latitude), inRegions(region)),
+        ).toHaveLength(1);
+      },
+    );
   });
 
   describe("a feature that must be flagged", () => {
@@ -352,7 +343,6 @@ describe("regionMismatchRule", () => {
         has: () => true,
         bounds: () => undefined,
         contains: () => false,
-        containsWidely: () => false,
         locate: () => "FR",
       };
       expect(
@@ -378,10 +368,6 @@ describe("regionMismatchRule", () => {
         contains: (code, longitude, latitude) => {
           calls += 1;
           return countries.contains(code, longitude, latitude);
-        },
-        containsWidely: (code, longitude, latitude) => {
-          calls += 1;
-          return countries.containsWidely?.(code, longitude, latitude) ?? false;
         },
         locate: (longitude, latitude) => {
           calls += 1;

@@ -43,18 +43,13 @@ export interface Finding {
 export interface CountryIndex {
   /** Whether a position (longitude, latitude) is inside the country, within the coastline tolerance. */
   contains(code: string, longitude: number, latitude: number): boolean;
-  /**
-   * Like `contains`, with the country's clearance in place of its tolerance: wider for the coarse outlines, the same for the fine ones. A rule that says a
-   * position is outside a country asks this one, so the claim does not rest on
-   * a coarse outline being a little short of the real border or coast.
-   * Optional: a rule falls back to `contains` for an index without it.
-   */
-  containsWidely?(code: string, longitude: number, latitude: number): boolean;
   /** Whether a country with this ISO 3166-1 alpha-2 code is known. */
   has(code: string): boolean;
   /**
    * The bounding box of every polygon of the country as `[west, south, east,
-   * north]` in degrees, without the coastline tolerance; `undefined` for an
+   * north]` in degrees, without the coastline tolerance, of the country's
+   * coarsest outline (its main body, without a far island only a finer outline
+   * has); `undefined` for an
    * unknown code or a country with no polygon. A country that crosses the
    * antimeridian has a box that spans the whole range of longitudes.
    */

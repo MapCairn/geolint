@@ -1050,11 +1050,11 @@ describe("France and its overseas territories", () => {
     expect((await at(-52.3135, 4.9372)).findings).toEqual([]);
   });
 
-  it("Saint-Denis (Reunion) is in no outline, so it is quiet for FR and for ZA alike", async () => {
-    // Intended, and stated in the README: an island the outlines lack looks
-    // like open sea, so nothing can be said about it.
+  it("Saint-Denis (Reunion) is in the 1:50m outline of France: quiet for FR, reported against ZA", async () => {
     expect((await at(55.4551, -20.8789)).findings).toEqual([]);
-    expect((await at(55.4551, -20.8789, "ZA")).findings).toEqual([]);
+    expect(marks(await at(55.4551, -20.8789, "ZA"))).toEqual([
+      "region-mismatch /features/0/geometry",
+    ]);
   });
 
   it("Fort-de-France (Martinique) and Mayotte are also quiet for FR", async () => {
@@ -1620,6 +1620,7 @@ describe("the heuristic rules on 44 real places", () => {
           "Paris",
           "Berlin",
           "Moscow",
+          "Lisbon",
           "Tokyo",
           "Beijing",
           "Sydney",
@@ -1697,9 +1698,11 @@ describe("limitations the README states, confirmed", () => {
     ]);
   });
 
-  it("Marion Island, true or swapped, is quiet for ZA: the outlines lack the island", async () => {
+  it("Marion Island is quiet for ZA as written, and a swapped one is recognised: the 1:50m outline has the island", async () => {
     expect((await lint(onePoint(37.7459, -46.9), ["ZA"])).findings).toEqual([]);
-    expect((await lint(onePoint(-46.9, 37.7459), ["ZA"])).findings).toEqual([]);
+    expect(marks(await lint(onePoint(-46.9, 37.7459), ["ZA"]))).toEqual([
+      "coordinate-order /features/0/geometry/coordinates",
+    ]);
   });
 
   it("a mid-Atlantic position, in open sea, is reported as swapped for ZA because its swap lands in South Africa", async () => {

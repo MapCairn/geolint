@@ -36,23 +36,9 @@ function insideAny(
   );
 }
 
-/** Whether the position is inside a region or within its clearance; an index without `containsWidely` gives the plain allowance. */
-export function insideAnyWidely(
-  lookup: Lookup,
-  longitude: number,
-  latitude: number,
-): boolean {
-  const { countries } = lookup;
-  const contains = countries.containsWidely ?? countries.contains;
-  return lookup.regions.some((code) =>
-    contains.call(countries, code, longitude, latitude),
-  );
-}
-
 /**
- * With a region: clearly outside every region as written (beyond the
- * clearance, wider than the coastline allowance for the coarse outlines, so a coarse outline that stops short of a real coast does
- * not decide it), and inside one when the two numbers are swapped. A swapped value that is not a longitude and a latitude
+ * With a region: outside every region as written, and inside one when the two
+ * numbers are swapped. A swapped value that is not a longitude and a latitude
  * cannot be a place, so it is never suspect.
  */
 function isSwappedIntoRegion(
@@ -62,9 +48,7 @@ function isSwappedIntoRegion(
   if (Math.abs(second) > MAX_LONGITUDE || Math.abs(first) > MAX_LATITUDE) {
     return false;
   }
-  return (
-    !insideAnyWidely(lookup, first, second) && insideAny(lookup, second, first)
-  );
+  return !insideAny(lookup, first, second) && insideAny(lookup, second, first);
 }
 
 /**

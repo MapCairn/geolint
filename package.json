@@ -80,7 +80,8 @@
     "build:countries": "node scripts/build-countries.mjs",
     "bench": "node bench/run.mjs",
     "bench:rules": "node bench/rules.mjs",
-    "measure:false-alarms": "pnpm run build && node scripts/false-alarms.mjs"
+    "measure:false-alarms": "pnpm run build && node scripts/false-alarms.mjs",
+    "measure:silenced": "pnpm run build && node scripts/region-silenced.mjs"
   },
   "dependencies": {
     "flatbush": "^4.10.0",

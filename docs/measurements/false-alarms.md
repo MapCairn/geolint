@@ -4,24 +4,24 @@ Five rules guess: `coordinate-order`, `projected-coords`, `antimeridian`, `null-
 
 ## Result
 
-Measured on 2026-12-18 with geolint 2.0.0 on the `main` branch after 2.0.0, with the change that widens the clearance the two region rules use (see the first two bullets below).
+Measured on 2026-12-18 with geolint 2.0.0 on the `main` branch after it, with the change that keeps both the 1:110m and the 1:50m country outlines (see the first two bullets below).
 
-| Rule               | With a region | Features checked | Findings   | Judged | Correct | False alarms | Unclear |
-| ------------------ | ------------- | ---------------- | ---------- | ------ | ------- | ------------ | ------- |
-| `coordinate-order` | yes           | 7,609            | 0          | 0      | 0       | 0            | 0       |
-| `coordinate-order` | no            | 10,783           | 0          | 0      | 0       | 0            | 0       |
-| `projected-coords` | yes           | 7,609            | 0          | 0      | 0       | 0            | 0       |
-| `projected-coords` | no            | 10,783           | 0          | 0      | 0       | 0            | 0       |
-| `antimeridian`     | yes           | 7,609            | 0          | 0      | 0       | 0            | 0       |
-| `antimeridian`     | no            | 10,783           | 0          | 0      | 0       | 0            | 0       |
-| `null-island`      | yes           | 7,609            | 0          | 0      | 0       | 0            | 0       |
-| `null-island`      | no            | 10,783           | 0          | 0      | 0       | 0            | 0       |
-| `region-mismatch`  | yes           | 7,609            | 1 (medium) | 1      | 0       | 0            | 1       |
+| Rule               | With a region | Features checked | Findings        | Judged | Correct | False alarms | Unclear |
+| ------------------ | ------------- | ---------------- | --------------- | ------ | ------- | ------------ | ------- |
+| `coordinate-order` | yes           | 7,609            | 0               | 0      | 0       | 0            | 0       |
+| `coordinate-order` | no            | 10,783           | 0               | 0      | 0       | 0            | 0       |
+| `projected-coords` | yes           | 7,609            | 0               | 0      | 0       | 0            | 0       |
+| `projected-coords` | no            | 10,783           | 0               | 0      | 0       | 0            | 0       |
+| `antimeridian`     | yes           | 7,609            | 0               | 0      | 0       | 0            | 0       |
+| `antimeridian`     | no            | 10,783           | 0               | 0      | 0       | 0            | 0       |
+| `null-island`      | yes           | 7,609            | 0               | 0      | 0       | 0            | 0       |
+| `null-island`      | no            | 10,783           | 0               | 0      | 0       | 0            | 0       |
+| `region-mismatch`  | yes           | 7,609            | 2 (both medium) | 2      | 0       | 1            | 1       |
 
 `region-mismatch` does nothing without a region, so it has no row without one. Every finding was judged; there were too few to need a sample.
 
-- **`coordinate-order` with a region:** no findings. Before the clearance change it gave one false alarm at high confidence: Rothera Station (Antarctica), written in the right order, 0.43 degrees outside the coarse `AQ` outline (on Adelaide Island) with its swap inside it. A rule that says a position is outside a country now asks for a clearance of 0.5 degrees from a 1:110m outline instead of the 0.25 degrees that counts a position as inside.
-- **`region-mismatch`:** one finding in 7,609 features. Alofi, the capital of Niue, is coded `NZ` in the data and placed in Niue (`NU`) by the outlines: judged unclear, as it depends on what the data means by New Zealand (see "A region names one country" in the README's limitations). Before the change, Nsanje, a town at the southern tip of Malawi, 0.26 degrees from the `MW` outline, was also reported as being in Mozambique.
+- **`coordinate-order` with a region:** no findings. Before the outlines changed it gave one false alarm at high confidence: Rothera Station (Antarctica), written in the right order, was outside the 1:110m `AQ` outline and its swap was inside it. The 1:50m outline of Antarctica holds the station.
+- **`region-mismatch`:** two findings in 7,609 features. Melilla, a Spanish city on the coast of Morocco, is coded `ES` and placed in Morocco by the 1:50m outline, which Spain's outlines do not reach: a false alarm that the 1:110m outlines did not raise. Alofi, the capital of Niue, is coded `NZ` in the data and placed in Niue (`NU`) by the outlines: judged unclear, as it depends on what the data means by New Zealand (see "A region names one country" in the README's limitations). Before the change, Nsanje, a town at the southern tip of Malawi, 0.26 degrees from the 1:110m `MW` outline, was also reported as being in Mozambique; the 1:50m outline holds it.
 - **`projected-coords`, `antimeridian` and `null-island`:** no findings in any of the 18,392 feature checks, so nothing to judge. That they stayed quiet on correct data is all this shows.
 
 ## Sources

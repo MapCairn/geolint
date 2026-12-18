@@ -6,10 +6,13 @@
  *
  *   node scripts/build-countries.mjs <ne_110m_admin_0_countries.geojson> <ne_50m_admin_0_countries.geojson>
  *
- * The 1:110m set is the base. It leaves out many small countries (Monaco, the
- * Vatican, Singapore and others), so the 1:50m outlines are added for only the
- * countries the 1:110m set does not have. Rings are quantised to 1e-4 degrees
- * and delta encoded, which keeps the artefact small.
+ * Both outlines are kept for every country, as separate records with their own
+ * tolerance. The 1:110m set is coarse and has a wide one; the 1:50m set is closer
+ * to the real border and coast, has a narrow one, and also has the small
+ * countries the 1:110m set leaves out (Monaco, the Vatican, Singapore and
+ * others). A position is in a country when it is in either. The 1:50m rings are
+ * simplified. Rings are quantised to 1e-4 degrees and delta encoded, which keeps
+ * the artefact small.
  *
  * The committed artefact is formatted by Biome, so after writing the raw output
  * this script runs Biome's formatter on the file (from the repository's
@@ -33,21 +36,14 @@ const SOURCES = {
     sha256: "6866c877d39cba9c357620878839b336d569f8c662d3cfab4cb1dbe2d39c977f",
     /** A position within this many degrees of an outline counts as inside it (the coast is coarse). */
     toleranceDegrees: 0.25,
-    /**
-     * A position within this many degrees of an outline is not clearly outside
-     * it: the coarse outline can stop short of a real border or coast by more
-     * than the tolerance (Nsanje is 0.26 degrees from Malawi's, Rothera Station
-     * 0.43 from Antarctica's). A rule that says a position is outside asks this.
-     */
-    clearanceDegrees: 0.5,
+    simplify: false,
   },
   fine: {
     scale: "1:50m",
     path: "geojson/ne_50m_admin_0_countries.geojson",
     sha256: "3e458fc036ad0a66411f2c1e6cac49c5d7bfb81cb1123bc513b22511a2b7fdeb",
     toleranceDegrees: 0.05,
-    /** The fine outlines are close to the real border, so the tolerance is the clearance. */
-    clearanceDegrees: 0.05,
+    simplify: true,
   },
 };
 
@@ -55,6 +51,12 @@ const SOURCES = {
 const QUANTUM = 10_000;
 const OUTPUT = new URL("../src/engine/regions/countries.json", import.meta.url);
 const MIN_RING_POINTS = 4;
+
+/** Vertices that lie within this many degrees of the line between their neighbours are dropped from a 1:50m outline; well inside its tolerance. */
+const SIMPLIFY_DEGREES = 0.02;
+
+/** A ring whose box is smaller than this many times `SIMPLIFY_DEGREES` across is kept as it is (Monaco, the Vatican). */
+const TINY_RING_FACTOR = 10;
 
 function readChecked(path, source) {
   const bytes = readFileSync(path);
@@ -78,10 +80,70 @@ function codeOf(properties) {
   return undefined;
 }
 
+/** The distance in degrees from the point to the segment. */
+function segmentDistance([x, y], [ax, ay], [bx, by]) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lengthSquared = dx * dx + dy * dy;
+  const t =
+    lengthSquared === 0
+      ? 0
+      : Math.max(
+          0,
+          Math.min(1, ((x - ax) * dx + (y - ay) * dy) / lengthSquared),
+        );
+  return Math.hypot(ax + t * dx - x, ay + t * dy - y);
+}
+
+/** Ramer-Douglas-Peucker: the points of `points[from..to]` that keep every dropped one within `SIMPLIFY_DEGREES` of the line. */
+function dropVertices(points, from, to, keep) {
+  let farthest = -1;
+  let farthestDistance = SIMPLIFY_DEGREES;
+  for (let i = from + 1; i < to; i++) {
+    const distance = segmentDistance(points[i], points[from], points[to]);
+    if (distance > farthestDistance) {
+      farthest = i;
+      farthestDistance = distance;
+    }
+  }
+  if (farthest === -1) {
+    return;
+  }
+  keep.add(farthest);
+  dropVertices(points, from, farthest, keep);
+  dropVertices(points, farthest, to, keep);
+}
+
+/** Whether the ring is too small to simplify: it fits in a box with a diagonal of a few times `SIMPLIFY_DEGREES`. */
+function isTiny(points) {
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  const diagonal = Math.hypot(
+    Math.max(...xs) - Math.min(...xs),
+    Math.max(...ys) - Math.min(...ys),
+  );
+  return diagonal < TINY_RING_FACTOR * SIMPLIFY_DEGREES;
+}
+
+/**
+ * The ring with its inessential vertices dropped, or the ring itself when it is
+ * tiny or when that would leave too few to be a ring. Only the 1:50m outlines
+ * are simplified: the 1:110m ones already are.
+ */
+function simplified(points, simplify) {
+  if (!simplify || isTiny(points)) {
+    return points;
+  }
+  const keep = new Set([0, points.length - 1]);
+  dropVertices(points, 0, points.length - 1, keep);
+  const kept = points.filter((_, index) => keep.has(index));
+  return kept.length < MIN_RING_POINTS ? points : kept;
+}
+
 /** A ring as flat integers: the first point, then each step from the one before. */
-function encodeRing(ring) {
+function encodeRing(ring, simplify) {
   const points = [];
-  for (const [longitude, latitude] of ring) {
+  for (const [longitude, latitude] of simplified(ring, simplify)) {
     const x = Math.round(longitude * QUANTUM);
     const y = Math.round(latitude * QUANTUM);
     const last = points.at(-1);
@@ -103,26 +165,29 @@ function encodeRing(ring) {
   return flat;
 }
 
-function encodeGeometry(geometry) {
+function encodeGeometry(geometry, simplify) {
   const polygons =
     geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
   return polygons
-    .map((rings) => rings.map(encodeRing).filter((ring) => ring !== undefined))
+    .map((rings) =>
+      rings
+        .map((ring) => encodeRing(ring, simplify))
+        .filter((ring) => ring !== undefined),
+    )
     .filter((rings) => rings.length > 0);
 }
 
-function entriesFrom(collection, source, skip) {
+function entriesFrom(collection, source) {
   const entries = [];
   for (const feature of collection.features) {
     const code = codeOf(feature.properties);
-    if (code === undefined || skip.has(code)) {
+    if (code === undefined) {
       continue;
     }
     entries.push({
       code,
       tolerance: Math.round(source.toleranceDegrees * QUANTUM),
-      clearance: Math.round(source.clearanceDegrees * QUANTUM),
-      polygons: encodeGeometry(feature.geometry),
+      polygons: encodeGeometry(feature.geometry, source.simplify),
     });
   }
   return entries;
@@ -137,16 +202,10 @@ if (!coarsePath || !finePath) {
 const coarse = entriesFrom(
   readChecked(coarsePath, SOURCES.coarse),
   SOURCES.coarse,
-  new Set(),
 );
-const have = new Set(coarse.map((entry) => entry.code));
-const fine = entriesFrom(
-  readChecked(finePath, SOURCES.fine),
-  SOURCES.fine,
-  have,
-);
-const countries = [...coarse, ...fine].sort((a, b) =>
-  a.code < b.code ? -1 : 1,
+const fine = entriesFrom(readChecked(finePath, SOURCES.fine), SOURCES.fine);
+const countries = [...coarse, ...fine].sort(
+  (a, b) => a.code.localeCompare(b.code) || b.tolerance - a.tolerance,
 );
 
 const artefact = {
@@ -160,7 +219,7 @@ const artefact = {
       path,
       sha256,
     })),
-    note: "The 1:110m outlines are the base. The 1:50m outlines are used only for countries the 1:110m set leaves out.",
+    note: "Both outlines are kept. A country has a polygon list for each: the 1:110m outlines with a wide tolerance and the 1:50m ones, simplified, with a narrow one. A position is in the country when it is in either.",
   },
   quantum: QUANTUM,
   countries,
@@ -183,5 +242,5 @@ if (biome.status !== 0) {
 ${biome.stdout}${biome.stderr}`);
 }
 process.stdout.write(
-  `${countries.length} countries (${coarse.length} at 1:110m, ${fine.length} at 1:50m) written.\n`,
+  `${countries.length} records (${coarse.length} at 1:110m, ${fine.length} at 1:50m) written.\n`,
 );

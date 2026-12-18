@@ -7,6 +7,14 @@
       "rule": "region-mismatch",
       "verdict": "unclear",
       "reason": "Alofi is the capital of Niue. The data codes it NZ, but Niue has its own ISO 3166-1 code (NU) and its own outline, which is where the rule places it. Whether that is a mistake depends on whether the data means the realm of New Zealand or the country; the README lists this case under the limits of a region."
+    },
+    {
+      "source": "ne-10m-places-by-country",
+      "region": "ES",
+      "feature": "1159147943",
+      "rule": "region-mismatch",
+      "verdict": "false-alarm",
+      "reason": "Melilla is a Spanish city on the coast of Morocco. The data codes it ES, which is right, but the 1:50m outline of Morocco places the position in Morocco and Spain's outlines do not reach it. The 1:110m outline of Morocco did not cover it, so the earlier outlines left the rule quiet."
     }
   ]
 }

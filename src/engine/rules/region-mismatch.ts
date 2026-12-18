@@ -4,7 +4,6 @@ import { type LeafGeometry, leafGeometries } from "../geometry/walk.js";
 import type { Finding, Rule, RuleContext } from "../types.js";
 import {
   coordinateOrderRule,
-  insideAnyWidely,
   type Lookup,
   listRegions,
   regionLookup,
@@ -35,11 +34,13 @@ function mostlyElsewhere(
   return sampled.length > 0 && elsewhere.length * 2 >= sampled.length;
 }
 
-/** Whether any sampled position of the geometry is inside a region or within its clearance (wider than the allowance for the coarse outlines), so a coarse outline short of a real border does not decide it. */
+/** Whether any sampled position of the geometry is inside a region. */
 function touchesRegion(leaf: LeafGeometry, lookup: Lookup): boolean {
   return samplePositions(leaf, SAMPLE_SIZE).some(
     ({ position: [longitude = 0, latitude = 0] }) =>
-      insideAnyWidely(lookup, longitude, latitude),
+      lookup.regions.some((code) =>
+        lookup.countries.contains(code, longitude, latitude),
+      ),
   );
 }
 
@@ -158,9 +159,8 @@ function check(feature: unknown, context: RuleContext): Finding[] {
  * longitude explains (`coordinate-order` reports that, unless it is ignored), a feature with no
  * readable position, and a feature whose bounding box covers a whole region.
  * It also stays quiet unless at least half of the positions are inside another
- * country's outline: open sea, and islands the 1:110m outlines leave out (the
- * Canaries, Réunion, Marion Island), look like "outside" but are not known to be
- * elsewhere. It does nothing without a region.
+ * country's outline: open sea, and small islands the outlines leave out, look
+ * like "outside" but are not known to be elsewhere. It does nothing without a region.
  */
 export const regionMismatchRule: Rule = {
   id: "region-mismatch",

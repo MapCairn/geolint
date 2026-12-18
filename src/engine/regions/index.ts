@@ -31,8 +31,8 @@ export function createCountryLoader(
 }
 
 /**
- * Loads the bundled country outlines (Natural Earth, 1:110m with the small
- * countries it lacks added at 1:50m) and builds the lookup. The file is imported
+ * Loads the bundled country outlines (Natural Earth, both the 1:110m and the
+ * 1:50m set, kept as separate records of each country) and builds the lookup. The file is imported
  * only on the first call, so a run that never needs a region never reads it, and
  * the result is kept for the rest of the process.
  */
