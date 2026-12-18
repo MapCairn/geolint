@@ -35,12 +35,27 @@ function format(value: number): string {
   return String(Number(value.toFixed(6)));
 }
 
+/**
+ * Whether a position could be a longitude and latitude, even a badly scaled one.
+ * A step to or from a number outside this is for `projected-coords`, and not a
+ * jump across the antimeridian.
+ */
+function isGeographic(position: readonly number[]): boolean {
+  return (
+    Math.abs(position[0] as number) <= UNWRAPPED_LIMIT &&
+    Math.abs(position[1] as number) <= LATITUDE_LIMIT
+  );
+}
+
 function jumps(leaf: LeafGeometry): Finding[] {
   const found: Finding[] = [];
   for (const run of runs(leaf)) {
     for (let i = 1; i < run.positions.length; i++) {
       const from = run.positions[i - 1] as readonly number[];
       const to = run.positions[i] as readonly number[];
+      if (!isGeographic(from) || !isGeographic(to)) {
+        continue;
+      }
       const step = Math.abs((to[0] as number) - (from[0] as number));
       const polar =
         Math.abs(from[1] as number) >= POLAR_LATITUDE &&
