@@ -2,7 +2,7 @@
 // Copyright MapCairn contributors
 import { GEOMETRY_TYPES } from "./geometry/geometryTypes.js";
 import { objectMembers, splitJson } from "./reader/jsonSplitter.js";
-import type { Finding, Rule, RuleContext } from "./types.js";
+import type { Finding, Rule, RuleContext, Severity } from "./types.js";
 
 /** How many times the fixes are applied to one feature before giving up on it settling. */
 export const MAX_FIX_PASSES = 8;
@@ -82,14 +82,16 @@ interface Problems {
   readonly uncounted: boolean;
 }
 
+/** How many findings there are of each severity. */
+type SeverityCounts = Readonly<Record<Severity, number>>;
+
 /**
- * How many findings one finding stands for: the number it counts when it is
- * the one a cap adds for the findings it left out (`data.suppressed`, see
- * `FindingCap`), and otherwise 1.
+ * The findings, by severity, that one finding stands for: the ones a cap left
+ * out when it is the finding the cap adds for them, and otherwise itself.
  */
-function weightOf(finding: Finding): number {
-  const suppressed = finding.data?.suppressed;
-  return typeof suppressed === "number" ? suppressed : 1;
+function countsOf(finding: Finding): SeverityCounts {
+  const left = finding.data?.suppressedBySeverity as SeverityCounts | undefined;
+  return left ?? { error: 0, warning: 0, info: 0, [finding.severity]: 1 };
 }
 
 function problemsOf(
@@ -104,9 +106,9 @@ function problemsOf(
     }
     for (const finding of rule.check(value, context)) {
       problems.uncounted ||= finding.data?.truncated === true;
-      if (finding.severity !== "info") {
-        problems[finding.severity] += weightOf(finding);
-      }
+      const counts = countsOf(finding);
+      problems.error += counts.error;
+      problems.warning += counts.warning;
     }
   }
   return problems;

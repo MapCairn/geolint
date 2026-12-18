@@ -54,7 +54,10 @@ describe("FindingCap", () => {
       message:
         "980 more findings from the sample-rule rule in this feature are not shown.",
       fixable: false,
-      data: { suppressed: 980 },
+      data: {
+        suppressed: 980,
+        suppressedBySeverity: { error: 0, warning: 980, info: 0 },
+      },
     });
   });
 
@@ -115,7 +118,10 @@ describe("FindingCap.push", () => {
     );
     expect(result.at(-1)).toMatchObject({
       severity: "error",
-      data: { suppressed: 25 },
+      data: {
+        suppressed: 25,
+        suppressedBySeverity: { error: 1, warning: 24, info: 0 },
+      },
     });
   });
 });
@@ -202,6 +208,12 @@ describe("every rule that can find many things in one feature", () => {
       expect(closing.path).toBe("/geometry");
       expect(closing.data).toEqual({
         suppressed: COUNT - MAX_FINDINGS_PER_FEATURE,
+        suppressedBySeverity: {
+          error: 0,
+          warning: 0,
+          info: 0,
+          [closing.severity]: COUNT - MAX_FINDINGS_PER_FEATURE,
+        },
       });
       expect(
         findings
