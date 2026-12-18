@@ -259,13 +259,39 @@ The rules share one view of each feature. Several rules read the same leaf geome
 
 ## What it adds
 
-These are the tools people reach for first. The comparison is from their own documentation, checked on 2026-11-16.
+These are the tools people reach for first. The comparison is from their own documentation, and the matrix below from running each one on the files in [`docs/comparison`](docs/comparison), on 2026-12-18. Versions: geolint 1.3.1, `@mapbox/geojsonhint` 3.3.0, `@placemarkio/check-geojson` 0.1.14, Turf 7.5.1 (`@turf/boolean-valid`, `@turf/kinks` and `@turf/boolean-clockwise`) and GDAL 3.12.4 with GEOS 3.14.1, run through pyogrio 0.13.0.
 
 | Tool                                                                                            | What it does                                                                                                                                                                         | What geolint adds                                                                                                                                                                    |
 | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | [geojsonhint](https://github.com/mapbox/geojsonhint) (`@mapbox/geojsonhint`, ISC, archived)     | Checks a document against RFC 7946, with line numbers for each problem, and options to warn about precision and the right-hand rule                                                  | Checks for mistakes that are valid GeoJSON but wrong data (swapped order, projected numbers, crossing rings, the antimeridian, the wrong country), repairs some, streams large files |
 | [check-geojson](https://github.com/placemark/check-geojson) (`@placemarkio/check-geojson`, MIT) | A parser and validator that reports errors with character-level positions. It only reports errors: no warnings for precision or the right-hand rule, and it ignores the `crs` member | The same kind of structure check, plus warnings and information, the heuristic rules, SARIF, `--fix`, a command with exit codes and a library that runs in a Worker                  |
+| [Turf](https://github.com/Turfjs/turf) (`@turf/*`, MIT)                                         | A geospatial analysis library for JavaScript. It has no command and no rule set; the checks are separate functions (`booleanValid`, `kinks`, `booleanClockwise`) you call yourself   | A command and a library that report every problem in a file at once, with a position, a severity and a stable id, and the checks Turf does not have                                  |
 | `ogrinfo` (GDAL)                                                                                | A general tool that prints a vector file's layers, schema, extent and features, and can run SQL on them. It is not a GeoJSON linter and has no rule set for GeoJSON mistakes         | A rule set for GeoJSON mistakes with stable ids and severities, with no GDAL install                                                                                                 |
+
+Each check below was run on a one-problem file (the one named in the row), and a file with no problem gave no finding in any tool. "Yes" means the tool reported that problem on its own; "no" means it reported nothing.
+
+| Check                                | geolint                                                            | geojsonhint | check-geojson | Turf                                        | GDAL                                         |
+| ------------------------------------ | ------------------------------------------------------------------ | ----------- | ------------- | ------------------------------------------- | -------------------------------------------- |
+| Swapped latitude and longitude       | Yes with `--region`; without it only where one order is impossible | No          | No            | No                                          | No                                           |
+| Projected coordinates, likely system | Yes, names the likely systems                                      | No          | No            | No                                          | No (read as EPSG:4326)                       |
+| Winding order                        | Yes, and `--fix` repairs it                                        | Yes         | No            | Yes, `booleanClockwise` gives the direction | No                                           |
+| Self-intersection                    | Yes, with the point                                                | No          | No            | Yes with `kinks`; `booleanValid` says valid | Yes, `ST_IsValid` through the SQLite dialect |
+| Antimeridian crossing                | Yes                                                                | No          | No            | No                                          | No                                           |
+| Region mismatch                      | Yes with `--region`                                                | No          | No            | No                                          | No                                           |
+
+How the cells were read:
+
+- geolint was run as `geolint --region <code> <file>` on each file (ZA for the swapped Cape Town point and the Paris point, AU for the swapped Sydney point, GB for the projected point, FJ for the line over 180 degrees). Without `--region` the Cape Town swap gave no finding, the Sydney swap gave an info-level, low-confidence one, the projected point gave an error, and the Paris point gave none.
+- geojsonhint reports the right-hand rule by default. On the bowtie file it printed the same message, because that ring happens to run clockwise; it does not look for crossings.
+- Turf has no linter to run, so each function was called on the geometry. `booleanValid` returned true for the bowtie: it checks closure, ring length, spikes and a hole crossing the exterior, not a ring crossing itself.
+- GDAL was run through pyogrio (the same library, not the `ogrinfo` binary) with the query `SELECT ST_IsValid(geometry), ST_IsValidReason(geometry)`.
+
+Where another tool is the better choice:
+
+- **GDAL** for any format but GeoJSON and for geometry validity beyond rings crossing. Its validity test also reported a hole lying outside its exterior (the "Hole lies outside shell" reason), which geolint does not report (see "Failure modes and limitations"). The two are cheap to use together.
+- **Turf** when you are already computing on geometry in JavaScript and want to test or repair one shape in code (`kinks` and `booleanClockwise` are single calls). Use geolint to audit a whole file.
+- **check-geojson** when you need a parse error for invalid JSON with a character position. geolint reports a byte offset.
+- **geojsonhint** is archived; it is no longer maintained.
 
 What geolint gives up: the character-level parse errors check-geojson gives for invalid JSON (it reports a byte offset), and GDAL's reach across formats.
 
