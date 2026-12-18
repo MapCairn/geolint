@@ -6,10 +6,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { cpuMillisecondsAsync } from "../testing/cpuTime.js";
 import { transverseMercator, WGS84 } from "./crs/projections.js";
-import { fixBytes } from "./fix.js";
+import { fixBytes } from "./fixBytes.js";
 import { type LintReport, lintBytes, lintText } from "./lint.js";
 import { loadCountries } from "./regions/index.js";
-import { rules } from "./rules/index.js";
 import type { Finding } from "./types.js";
 
 const TEST_DATA = path.resolve(
@@ -78,19 +77,16 @@ async function fixText(text: string): Promise<{
   features: number;
 }> {
   const bytes = new TextEncoder().encode(text);
-  const stats = { features: 0, changed: 0 };
-  let output = "";
-  for await (const piece of fixBytes(
+  const run = fixBytes(
     (async function* () {
       yield bytes;
     })(),
-    { regions: [], countries: undefined },
-    rules,
-    stats,
-  )) {
+  );
+  let output = "";
+  for await (const piece of run.text) {
     output += piece;
   }
-  return { output, changed: stats.changed, features: stats.features };
+  return { output, changed: run.stats.changed, features: run.stats.features };
 }
 
 /** Wraps a point in `depth` GeometryCollections. */

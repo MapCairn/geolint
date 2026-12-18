@@ -2,13 +2,8 @@
 // Copyright MapCairn contributors
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import {
-  FixError,
-  type FixStats,
-  fixBytes,
-  fixFeature,
-  MAX_FIX_PASSES,
-} from "./fix.js";
+import { FixError, type FixStats, fixFeature, MAX_FIX_PASSES } from "./fix.js";
+import { fixBytes } from "./fixBytes.js";
 import { lintText } from "./lint.js";
 import { makeFinding } from "./rules/finding.js";
 import { FindingCap } from "./rules/findingCap.js";
@@ -58,18 +53,13 @@ async function* chunked(
 async function fixText(
   text: string,
   size?: number,
-): Promise<{ output: string; stats: FixStats }> {
-  const stats: FixStats = { features: 0, changed: 0 };
+): Promise<{ output: string; stats: Readonly<FixStats> }> {
+  const run = fixBytes(chunked(text, size));
   let output = "";
-  for await (const piece of fixBytes(
-    chunked(text, size),
-    context,
-    rules,
-    stats,
-  )) {
+  for await (const piece of run.text) {
     output += piece;
   }
-  return { output, stats };
+  return { output, stats: run.stats };
 }
 
 /**
@@ -505,14 +495,10 @@ describe("fixBytes", () => {
             : { ...(value as object), properties: "renamed" };
         },
       };
-      const stats: FixStats = { features: 0, changed: 0 };
       let output = "";
-      for await (const piece of fixBytes(
-        chunked(repairable),
-        context,
-        [renamer],
-        stats,
-      )) {
+      for await (const piece of fixBytes(chunked(repairable), {
+        rules: [renamer],
+      }).text) {
         output += piece;
       }
       expect(JSON.parse(output)).toMatchObject({
@@ -584,7 +570,6 @@ describe("fixBytes", () => {
     await expect(fixText('{"features":[{"a":}]}')).rejects.toThrow(
       /Invalid JSON/,
     );
-    const stats: FixStats = { features: 0, changed: 0 };
     const bad = (async function* () {
       yield Uint8Array.from([
         0x7b, 0x22, 0x61, 0x22, 0x3a, 0x22, 0xff, 0x22, 0x7d,
@@ -592,7 +577,7 @@ describe("fixBytes", () => {
     })();
     await expect(
       (async () => {
-        for await (const piece of fixBytes(bad, context, rules, stats)) {
+        for await (const piece of fixBytes(bad).text) {
           void piece;
         }
       })(),

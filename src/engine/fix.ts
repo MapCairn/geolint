@@ -427,7 +427,8 @@ class FixWriter {
 }
 
 /**
- * Streams a fixed copy of a GeoJSON document as text. A FeatureCollection is
+ * Streams a fixed copy of a GeoJSON document as text, counting into `stats`
+ * as it goes; `fixBytes` is the public way in. A FeatureCollection is
  * written feature by feature, so memory follows the largest feature; a feature
  * that needed nothing keeps its original text, and members other than
  * `features` keep theirs, in their original order. Whitespace between the
@@ -435,7 +436,7 @@ class FixWriter {
  * Throws `FixError`, before or part-way through, when the input is not valid
  * JSON or its root is not an object; the caller should discard what it wrote.
  */
-export async function* fixBytes(
+export async function* fixGeoJson(
   chunks: AsyncIterable<Uint8Array>,
   context: RuleContext,
   rules: readonly Rule[],

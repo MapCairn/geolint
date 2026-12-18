@@ -2,7 +2,8 @@
 // Copyright MapCairn contributors
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type FixStats, fixBytes } from "./fix.js";
+import type { FixStats } from "./fix.js";
+import { fixBytes } from "./fixBytes.js";
 import {
   compareFindings,
   type LintReport,
@@ -11,7 +12,7 @@ import {
 } from "./lint.js";
 import { loadCountries } from "./regions/index.js";
 import { rules } from "./rules/index.js";
-import type { Finding, RuleContext } from "./types.js";
+import type { Finding } from "./types.js";
 
 const REGION_SETS: readonly (readonly string[])[] = [[], ["ZA"], ["FR", "NA"]];
 
@@ -610,39 +611,27 @@ describe("the report does not depend on how the bytes are chunked", () => {
 // (d) Fixing
 // ---------------------------------------------------------------------------
 
-const NO_REGION: RuleContext = { regions: [], countries: undefined };
-
 async function fixed(
   text: string,
-): Promise<{ output: string; stats: FixStats }> {
-  const stats: FixStats = { features: 0, changed: 0 };
+): Promise<{ output: string; stats: Readonly<FixStats> }> {
+  const fixing = fixBytes(bytesAsChunks(encoder.encode(text)));
   let output = "";
-  for await (const piece of fixBytes(
-    bytesAsChunks(encoder.encode(text)),
-    NO_REGION,
-    rules,
-    stats,
-  )) {
+  for await (const piece of fixing.text) {
     output += piece;
   }
-  return { output, stats };
+  return { output, stats: fixing.stats };
 }
 
 async function fixedChunked(
   text: string,
   cuts: readonly number[],
-): Promise<{ output: string; stats: FixStats }> {
-  const stats: FixStats = { features: 0, changed: 0 };
+): Promise<{ output: string; stats: Readonly<FixStats> }> {
+  const fixing = fixBytes(bytesAsChunks(encoder.encode(text), cuts));
   let output = "";
-  for await (const piece of fixBytes(
-    bytesAsChunks(encoder.encode(text), cuts),
-    NO_REGION,
-    rules,
-    stats,
-  )) {
+  for await (const piece of fixing.text) {
     output += piece;
   }
-  return { output, stats };
+  return { output, stats: fixing.stats };
 }
 
 /** A coordinate on a small grid, plus noise of up to 12 decimal places. */

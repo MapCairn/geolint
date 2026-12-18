@@ -2,10 +2,9 @@
 // Copyright MapCairn contributors
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type FixStats, fixBytes } from "./fix.js";
+import { fixBytes } from "./fixBytes.js";
 import { lintText } from "./lint.js";
 import { loadCountries } from "./regions/index.js";
-import { rules } from "./rules/index.js";
 
 const DEPTH = 100_000;
 const GEOMETRY_TYPES = [
@@ -82,12 +81,10 @@ function deepDocuments(depth: number): readonly [string, string][] {
 
 async function fixAll(text: string): Promise<void> {
   const bytes = new TextEncoder().encode(text);
-  const stats: FixStats = { features: 0, changed: 0 };
-  const context = { regions: [], countries: undefined };
   const chunks = (async function* () {
     yield bytes;
   })();
-  for await (const piece of fixBytes(chunks, context, rules, stats)) {
+  for await (const piece of fixBytes(chunks).text) {
     void piece;
   }
 }

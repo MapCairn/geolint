@@ -136,6 +136,19 @@ for (const finding of report.findings) {
 
 `lintBytes` takes an async iterable of `Uint8Array` and streams it, so it works on a `fetch` body or a file. `formatText`, `formatJson`, `formatSarif` and `formatGithub` turn reports into one string of output, and `textReportPieces`, `jsonReportPieces`, `sarifReportPieces` and `githubReportPieces` give the same bytes as an iterable of pieces of about 64 KB, produced one at a time, which the command uses and which a report of more findings than a string can hold (about 580,000 in SARIF) needs (the command waits for standard output to drain between pieces), `fixBytes` streams a fixed copy of a document, `rules` lists the rules, and `parseConfig` checks a configuration object, `loadConfig` (in `@mapcairn/geolint/node`) reads one from a file, and `LintOptions.severity` gives a rule's findings a severity. The Node helpers (reading files, expanding globs, linting a file, writing a fixed copy beside a file, worker threads) are in `@mapcairn/geolint/node`; the command itself is the `geolint` bin.
 
+`fixBytes` takes the same input as `lintBytes`, and options in the same style: `ignore`, `rules` and `reader` (GeoJSON by default, or `ndjsonReader` or `geoJsonSequenceReader` for a line-based input). It returns the fixed text as an async iterable of strings and the counts of features read and changed, which are final once the text has been read to its end. Reading the text throws a `FixError` when the input cannot be fixed (it is not valid JSON, or its root is not an object); discard what was written. An unknown rule id throws a `LintUsageError` straight away.
+
+```ts
+import { fixBytes, ndjsonReader } from "@mapcairn/geolint";
+
+const run = fixBytes(chunks, { reader: ndjsonReader, ignore: ["precision"] });
+let fixed = "";
+for await (const piece of run.text) {
+  fixed += piece;
+}
+console.log(`${run.stats.changed} of ${run.stats.features} features changed`);
+```
+
 A rule is a pure function `(feature, context) => Finding[]`, one file in `src/engine/rules` and one line in the registry. A `Reader` turns bytes into features and the document's own members, so another format can be added without touching a rule. Three are implemented: GeoJSON (`geoJsonReader`), newline-delimited GeoJSON (`ndjsonReader`) and GeoJSON text sequences (`geoJsonSequenceReader`); TopoJSON is not.
 
 ## Rules

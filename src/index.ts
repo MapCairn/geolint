@@ -15,10 +15,10 @@ export {
 export {
   FixError,
   type FixStats,
-  fixBytes,
   fixFeature,
   MAX_FIX_PASSES,
 } from "./engine/fix.js";
+export { type FixOptions, type FixRun, fixBytes } from "./engine/fixBytes.js";
 export { formatGithub, githubReportPieces } from "./engine/github.js";
 export {
   activeRules,

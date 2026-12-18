@@ -11,7 +11,7 @@ import {
   stat,
 } from "node:fs/promises";
 import path from "node:path";
-import { FixError, type FixStats, fixBytes } from "../engine/fix.js";
+import { FixError, type FixStats, fixGeoJson } from "../engine/fix.js";
 import { fixNdjson, fixSequence } from "../engine/fixDelimited.js";
 import { LintUsageError } from "../engine/lint.js";
 import type { Rule, RuleContext } from "../engine/types.js";
@@ -121,13 +121,13 @@ async function changedSince(file: string, before: Stats): Promise<boolean> {
 
 /** How a format is repaired: the text it streams, and what follows the last of it. */
 interface FixMethod {
-  readonly stream: typeof fixBytes;
+  readonly stream: typeof fixGeoJson;
   /** A GeoJSON document is written without a final line end, so one is added; a line-based file keeps the line end it had. */
   readonly trailer: string;
 }
 
 const FIX_METHODS: Readonly<Record<InputFormat, FixMethod>> = {
-  geojson: { stream: fixBytes, trailer: "\n" },
+  geojson: { stream: fixGeoJson, trailer: "\n" },
   ndjson: { stream: fixNdjson, trailer: "" },
   "geojson-seq": { stream: fixSequence, trailer: "" },
 };
