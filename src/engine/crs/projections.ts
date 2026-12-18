@@ -22,6 +22,9 @@ export const AIRY_1830: Ellipsoid = { a: 6377563.396, f: 1 / 299.3249646 };
 /** The Bessel 1841 ellipsoid, which Austria Lambert uses. */
 export const BESSEL_1841: Ellipsoid = { a: 6377397.155, f: 1 / 299.1528128 };
 
+/** The International 1924 (Hayford) ellipsoid, which the Luxembourg LUREF grid uses. */
+export const INTERNATIONAL_1924: Ellipsoid = { a: 6378388, f: 1 / 297 };
+
 const DEGREES = Math.PI / 180;
 
 /**

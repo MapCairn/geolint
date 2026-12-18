@@ -4,6 +4,7 @@ import {
   AIRY_1830,
   BESSEL_1841,
   GRS80,
+  INTERNATIONAL_1924,
   inverseWebMercator,
   type LonLat,
   lambertConformalConic,
@@ -259,6 +260,120 @@ const belgianLambert2008: CandidateSystem = {
   describeRange: "an easting around 650,000 and a northing around 665,000",
 };
 
+const poland1992: CandidateSystem = {
+  code: "EPSG:2180",
+  name: "ETRS89 / Poland CS92",
+  areaOfUse: [14.14, 49, 24.15, 55.93],
+  inverse: transverseMercator({
+    ellipsoid: GRS80,
+    centralMeridian: 19,
+    latitudeOfOrigin: 0,
+    scale: 0.9993,
+    falseEasting: 500000,
+    falseNorthing: -5300000,
+  }),
+  describeRange:
+    "an easting around 150,000 to 850,000 and a northing around 120,000 to 800,000",
+};
+
+const lithuaniaLks94: CandidateSystem = {
+  code: "EPSG:3346",
+  name: "ETRS89 / Lithuania TM (LKS94)",
+  areaOfUse: [19.02, 53.89, 26.82, 56.45],
+  inverse: transverseMercator({
+    ellipsoid: GRS80,
+    centralMeridian: 24,
+    latitudeOfOrigin: 0,
+    scale: 0.9998,
+    falseEasting: 500000,
+    falseNorthing: 0,
+  }),
+  describeRange:
+    "an easting around 300,000 to 700,000 and a northing around 5,970,000 to 6,260,000",
+};
+
+const latviaLks92: CandidateSystem = {
+  code: "EPSG:3059",
+  name: "ETRS89 / Latvia TM (LKS-92)",
+  areaOfUse: [19.06, 55.67, 28.24, 58.09],
+  inverse: transverseMercator({
+    ellipsoid: GRS80,
+    centralMeridian: 24,
+    latitudeOfOrigin: 0,
+    scale: 0.9996,
+    falseEasting: 500000,
+    falseNorthing: -6000000,
+  }),
+  describeRange:
+    "an easting around 300,000 to 750,000 and a northing around 150,000 to 420,000",
+};
+
+const estonia1997: CandidateSystem = {
+  code: "EPSG:3301",
+  name: "Estonian Coordinate System of 1997",
+  areaOfUse: [20.37, 57.52, 28.2, 60],
+  inverse: lambertConformalConic({
+    ellipsoid: GRS80,
+    firstParallel: 59 + 20 / 60,
+    secondParallel: 58,
+    latitudeOfOrigin: 57.5175539305556,
+    centralMeridian: 24,
+    falseEasting: 500000,
+    falseNorthing: 6375000,
+  }),
+  describeRange:
+    "an easting around 300,000 to 750,000 and a northing around 6,370,000 to 6,640,000",
+};
+
+const luxembourgLuref: CandidateSystem = {
+  code: "EPSG:2169",
+  name: "LUREF / Luxembourg TM",
+  areaOfUse: [5.73, 49.44, 6.53, 50.19],
+  inverse: transverseMercator({
+    ellipsoid: INTERNATIONAL_1924,
+    centralMeridian: 6.16666666666667,
+    latitudeOfOrigin: 49.8333333333333,
+    scale: 1,
+    falseEasting: 80000,
+    falseNorthing: 100000,
+  }),
+  describeRange:
+    "an easting around 48,000 to 107,000 and a northing around 55,000 to 139,000",
+};
+
+const portugalTm06: CandidateSystem = {
+  code: "EPSG:3763",
+  name: "ETRS89 / Portugal TM06",
+  areaOfUse: [-9.56, 36.95, -6.19, 42.16],
+  inverse: transverseMercator({
+    ellipsoid: GRS80,
+    centralMeridian: -8.13310833333333,
+    latitudeOfOrigin: 39.6682583333333,
+    scale: 1,
+    falseEasting: 0,
+    falseNorthing: 0,
+  }),
+  describeRange:
+    "an easting around -120,000 to 120,000 and a northing around -300,000 to 280,000",
+};
+
+const icelandLambert2016: CandidateSystem = {
+  code: "EPSG:8088",
+  name: "ISN2016 / Lambert 2016",
+  areaOfUse: [-30.87, 59.96, -5.55, 69.59],
+  inverse: lambertConformalConic({
+    ellipsoid: GRS80,
+    firstParallel: 64.25,
+    secondParallel: 65.75,
+    latitudeOfOrigin: 65,
+    centralMeridian: -19,
+    falseEasting: 2700000,
+    falseNorthing: 300000,
+  }),
+  describeRange:
+    "an easting around 2,300,000 to 3,100,000 and a northing around 0 to 700,000",
+};
+
 /** One zone of the South African Lo system: its EPSG code, central meridian and area of use. */
 interface LoZone {
   readonly code: number;
@@ -331,8 +446,15 @@ export const OTHER_SYSTEMS: readonly CandidateSystem[] = [
   lambert93,
   newZealandTransverseMercator,
   sweref99Tm,
+  estonia1997,
   etrsTm35Fin,
   austriaLambert,
   belgianLambert2008,
+  poland1992,
+  lithuaniaLks94,
+  latviaLks92,
+  luxembourgLuref,
+  portugalTm06,
+  icelandLambert2016,
   ...LO_ZONES.map(loSystem),
 ];

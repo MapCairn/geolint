@@ -5,6 +5,7 @@ import {
   AIRY_1830,
   BESSEL_1841,
   GRS80,
+  INTERNATIONAL_1924,
   inverseWebMercator,
   lambertConformalConic,
   transverseMercator,
@@ -158,6 +159,46 @@ describe("lambertConformalConic", () => {
       9,
     );
     close(belgium?.inverse(649300, 670700) ?? [], [4.36, 50.85], 1);
+  });
+});
+
+describe("the Baltic, Polish, Luxembourg, Portuguese and Icelandic grids", () => {
+  const system = (code: string) =>
+    OTHER_SYSTEMS.find((candidate) => candidate.code === code);
+
+  it.each([
+    ["EPSG:2180", 500000, -5300000, 19, 0],
+    ["EPSG:3346", 500000, 0, 24, 0],
+    ["EPSG:3059", 500000, -6000000, 24, 0],
+    ["EPSG:3301", 500000, 6375000, 24, 57.5175539305556],
+    ["EPSG:2169", 80000, 100000, 6.16666666666667, 49.8333333333333],
+    ["EPSG:3763", 0, 0, -8.13310833333333, 39.6682583333333],
+    ["EPSG:8088", 2700000, 300000, -19, 65],
+  ])(
+    "puts the origin of %s at its registry longitude and latitude",
+    (code, x, y, longitude, latitude) => {
+      close(system(code)?.inverse(x, y) ?? [], [longitude, latitude], 9);
+    },
+  );
+
+  it.each([
+    ["EPSG:2180", 637382, 486757, 21.0122, 52.2297],
+    ["EPSG:3346", 582510, 6061949, 25.2797, 54.6872],
+    ["EPSG:3059", 506399, 311781, 24.1052, 56.9496],
+    ["EPSG:3301", 542763, 6589036, 24.7536, 59.437],
+    ["EPSG:3763", -87503, -104539, -9.1393, 38.7223],
+    ["EPSG:8088", 2556816, 208195, -21.9426, 64.1466],
+  ])("finds a known place on %s", (code, x, y, longitude, latitude) => {
+    close(system(code)?.inverse(x, y) ?? [], [longitude, latitude], 3);
+  });
+
+  it("finds Luxembourg City on LUREF, within the datum shift", () => {
+    close(
+      system("EPSG:2169")?.inverse(77382, 75220) ?? [],
+      [6.1319, 49.6116],
+      2,
+    );
+    expect(INTERNATIONAL_1924.a).toBeGreaterThan(WGS84.a);
   });
 });
 

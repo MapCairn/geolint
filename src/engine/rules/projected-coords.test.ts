@@ -129,6 +129,62 @@ describe("projected-coords without a region", () => {
     expect(codes(check(point(780000, 630000)))).toContain("EPSG:3812");
   });
 
+  it.each([
+    ["EPSG:2180", "PL", [637382, 486757], [567614, 244588]],
+    ["EPSG:3346", "LT", [582510, 6061949], [320525, 6177990]],
+    ["EPSG:3059", "LV", [506399, 311781], [506399, 311781]],
+    ["EPSG:3301", "EE", [542763, 6589036], [659617, 6474083]],
+    ["EPSG:2169", "LU", [77382, 75220], [77382, 75220]],
+    ["EPSG:3763", "PT", [-87503, -104539], [-41631, 165532]],
+    ["EPSG:8088", "IS", [2556816, 208195], [2741833, 376115]],
+  ] as const)(
+    "ranks %s first for %s, in two places",
+    async (code, region, first, second) => {
+      for (const [x, y] of [first, second]) {
+        const found = projectedCoordsRule.check(
+          point(x, y),
+          await withRegion(region),
+        );
+        expect(codes(found)[0]).toBe(code);
+      }
+    },
+  );
+
+  it.each([
+    ["EPSG:2180", "DE", [391000, 5820000]],
+    ["EPSG:2180", "CZ", [458000, 5548000]],
+    ["EPSG:2180", "LT", [582510, 6061949]],
+    ["EPSG:3346", "PL", [637382, 486757]],
+    ["EPSG:3346", "LV", [506399, 311781]],
+    ["EPSG:3346", "EE", [542763, 6589036]],
+    ["EPSG:3059", "LT", [582510, 6061949]],
+    ["EPSG:3059", "EE", [372500, 6590500]],
+    ["EPSG:3301", "FI", [385700, 6672000]],
+    ["EPSG:3301", "LV", [506399, 311781]],
+    ["EPSG:2169", "BE", [649300, 670700]],
+    ["EPSG:2169", "FR", [652000, 6862000]],
+    ["EPSG:2169", "DE", [356000, 5645000]],
+    ["EPSG:3763", "ES", [440000, 4474000]],
+    ["EPSG:8088", "IE", [715830, 734697]],
+    ["EPSG:8088", "GB", [538877, 177292]],
+    ["EPSG:8088", "NO", [597600, 6643000]],
+  ] as const)(
+    "does not name %s for data in %s",
+    async (code, region, [x, y]) => {
+      const found = projectedCoordsRule.check(
+        point(x, y),
+        await withRegion(region),
+      );
+      expect(codes(found)).not.toContain(code);
+    },
+  );
+
+  it("names the grids that fit few other systems without a region", () => {
+    expect(codes(check(point(77382, 75220)))).toContain("EPSG:2169");
+    expect(codes(check(point(-87503, -104539)))).toContain("EPSG:3763");
+    expect(codes(check(point(2556816, 208195)))).toContain("EPSG:8088");
+  });
+
   it("can name a Lo zone when nothing earlier in the list fits", () => {
     expect(codes(check(point(53334.74, 3755481.06)))).toContain("EPSG:2048");
   });
