@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
-import { rmSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { makeSampleDirectory } from "../testing/sampleFiles.js";
@@ -42,6 +42,17 @@ describe("lintFile", () => {
       (await lintFile(task("gone.geojson"))).report.inputError,
     ).toBeDefined();
     expect((await lintFile(task("nested"))).report.inputError).toBeDefined();
+  });
+
+  it("only lints for the 1.x `fix: false`, and writes no copy", async () => {
+    const result = await lintFile({
+      ...task("a.geojson"),
+      // @ts-expect-error: `fix` is "copy" or "write" since 2.0.0; a 1.x caller may still send false.
+      fix: false,
+    });
+    expect(result.file).toBe("a.geojson");
+    expect(result.notes).toEqual([]);
+    expect(existsSync(path.join(dir, "a.fixed.geojson"))).toBe(false);
   });
 
   it("turns a file system failure while writing the fixed copy into an input error too", async () => {
