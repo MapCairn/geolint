@@ -2,6 +2,15 @@
 
 Each release adds a section headed `## <version>` above the previous one, written in the Release pull request (`docs/guides/releasing.md`). The release workflow publishes that section as the release notes, so a version without one cannot be released.
 
+## 2.0.1
+
+A patch release. `region-mismatch` and `coordinate-order` no longer report places the coarse country outlines leave just outside their country, such as Nsanje in Malawi and Rothera Station in Antarctica, and the library keeps the 1.x `fix: false` as a lint-only task.
+
+### Fixed
+
+- `region-mismatch` and `coordinate-order` read a position against both the 1:110m and the 1:50m Natural Earth outline of each country, so a place the coarse outline misses is no longer reported as outside its country or as swapped. Nsanje (`--region MW`) and Rothera, Palmer and Scott Base (`--region AQ`) are clean, and Réunion, Marion Island, the Canary Islands, the Chatham Islands and Key West now lie inside their countries. One new false alarm is known: Melilla with `--region ES`, because the 1:50m Morocco outline covers the city. The packed package grows from about 205 kB to 457 kB (1.7 MB unpacked); the outlines load only when a region is given ([#220](https://github.com/MapCairn/geolint/pull/220); fixes [#174](https://github.com/MapCairn/geolint/issues/174) and [#175](https://github.com/MapCairn/geolint/issues/175)).
+- In `@mapcairn/geolint/node`, a task that still sends the 1.x `fix: false` only lints, instead of writing a `.fixed` copy beside the file ([#212](https://github.com/MapCairn/geolint/pull/212)).
+
 ## 2.0.0
 
 A major release. geolint now needs Node 24 or newer and CI tests Node 24 and 26. The public API drops its deprecated and compatibility members, `--write` no longer rewrites the target of a symbolic link it finds by expanding a directory or glob, and `--fix` keeps more of the file as written and holds rounding back when it would make a feature worse. `projected-coords` names seven more national grids, and the README now compares geolint with other tools check by check and publishes how often its heuristics were wrong on public data.
