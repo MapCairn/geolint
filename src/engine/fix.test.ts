@@ -410,6 +410,19 @@ describe("the registered rules", () => {
       expect(rule.fixOrder !== undefined, rule.id).toBe(rule.fix !== undefined);
     }
   });
+
+  it("order their fixes so a ring is closed and deduplicated before it is rounded and rewound", () => {
+    const ordered = rules
+      .filter((rule) => rule.fixOrder !== undefined)
+      .sort((a, b) => (a.fixOrder ?? 0) - (b.fixOrder ?? 0))
+      .map((rule) => rule.id);
+    expect(ordered).toEqual([
+      "unclosed-ring",
+      "duplicate-vertices",
+      "precision",
+      "winding-order",
+    ]);
+  });
 });
 
 describe("fixBytes", () => {

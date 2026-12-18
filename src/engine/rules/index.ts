@@ -34,18 +34,3 @@ export const rules: readonly Rule[] = [
   nullIslandRule,
   regionMismatchRule,
 ];
-
-/**
- * The ids of the rules that have a fix, in the order `--fix` applies them,
- * read from each rule's `fixOrder`.
- *
- * @deprecated Each rule declares where its fix runs (`Rule.fixOrder`); read
- * that instead. Kept so code written against 1.2.0 still works; it will be
- * removed in the next major version.
- */
-export const FIX_ORDER: readonly string[] = rules
-  .flatMap((rule) =>
-    rule.fixOrder === undefined ? [] : [{ id: rule.id, order: rule.fixOrder }],
-  )
-  .sort((a, b) => a.order - b.order)
-  .map((entry) => entry.id);

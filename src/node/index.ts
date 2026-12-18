@@ -13,7 +13,13 @@ export {
   type FixPlan,
   fixedPathFor,
   fixFile,
+  fixInPlace,
   planFixInputs,
 } from "./fixFile.js";
+export {
+  INPUT_FORMATS,
+  type InputFormat,
+  isInputFormat,
+} from "./inputFormat.js";
 export { type FileTask, lintFile } from "./lintFile.js";
 export { mapInThreads } from "./pool.js";

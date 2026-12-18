@@ -17,7 +17,6 @@ export {
   type FixStats,
   fixBytes,
   fixFeature,
-  MAX_FIX_PASSES,
 } from "./engine/fix.js";
 export { formatGithub, githubReportPieces } from "./engine/github.js";
 export {
@@ -33,6 +32,7 @@ export {
   lintFeature,
   lintText,
 } from "./engine/lint.js";
+export type { Place } from "./engine/locate.js";
 export {
   geoJsonSequenceReader,
   ndjsonReader,
@@ -40,6 +40,7 @@ export {
 export { geoJsonReader } from "./engine/reader/geojson.js";
 export {
   type CountryArtefact,
+  type CountryRecord,
   createCountryIndex,
   loadCountries,
 } from "./engine/regions/index.js";
@@ -56,7 +57,7 @@ export {
   type TextOptions,
   textReportPieces,
 } from "./engine/report.js";
-export { FIX_ORDER, rules } from "./engine/rules/index.js";
+export { rules } from "./engine/rules/index.js";
 export { formatSarif, sarifReportPieces } from "./engine/sarif.js";
 export type {
   Confidence,

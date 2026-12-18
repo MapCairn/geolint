@@ -33,10 +33,8 @@ const manifest = JSON.parse(
  */
 const ENGINE_EXPORTS = [
   "EXIT",
-  "FIX_ORDER",
   "FixError",
   "LintUsageError",
-  "MAX_FIX_PASSES",
   "VERSION",
   "activeRules",
   "buildContext",
@@ -73,16 +71,35 @@ describe("the published package surface", () => {
 
   it("exports only the Node helpers listed here", () => {
     expect(Object.keys(node).sort()).toEqual([
+      "INPUT_FORMATS",
       "NoMatchError",
       "STDIN",
       "expandInputs",
       "fileChunks",
       "fixFile",
+      "fixInPlace",
       "fixedPathFor",
+      "isInputFormat",
       "lintFile",
       "loadConfig",
       "mapInThreads",
       "planFixInputs",
+    ]);
+  });
+
+  it("exports the types its public signatures use", () => {
+    // The annotations are the test: typecheck fails if one of these types is no longer exported.
+    const place: engine.Place = { line: 1, column: 1 };
+    const country: engine.CountryRecord = {
+      code: "ZA",
+      tolerance: 0,
+      polygons: [],
+    };
+    const format: node.InputFormat = "ndjson";
+    expect([place.line, country.code, node.isInputFormat(format)]).toEqual([
+      1,
+      "ZA",
+      true,
     ]);
   });
 
