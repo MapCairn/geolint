@@ -4,7 +4,7 @@ Five rules guess: `coordinate-order`, `projected-coords`, `antimeridian`, `null-
 
 ## Result
 
-Measured on 2026-12-18 with geolint 2.0.0 at commit `163de6f` plus the change that widens the clearance the two region rules use (see the first two bullets below).
+Measured on 2026-12-18 with geolint 2.0.0 on the `main` branch after 2.0.0, with the change that widens the clearance the two region rules use (see the first two bullets below).
 
 | Rule               | With a region | Features checked | Findings   | Judged | Correct | False alarms | Unclear |
 | ------------------ | ------------- | ---------------- | ---------- | ------ | ------- | ------------ | ------- |

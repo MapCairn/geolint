@@ -36,13 +36,16 @@ function insideAny(
   );
 }
 
-function insideAnyWidely(
+/** Whether the position is inside a region or within its clearance; an index without `containsWidely` gives the plain allowance. */
+export function insideAnyWidely(
   lookup: Lookup,
   longitude: number,
   latitude: number,
 ): boolean {
+  const { countries } = lookup;
+  const contains = countries.containsWidely ?? countries.contains;
   return lookup.regions.some((code) =>
-    lookup.countries.containsWidely(code, longitude, latitude),
+    contains.call(countries, code, longitude, latitude),
   );
 }
 

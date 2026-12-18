@@ -148,6 +148,23 @@ describe("regionMismatchRule", () => {
     });
   });
 
+  describe("an index without containsWidely", () => {
+    it("falls back to contains, so Nsanje is reported again", () => {
+      const plain: CountryIndex = {
+        has: (code) => countries.has(code),
+        bounds: (code) => countries.bounds(code),
+        locate: (x, y) => countries.locate(x, y),
+        contains: (code, x, y) => countries.contains(code, x, y),
+      };
+      expect(
+        check(point(35.266667, -16.916667), {
+          regions: ["MW"],
+          countries: plain,
+        }),
+      ).toHaveLength(1);
+    });
+  });
+
   describe("a feature that must be flagged", () => {
     it.each([
       ["Paris", "ZA", 2.35, 48.85],
@@ -364,7 +381,7 @@ describe("regionMismatchRule", () => {
         },
         containsWidely: (code, longitude, latitude) => {
           calls += 1;
-          return countries.containsWidely(code, longitude, latitude);
+          return countries.containsWidely?.(code, longitude, latitude) ?? false;
         },
         locate: (longitude, latitude) => {
           calls += 1;

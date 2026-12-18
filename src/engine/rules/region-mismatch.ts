@@ -4,6 +4,7 @@ import { type LeafGeometry, leafGeometries } from "../geometry/walk.js";
 import type { Finding, Rule, RuleContext } from "../types.js";
 import {
   coordinateOrderRule,
+  insideAnyWidely,
   type Lookup,
   listRegions,
   regionLookup,
@@ -38,9 +39,7 @@ function mostlyElsewhere(
 function touchesRegion(leaf: LeafGeometry, lookup: Lookup): boolean {
   return samplePositions(leaf, SAMPLE_SIZE).some(
     ({ position: [longitude = 0, latitude = 0] }) =>
-      lookup.regions.some((code) =>
-        lookup.countries.containsWidely(code, longitude, latitude),
-      ),
+      insideAnyWidely(lookup, longitude, latitude),
   );
 }
 

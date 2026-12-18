@@ -78,13 +78,13 @@ describe("createCountryIndex", () => {
   });
 
   it("counts a point within the clearance as inside when asked to be generous, and no further out", () => {
-    expect(index.containsWidely("AA", 11.2, 5)).toBe(true);
-    expect(index.containsWidely("AA", 11.99, 5)).toBe(true);
-    expect(index.containsWidely("AA", 12.2, 5)).toBe(false);
-    expect(index.containsWidely("AA", 2, 2)).toBe(true);
-    expect(index.containsWidely("BB", 60.01, 55)).toBe(false); // clearance 0: no wider than the outline
-    expect(index.containsWidely("CC", 2, 2)).toBe(false);
-    expect(index.containsWidely("AA", 55, 55)).toBe(false);
+    expect(index.containsWidely?.("AA", 11.2, 5)).toBe(true);
+    expect(index.containsWidely?.("AA", 11.99, 5)).toBe(true);
+    expect(index.containsWidely?.("AA", 12.2, 5)).toBe(false);
+    expect(index.containsWidely?.("AA", 2, 2)).toBe(true);
+    expect(index.containsWidely?.("BB", 60.01, 55)).toBe(false); // clearance 0: no wider than the outline
+    expect(index.containsWidely?.("CC", 2, 2)).toBe(false);
+    expect(index.containsWidely?.("AA", 55, 55)).toBe(false);
   });
 
   it("is exact on a vertex and along an edge when the tolerance is zero", () => {
@@ -136,10 +136,26 @@ describe("createCountryIndex", () => {
     expect(hollow.contains("EE", 0, 0)).toBe(false);
   });
 
+  it("uses the tolerance as the clearance for a record that has none", () => {
+    const old = createCountryIndex({
+      format: 1,
+      quantum: 1,
+      countries: [
+        {
+          code: "OO",
+          tolerance: 1,
+          polygons: [[ring([0, 0], [10, 0], [10, 10], [0, 10], [0, 0])]],
+        },
+      ],
+    });
+    expect(old.containsWidely?.("OO", 10.5, 5)).toBe(true);
+    expect(old.containsWidely?.("OO", 11.2, 5)).toBe(false);
+  });
+
   it("copes with no polygons at all", () => {
     const empty = createCountryIndex({ format: 1, quantum: 1, countries: [] });
     expect(empty.contains("AA", 1, 1)).toBe(false);
-    expect(empty.containsWidely("AA", 1, 1)).toBe(false);
+    expect(empty.containsWidely?.("AA", 1, 1)).toBe(false);
     expect(empty.has("AA")).toBe(false);
   });
 
@@ -283,9 +299,9 @@ describe("the bundled country outlines", () => {
   it("keeps Nsanje and Rothera Station, which the coarse outlines draw 0.26 and 0.43 degrees away, out of their country's plain allowance but within the wide one", async () => {
     const countries = await loadCountries();
     expect(countries.contains("MW", 35.266667, -16.916667)).toBe(false);
-    expect(countries.containsWidely("MW", 35.266667, -16.916667)).toBe(true);
+    expect(countries.containsWidely?.("MW", 35.266667, -16.916667)).toBe(true);
     expect(countries.contains("AQ", -68.123541, -67.564776)).toBe(false);
-    expect(countries.containsWidely("AQ", -68.123541, -67.564776)).toBe(true);
+    expect(countries.containsWidely?.("AQ", -68.123541, -67.564776)).toBe(true);
   });
 
   it("loads once and gives the same index", async () => {

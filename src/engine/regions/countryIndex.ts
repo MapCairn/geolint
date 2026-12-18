@@ -9,8 +9,8 @@ export interface CountryRecord {
   readonly code: string;
   /** How far outside the outline a position may be and still count as inside, in 1/quantum degrees. */
   readonly tolerance: number;
-  /** How far outside the outline a position may be and still not be clearly outside it, in 1/quantum degrees; never below `tolerance`. */
-  readonly clearance: number;
+  /** How far outside the outline a position may be and still not be clearly outside it, in 1/quantum degrees; never below `tolerance`. Optional: a record without it uses its `tolerance`. */
+  readonly clearance?: number;
   /** Each polygon is its exterior ring then its holes; a ring is `[x0, y0, dx, dy, ...]`. */
   readonly polygons: readonly (readonly (readonly number[])[])[];
 }
@@ -140,7 +140,8 @@ function decodePolygons(artefact: CountryArtefact): DecodedPolygon[] {
         polygons.push({
           code: country.code,
           tolerance: country.tolerance / artefact.quantum,
-          clearance: country.clearance / artefact.quantum,
+          clearance:
+            (country.clearance ?? country.tolerance) / artefact.quantum,
           rings: decoded,
         });
       }

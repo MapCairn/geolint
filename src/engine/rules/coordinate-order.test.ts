@@ -155,6 +155,21 @@ describe("coordinateOrderRule", () => {
       },
     );
 
+    it("falls back to contains for an index without containsWidely", () => {
+      const plain: CountryIndex = {
+        has: (code) => countries.has(code),
+        bounds: (code) => countries.bounds(code),
+        locate: (x, y) => countries.locate(x, y),
+        contains: (code, x, y) => countries.contains(code, x, y),
+      };
+      expect(
+        check(point(-68.123541, -67.564776), {
+          regions: ["AQ"],
+          countries: plain,
+        }),
+      ).toHaveLength(1);
+    });
+
     it("says in one plain sentence what it saw", () => {
       const [finding] = check(point(-33.92, 18.42), inRegions("ZA"));
       expect(finding?.message).toBe(
@@ -429,7 +444,7 @@ describe("coordinateOrderRule", () => {
         },
         containsWidely: (code, longitude, latitude) => {
           calls += 1;
-          return countries.containsWidely(code, longitude, latitude);
+          return countries.containsWidely?.(code, longitude, latitude) ?? false;
         },
       };
       const swapped = Array.from({ length: 1_000_000 }, (_, index) => [
