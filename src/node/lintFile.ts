@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
 
+import { lstat } from "node:fs/promises";
 import { errorMessage } from "../engine/errorMessage.js";
 import {
   activeRules,
@@ -38,7 +39,18 @@ export interface FileTask {
   readonly write?: boolean;
   /** How to read the file. Left out, the extension decides (see `inputFormatOf`). */
   readonly inputFormat?: InputFormat;
+  /**
+   * With `write`, leave the file unchanged when it is a symbolic link, and lint
+   * it as it is. The command sets it for a file found through a directory or a
+   * glob, so expanding a folder never rewrites a file outside it. Left out, a
+   * link is written through.
+   */
+  readonly skipLink?: boolean;
 }
+
+/** Why `--write` left a link found through a directory or a glob alone. */
+const FOUND_LINK =
+  "it is a symbolic link found through a directory or a glob; name it on the command line to write through it.";
 
 function unreadable(file: string, error: unknown): FileReport {
   return {
@@ -104,6 +116,17 @@ async function applyFix(
   rules: readonly Rule[],
   format: InputFormat,
 ): Promise<Applied> {
+  if (
+    mode === "in-place" &&
+    task.skipLink === true &&
+    (await lstat(task.path)).isSymbolicLink()
+  ) {
+    return {
+      target: task.path,
+      shown: task.file,
+      note: `${task.file}: nothing written: ${FOUND_LINK}`,
+    };
+  }
   const context = await buildContext({});
   const repair = mode === "in-place" ? fixInPlace : fixFile;
   const outcome = await repair(task.path, context, rules, format);

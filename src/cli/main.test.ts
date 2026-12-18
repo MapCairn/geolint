@@ -3,11 +3,13 @@
 
 import { EventEmitter } from "node:events";
 import {
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -430,6 +432,51 @@ describe("the command", () => {
         ).toContain("1.1234568");
       }
       expect(result.err.match(/wrote/g)).toHaveLength(2);
+    });
+
+    describe.skipIf(process.platform === "win32")("a symbolic link", () => {
+      /** A folder holding a link to a messy file outside it, and the file. */
+      const linkedTree = (name: string) => {
+        const tree = path.join(dir, name);
+        const target = path.join(dir, `${name}-target.geojson`);
+        mkdirSync(tree);
+        writeFileSync(target, messy);
+        symlinkSync(target, path.join(tree, "link.geojson"));
+        return { tree, target };
+      };
+
+      it("found through a directory is linted but not written, with a note", async () => {
+        const { tree, target } = linkedTree("found-link");
+        const result = await run(["--write", "found-link"]);
+        expect(readFileSync(target, "utf8")).toBe(messy);
+        const shown = path.join("found-link", "link.geojson");
+        expect(result.err).toBe(
+          `${shown}: nothing written: it is a symbolic link found through a directory or a glob; name it on the command line to write through it.\n`,
+        );
+        expect(result.out).toContain(`${shown}:`);
+        expect(result.out).toContain("precision");
+        expect(
+          lstatSync(path.join(tree, "link.geojson")).isSymbolicLink(),
+        ).toBe(true);
+      });
+
+      it("found through a glob is not written", async () => {
+        const { target } = linkedTree("globbed-link");
+        const result = await run(["--write", "globbed-link/*.geojson"]);
+        expect(readFileSync(target, "utf8")).toBe(messy);
+        expect(result.err).toContain("nothing written: it is a symbolic link");
+      });
+
+      it("named on the command line is written through", async () => {
+        const { target } = linkedTree("named-link");
+        const result = await run([
+          "--write",
+          "named-link",
+          path.join("named-link", "link.geojson"),
+        ]);
+        expect(readFileSync(target, "utf8")).toContain("1.1234568");
+        expect(result.err).toContain("wrote");
+      });
     });
 
     it("refuses standard input", async () => {
