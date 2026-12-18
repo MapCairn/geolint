@@ -2,6 +2,44 @@
 
 Each release adds a section headed `## <version>` above the previous one, written in the Release pull request (`docs/guides/releasing.md`). The release workflow publishes that section as the release notes, so a version without one cannot be released.
 
+## 2.0.0
+
+A major release. geolint now needs Node 24 or newer and CI tests Node 24 and 26. The public API drops its deprecated and compatibility members, `--write` no longer rewrites the target of a symbolic link it finds by expanding a directory or glob, and `--fix` keeps more of the file as written and holds rounding back when it would make a feature worse. `projected-coords` names seven more national grids, and the README now compares geolint with other tools check by check and publishes how often its heuristics were wrong on public data.
+
+### Breaking changes
+
+- geolint requires Node 24 or newer (`engines.node` is `>=24`). Node 22 is no longer supported ([#170](https://github.com/MapCairn/geolint/pull/170)).
+- `FIX_ORDER` is removed from `@mapcairn/geolint`; it was deprecated in 1.3.0. Read each rule's `fixOrder`. `MAX_FIX_PASSES` is no longer exported from the package root ([#207](https://github.com/MapCairn/geolint/pull/207)).
+- `fixBytes(chunks, context, rules, stats)` is now `fixBytes(chunks, options?)` and returns `{ text, stats }` instead of an async generator. The options are `ignore`, `rules` and `reader`, as for `lintBytes`, so the library can now repair line-based files too ([#209](https://github.com/MapCairn/geolint/pull/209)).
+- In `@mapcairn/geolint/node`, `FileTask.fix` is `"copy"`, `"write"` or left out, and replaces the `fix` and `write` booleans (`write` is removed; use `fix: "write"`). `FileTask.severity` is required; pass `{}` to keep each rule's own severity ([#208](https://github.com/MapCairn/geolint/pull/208)).
+- `--write` lints but does not write a symbolic link found by expanding a directory or glob, and says so. A link named on the command line is still written through ([#192](https://github.com/MapCairn/geolint/pull/192)).
+
+### Added
+
+- `projected-coords` names Poland CS92 (`EPSG:2180`), Lithuania LKS94 (`EPSG:3346`), Latvia LKS-92 (`EPSG:3059`), Estonia L-EST97 (`EPSG:3301`), Luxembourg LUREF (`EPSG:2169`), Portugal TM06 (`EPSG:3763`) and Iceland ISN2016 Lambert (`EPSG:8088`). The README says which grids stay hidden without `--region` ([#172](https://github.com/MapCairn/geolint/pull/172)).
+- `@mapcairn/geolint` exports the `Place` and `CountryRecord` types, and `@mapcairn/geolint/node` exports `InputFormat`, `INPUT_FORMATS`, `isInputFormat` and `fixInPlace` ([#207](https://github.com/MapCairn/geolint/pull/207)).
+- A per-check comparison with geojsonhint, check-geojson, Turf and GDAL in the README, with the files it was run on in `docs/comparison` ([#171](https://github.com/MapCairn/geolint/pull/171)).
+- `pnpm run measure:false-alarms` lints public Natural Earth and USGS data and reports findings per rule. The README links the first figures and the judged findings, which show two false alarms (([#176](https://github.com/MapCairn/geolint/pull/176)); [#174](https://github.com/MapCairn/geolint/issues/174) and [#175](https://github.com/MapCairn/geolint/issues/175) track them).
+
+### Changed
+
+- `deprecated-crs-member` reports the latitude-first URN of EPSG:4326 (`urn:ogc:def:crs:EPSG::4326`) as a warning that points to `coordinate-order`, not as information ([#190](https://github.com/MapCairn/geolint/pull/190)).
+- `--fix` and `--write` keep the text of a repaired feature's other members as written; only its geometry is written again ([#198](https://github.com/MapCairn/geolint/pull/198)).
+- `--fix` holds rounding back when it would leave a feature with more errors or more warnings than the other fixes alone, counting findings the report cap leaves out. `FindingCap`'s closing finding carries `data.suppressedBySeverity`, and `self-intersection` marks a truncated list with `data.truncated` ([#205](https://github.com/MapCairn/geolint/pull/205)).
+- The README's Performance section keeps one results table and the current facts ([#210](https://github.com/MapCairn/geolint/pull/210)).
+
+### Fixed
+
+- Reading a root object with many repeated member names was quadratic; it is now linear ([#180](https://github.com/MapCairn/geolint/pull/180)).
+- Standard error escapes control characters from file names and input ([#188](https://github.com/MapCairn/geolint/pull/188)). Text output also escapes bidirectional controls and U+2028 and U+2029 ([#187](https://github.com/MapCairn/geolint/pull/187)).
+- `lintFeature` read a feature again after it was changed in place, instead of returning stale findings ([#179](https://github.com/MapCairn/geolint/pull/179)).
+- `antimeridian` no longer reports longitude jumps for projected-looking lines ([#182](https://github.com/MapCairn/geolint/pull/182)).
+- `unclosed-ring` no longer calls a three-position ring fixable when closing it leaves it invalid ([#185](https://github.com/MapCairn/geolint/pull/185)).
+- `region-mismatch` reports a swapped feature when `coordinate-order` is ignored ([#194](https://github.com/MapCairn/geolint/pull/194)).
+- `--fix` and `--write` refuse a collection whose other members are not valid JSON, instead of writing an invalid file ([#201](https://github.com/MapCairn/geolint/pull/201)).
+- `--write` no longer rewrites a file whose only oddity is a `-0` coordinate ([#203](https://github.com/MapCairn/geolint/pull/203)).
+- The README rule table states the severities of `structure` and `self-intersection` correctly ([#196](https://github.com/MapCairn/geolint/pull/196)).
+
 ## 1.3.1
 
 A dependency update: the spatial index library, flatbush, moves to 4.10.0.
