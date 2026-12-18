@@ -15,7 +15,7 @@ geolint is licensed under [Apache-2.0](LICENSE), so it can be used freely inside
 
 ## Install and use
 
-geolint needs Node 22.20 or newer (CI runs the tests on Node 22 and Node 24). Run it without installing:
+geolint needs Node 22.20 or newer (CI runs the tests on Node 22, 24 and 26). Run it without installing:
 
 ```bash
 npx @mapcairn/geolint data.geojson

@@ -91,20 +91,24 @@ jobs:
       - run: pnpm run build
       - run: pnpm run smoke
 
-  # The oldest Node version the package supports (`engines`), so a change that
-  # only works on the newest one fails here. Not required by the ruleset;
-  # `build` stays the required check.
-  node22:
-    name: tests on node 22
+  # Every Node release that is supported (LTS, maintenance or current), the
+  # oldest at the `engines` floor, so a change that only works on one of them
+  # fails here. Not required by the ruleset; `build` stays the required check.
+  node:
+    name: tests on node ${{ matrix.node }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22.20.0, 24, 26]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: $/.github/actions/setup
         with:
-          node-version: 22.20.0
+          node-version: ${{ matrix.node }}
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm test
       - run: pnpm run build
