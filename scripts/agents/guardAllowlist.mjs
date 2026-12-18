@@ -484,6 +484,34 @@ const GIT_PRINT_VALUES = {
 };
 
 /**
+ * Whether a path stays inside the repository by its text alone: not absolute,
+ * no drive letter and no `..` segment, in `/` or `\\` form.
+ *
+ * @param {string} v
+ * @returns {boolean}
+ */
+function staysInRepository(v) {
+  return !/^[\\/]|^[A-Za-z]:/.test(v) && !v.split(/[\\/]/).includes("..");
+}
+
+/**
+ * `git diff` operands and paths. git reads a path outside the repository as
+ * if `--no-index` were given and prints that file, whatever it is, so every
+ * operand and path must stay inside the repository.
+ *
+ * @param {{ operands: string[], paths: string[] | undefined }} read
+ * @returns {string | undefined}
+ */
+function checkDiff(read) {
+  const outside = [...read.operands, ...(read.paths ?? [])].find(
+    (value) => !staysInRepository(value),
+  );
+  return outside === undefined
+    ? each("git diff", isRevision)(read)
+    : `git diff does not take ${outside}: git would read a path outside the repository as a file to compare`;
+}
+
+/**
  * `git fetch` from `origin` or `upstream`, of nothing, a pull request head or
  * a plain branch name: never a URL, a `:` refspec or a forced one.
  *
@@ -717,7 +745,7 @@ const ENTRIES = [
         inlineOnly: GIT_INLINE_ONLY,
         dashes: true,
       },
-      each("git diff", isRevision),
+      checkDiff,
     ),
   },
   {
@@ -760,40 +788,6 @@ const ENTRIES = [
         dashes: true,
       },
       each("git status", isOperand),
-    ),
-  },
-  {
-    words: ["git", "ls-files"],
-    where: "anywhere",
-    check: withOptions(
-      "git ls-files",
-      {
-        flags: ["--others", "--exclude-standard", "--cached"],
-        dashes: true,
-      },
-      each("git ls-files", isOperand),
-    ),
-  },
-  {
-    words: ["git", "blame"],
-    where: "anywhere",
-    check: withOptions(
-      "git blame",
-      {
-        flags: ["-w", "-s"],
-        values: { "-L": (v) => /^[0-9]{1,6},\+?[0-9]{1,6}$/.test(v) },
-        dashes: true,
-      },
-      each("git blame", isOperand, { min: 0, max: 2 }),
-    ),
-  },
-  {
-    words: ["git", "worktree", "list"],
-    where: "anywhere",
-    check: withOptions(
-      "git worktree list",
-      { flags: ["--porcelain"] },
-      each("git worktree list", isOperand, { max: 0 }),
     ),
   },
   {

@@ -521,6 +521,17 @@ export const FROM_PROJECT: string[] = [
   "rm '2'>/dev/null",
   "rm '2'> /dev/null",
   "rm \\2>/dev/null",
+  // git diff reads a path outside the repository as if --no-index were given,
+  // so it would print any file the person can read.
+  "git diff -- README.md /home/dev/.ssh/id_ed25519",
+  "git diff --stat -- README.md /etc/passwd",
+  "git diff -U0 HEAD -- /home/dev/.netrc",
+  "git diff -- README.md ../.git-credentials",
+  "git diff -- README.md docs/../../.netrc",
+  "git diff docs/../../.netrc README.md",
+  "git diff fixtures/../../../home/dev/.netrc README.md",
+  "git diff -- README.md C:/Users/dev/.netrc",
+  "git diff -- README.md 'C:/Users/dev/.netrc'",
 ];
 
 /** Refused from inside a registered worktree, on Linux. */
@@ -551,6 +562,9 @@ export const FROM_WORKTREE: string[] = [
   "mv -t /outside .claude/worktrees/review-12/a",
   "mv -t/home/dev/geolint/packages .claude/worktrees/review-12/a",
   "mv -t",
+  "git diff -- README.md ../../../.env",
+  "git diff src/../../../../.env README.md",
+  "git diff --stat -- README.md /home/dev/geolint/.env",
 ];
 
 /** Windows path forms, refused in and out of a worktree. */
@@ -566,4 +580,8 @@ export const WINDOWS_FORMS: string[] = [
   'rm "C:..\\..\\..\\AGENTS.md"',
   'rm "C:\\Users\\dev\\MAPCAI~1\\AGENTS.md"',
   'rm "C:\\Users\\dev\\geolint\\.claude\\worktrees.\\x\\a"',
+  "git diff -- README.md '..\\..\\..\\.env'",
+  "git diff -- README.md 'C:\\Users\\dev\\.netrc'",
+  "git diff -- README.md '\\\\server\\share\\.netrc'",
+  "git diff -- README.md C:/Users/dev/.netrc",
 ];
