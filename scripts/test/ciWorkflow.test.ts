@@ -92,8 +92,15 @@ describe("the CI jobs", () => {
 
   it("tests every supported Node release on the node job", () => {
     const job = jobs.get("node") ?? "";
-    expect(job).toContain("node: [22.20.0, 24, 26]");
+    expect(job).toContain("node: [24, 26]");
     expect(job).toContain("node-version: ${{ matrix.node }}");
+  });
+
+  it("requires Node 24 or newer, the oldest supported LTS", () => {
+    const { engines } = JSON.parse(read("package.json")) as {
+      engines: { node: string };
+    };
+    expect(engines.node).toBe(">=24");
   });
 });
 

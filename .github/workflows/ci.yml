@@ -91,8 +91,8 @@ jobs:
       - run: pnpm run build
       - run: pnpm run smoke
 
-  # Every Node release that is supported (LTS, maintenance or current), the
-  # oldest at the `engines` floor, so a change that only works on one of them
+  # Every supported Node release (LTS or current), the oldest being the
+  # `engines` floor, so a change that only works on one of them
   # fails here. Not required by the ruleset; `build` stays the required check.
   node:
     name: tests on node ${{ matrix.node }}
@@ -101,7 +101,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [22.20.0, 24, 26]
+        node: [24, 26]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
