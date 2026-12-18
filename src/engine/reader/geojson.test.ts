@@ -2,6 +2,7 @@
 // Copyright MapCairn contributors
 import * as fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
+import { cpuMillisecondsAsync } from "../../testing/cpuTime.js";
 import type { DocumentInfo, InputError } from "../types.js";
 import { geoJsonReader } from "./geojson.js";
 
@@ -76,6 +77,12 @@ function readBytes(bytes: Uint8Array, size?: number): Promise<Outcome> {
 
 function read(text: string, size?: number): Promise<Outcome> {
   return readBytes(encoder.encode(text), size);
+}
+
+/** A root object with `count` distinct member names, each written twice. */
+function repeatedMembers(count: number): string {
+  const names = Array.from({ length: count }, (_, index) => `"k${index}":0`);
+  return `{${names.join(",")},${names.join(",")}}`;
 }
 
 /** A source that records whether it was opened and closed. */
@@ -199,6 +206,33 @@ describe("a FeatureCollection", () => {
     expect(outcome.document.duplicateMembers).toEqual(["b", "features", "a"]);
     expect(outcome.document.members).toMatchObject({ a: 3, b: 4 });
   });
+
+  it(
+    "notes many repeated root member names in time that grows linearly",
+    async () => {
+      const small = repeatedMembers(20_000);
+      const large = repeatedMembers(200_000);
+      const smallTime = await cpuMillisecondsAsync(async () => {
+        expect((await read(small)).document.duplicateMembers).toHaveLength(
+          20_000,
+        );
+      });
+      const largeTime = await cpuMillisecondsAsync(async () => {
+        const outcome = await read(large);
+        expect(outcome.document.duplicateMembers).toHaveLength(200_000);
+        expect(outcome.document.duplicateMembers.slice(0, 2)).toEqual([
+          "k0",
+          "k1",
+        ]);
+      });
+      // Ten times the names should take about ten times as long. Searching
+      // the list of repeated names for each repeat would take a hundred times
+      // as long. The margin of three times the linear ratio, plus a second,
+      // absorbs noise; CPU time does not grow when the machine is busy.
+      expect(largeTime).toBeLessThan(30 * smallTime + 1000);
+    },
+    LONG_TEST_MS,
+  );
 
   it("counts a features member that is not an array when it repeats", async () => {
     const outcome = await read('{"features":null,"features":[1,2]}');
