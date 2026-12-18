@@ -26,6 +26,11 @@ const SEVERITY_RANK: Readonly<Record<Severity, number>> = {
 export class FindingCap {
   private readonly kept: Finding[] = [];
   private dropped = 0;
+  private readonly droppedBySeverity: Record<Severity, number> = {
+    error: 0,
+    warning: 0,
+    info: 0,
+  };
   private worstDropped: Severity = "info";
 
   constructor(
@@ -44,6 +49,7 @@ export class FindingCap {
       return;
     }
     this.dropped += 1;
+    this.droppedBySeverity[severity] += 1;
     if (SEVERITY_RANK[severity] > SEVERITY_RANK[this.worstDropped]) {
       this.worstDropped = severity;
     }
@@ -59,7 +65,9 @@ export class FindingCap {
 
   /**
    * The kept findings, then, when any were left out, one more at the feature's
-   * geometry that says how many. Its severity is the worst of the ones left out.
+   * geometry that says how many. Its severity is the worst of the ones left out,
+   * and its data counts them in all (`suppressed`) and by severity
+   * (`suppressedBySeverity`).
    */
   result(): Finding[] {
     if (this.dropped === 0) {
@@ -73,7 +81,10 @@ export class FindingCap {
         path: geometryPointer(this.feature),
         message: `${this.dropped} more ${many ? "findings" : "finding"} from the ${this.rule.id} rule in this feature ${many ? "are" : "is"} not shown.`,
         fixable: false,
-        data: { suppressed: this.dropped },
+        data: {
+          suppressed: this.dropped,
+          suppressedBySeverity: { ...this.droppedBySeverity },
+        },
       }),
     ];
   }

@@ -317,6 +317,12 @@ describe("fixFeature", () => {
       ).toBe(plain);
     });
 
+    it("is held back when it adds an error among the findings the cap leaves out", () => {
+      const before = [...repeat("warning", 24), "error" as const];
+      const after = [...repeat("warning", 23), ...repeat("error", 2)];
+      expect(outcome(reporting(before, after))).toBe(plain);
+    });
+
     it("is held back when a rule says the feature has more findings than it lists", () => {
       expect(
         outcome(reporting(["warning"], ["warning"], { truncated: true })),

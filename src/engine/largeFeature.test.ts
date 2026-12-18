@@ -31,6 +31,11 @@ describe("a feature with 200,000 problems", () => {
     expect(winding[0]?.path).toBe("/geometry");
     expect(winding[0]?.data).toEqual({
       suppressed: PARTS - MAX_FINDINGS_PER_FEATURE,
+      suppressedBySeverity: {
+        error: 0,
+        warning: PARTS - MAX_FINDINGS_PER_FEATURE,
+        info: 0,
+      },
     });
     expect(report.findings.length).toBeLessThan(100);
   });
