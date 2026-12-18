@@ -21,6 +21,7 @@ import {
   jsonReportPieces,
   textReportPieces,
 } from "../engine/report.js";
+import { printable } from "../engine/reportText.js";
 import { rules } from "../engine/rules/index.js";
 import { sarifReportPieces } from "../engine/sarif.js";
 import { VERSION } from "../engine/version.js";
@@ -424,6 +425,17 @@ function reportPieces(
 }
 
 /**
+ * Writes one line to standard error with its control characters escaped, as
+ * the text report escapes them, so a file name, a glob or input quoted in a
+ * message cannot move the cursor, change colours or split the line. Every
+ * line the command writes there comes through here; only the fixed usage
+ * text does not.
+ */
+function warn(io: CliIo, line: string): void {
+  io.stderr.write(`${printable(line)}\n`);
+}
+
+/**
  * Drops the files that an `ignores` glob matches, with a note on standard
  * error for each. A file found by a glob or a directory is never here: the
  * expansion already left it out, silently.
@@ -437,8 +449,9 @@ function withoutIgnored(
     const ignored =
       file !== STDIN && settings.resolver.ignored(path.resolve(io.cwd, file));
     if (ignored) {
-      io.stderr.write(
-        `geolint: skipping ${file}: it matches "ignores" in ${settings.file}.\n`,
+      warn(
+        io,
+        `geolint: skipping ${file}: it matches "ignores" in ${settings.file}.`,
       );
     }
     return !ignored;
@@ -461,7 +474,7 @@ function selectInputs(
   }
   const plan = planFixInputs(files, io.cwd, parsed.inputFormat);
   for (const file of plan.skipped) {
-    io.stderr.write(`geolint: skipping ${file}: it is already a fixed copy.\n`);
+    warn(io, `geolint: skipping ${file}: it is already a fixed copy.`);
   }
   return plan.inputs;
 }
@@ -475,9 +488,9 @@ function selectInputs(
  */
 function reportFailure(error: unknown, io: CliIo): number {
   if (error instanceof LintUsageError || error instanceof NoMatchError) {
-    io.stderr.write(`geolint: ${error.message}\n`);
+    warn(io, `geolint: ${error.message}`);
   } else {
-    io.stderr.write(`geolint: unexpected error: ${errorMessage(error)}\n`);
+    warn(io, `geolint: unexpected error: ${errorMessage(error)}`);
   }
   return EXIT.unreadable;
 }
@@ -508,7 +521,8 @@ export async function main(
       return EXIT.clean;
     }
     if (parsed.inputs.length === 0) {
-      io.stderr.write(`geolint: no input given.\n\n${USAGE}`);
+      warn(io, "geolint: no input given.");
+      io.stderr.write(`\n${USAGE}`);
       return EXIT.unreadable;
     }
     if (parsed.fix && parsed.inputs.includes(STDIN)) {
@@ -528,7 +542,7 @@ export async function main(
     const files = selectInputs(withoutIgnored(found, settings, io), parsed, io);
     const reports = await lintAll(files, parsed, settings, io);
     for (const note of reports.flatMap((entry) => entry.notes ?? [])) {
-      io.stderr.write(`${note}\n`);
+      warn(io, note);
     }
     const color = parsed.color ?? io.color ?? false;
     await writePieces(reportPieces(parsed.format, reports, color), io.stdout);

@@ -379,6 +379,47 @@ describe("the command", () => {
     });
   });
 
+  describe("standard error", () => {
+    const ESC = "\u001b";
+
+    it("escapes control characters in an argument it echoes", async () => {
+      const result = await run([`missing${ESC}[2J*.geojson`]);
+      expect(result.code).toBe(3);
+      expect(result.err).toBe(
+        "geolint: No file matches missing\\x1b[2J*.geojson.\n",
+      );
+    });
+
+    it("escapes control characters from invalid JSON that --fix quotes", async () => {
+      writeFileSync(
+        path.join(dir, "escape.geojson"),
+        `{"type":"Point","coordinates":[1,${ESC}2]}`,
+      );
+      const result = await run(["--fix", "escape.geojson"]);
+      expect(result.err).toContain("escape.geojson: nothing written");
+      // The message quotes the input around the bad token, escaped.
+      expect(result.err).toContain("[1,\\x1b2]");
+      expect(result.err).not.toContain(ESC);
+      expect(result.err.split("\n")).toHaveLength(2);
+    });
+
+    it.skipIf(process.platform === "win32")(
+      "escapes control characters in a file name, so a note stays on one line",
+      async () => {
+        const name = `odd${ESC}[2J\nname.geojson`;
+        writeFileSync(
+          path.join(dir, name),
+          '{"type":"Point","coordinates":[1,2]}',
+        );
+        const result = await run(["--fix", name]);
+        expect(result.code).toBe(0);
+        expect(result.err).toBe(
+          "odd\\x1b[2J\\nname.geojson: nothing written: no feature needed a repair\n",
+        );
+      },
+    );
+  });
+
   describe("--write", () => {
     const messy = '{"type":"Point","coordinates":[1.123456789,2]}';
 
