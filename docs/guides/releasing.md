@@ -11,7 +11,7 @@ How `@mapcairn/geolint` is released: what the `release` skill and the release wo
    - `npm` is the only job with the OIDC permission and the `npm` environment. It waits for a required reviewer, checks the tarball it downloaded against the recorded digest and publishes that file with provenance and no stored token. A version with a prerelease part (`1.3.0-rc.1`) goes to the `next` dist-tag, any other to `latest`.
    - `github-release` creates the GitHub release from those notes and attaches the tarball.
 
-The tag, the version in `package.json` and the heading in `CHANGELOG.md` must agree, or `verify` fails before anything is uploaded. While `package.json` sets `private`, `verify` fails at the tarball check, and `npm` and `github-release` do not run, so a tag pushed too early publishes nothing.
+The tag, the version in `package.json` and the heading in `CHANGELOG.md` must agree, or `verify` fails before anything is uploaded. A `package.json` that sets `private` fails `verify` at the tarball check, and `npm` and `github-release` do not run.
 
 ## The checks
 
@@ -19,9 +19,8 @@ The tag, the version in `package.json` and the heading in `CHANGELOG.md` must ag
 
 ## Steps that stay with the maintainer
 
-Once, before the first release:
+Done once, for the first release:
 
-- Remove `private` from `package.json`, in the first Release pull request.
 - Make the first upload of the package by hand from the verified tarball, signed in with two-factor authentication. npm does not accept a trusted publisher for a package that does not exist yet.
 - Link the trusted publisher: this repository, the workflow file `release.yml` and the environment `npm`.
 - Create the `npm` environment with a required reviewer. If its deployment rule allows only `main`, a tag-triggered job can never deploy: allow `v*` tags too.
