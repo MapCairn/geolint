@@ -10,8 +10,7 @@
  *
  *   node scripts/smoke.mjs
  *
- * It needs the npm registry, for the package's two dependencies, which it
- * installs with the repository's three-day minimum age for a release. It exits
+ * It needs the npm registry, for the package's two dependencies. It exits
  * non-zero on the first check that fails, and always removes its temporary
  * directory.
  */
