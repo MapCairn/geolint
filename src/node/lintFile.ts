@@ -149,10 +149,10 @@ export async function lintFile(task: FileTask): Promise<FileReport> {
     // First, so a request for a rule that does not exist fails before a file is opened.
     const active = activeRules(allRules, task.ignore);
     const inputFormat = task.inputFormat ?? inputFormatOf(task.file);
-    const applied =
-      task.fix === undefined
-        ? undefined
-        : await applyFix(task, task.fix, active, inputFormat);
+    // A truthiness test, so the 1.x `fix: false` still only lints rather than writing a copy.
+    const applied = task.fix
+      ? await applyFix(task, task.fix, active, inputFormat)
+      : undefined;
     const target = applied?.target ?? task.path;
     const linted = await lintBytes(fileChunks(target), {
       regions: task.regions,
