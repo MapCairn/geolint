@@ -294,6 +294,17 @@ describe("fixBytes", () => {
     expect(output).toContain(original);
   });
 
+  it("changes nothing in a collection with no finding whose coordinates are -0", async () => {
+    const text =
+      '{"type":"FeatureCollection", "features":[ {"type":"Feature", "properties":null, "geometry":{"type":"Point", "coordinates":[-0, 5]}} ]}';
+    expect(await lintText(text)).toMatchObject({ findings: [] });
+    const { output, stats } = await fixText(text);
+    expect(stats).toEqual({ features: 1, changed: 0 });
+    expect(output).toContain(
+      '{"type":"Feature", "properties":null, "geometry":{"type":"Point", "coordinates":[-0, 5]}}',
+    );
+  });
+
   describe("a repaired feature", () => {
     /** Text that `JSON.parse` and `JSON.stringify` would change: a number past 2^53, one too large for a double and a repeated key. */
     const fragile =
@@ -439,17 +450,6 @@ describe("fixBytes", () => {
         }
       })(),
     ).rejects.toThrow(/UTF-8/);
-  });
-
-  it("changes nothing in a collection with no finding whose coordinates are -0", async () => {
-    const text =
-      '{"type":"FeatureCollection", "features":[ {"type":"Feature", "properties":null, "geometry":{"type":"Point", "coordinates":[-0, 5]}} ]}';
-    expect(await lintText(text)).toMatchObject({ findings: [] });
-    const { output, stats } = await fixText(text);
-    expect(stats).toEqual({ features: 1, changed: 0 });
-    expect(output).toContain(
-      '{"type":"Feature", "properties":null, "geometry":{"type":"Point", "coordinates":[-0, 5]}}',
-    );
   });
 
   it("never throws anything but a FixError, whatever it is given", async () => {
