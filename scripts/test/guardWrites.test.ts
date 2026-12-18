@@ -2,6 +2,7 @@
 // Copyright MapCairn contributors
 import { spawnSync } from "node:child_process";
 import {
+  copyFileSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -14,12 +15,36 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { cpuMilliseconds } from "../../src/testing/cpuTime.js";
+// @ts-expect-error The scripts are dependency-free JavaScript with JSDoc types.
+import { runHookSafely } from "../agents/guardHook.mjs";
 import {
   decide,
   READ_ONLY_AGENTS,
   runHook,
   // @ts-expect-error The scripts are dependency-free JavaScript with JSDoc types.
 } from "../agents/guardWrites.mjs";
+
+/** Thrown values whose description itself throws, as a hostile or broken module could throw. */
+const UNDESCRIBABLE: [string, () => unknown][] = [
+  ["a value with a null prototype", () => Object.create(null)],
+  [
+    "a value whose toString throws",
+    () => ({
+      toString() {
+        throw new Error("no text");
+      },
+    }),
+  ],
+  [
+    "an Error whose message getter throws",
+    () =>
+      Object.defineProperty(new Error(), "message", {
+        get() {
+          throw new Error("no message");
+        },
+      }),
+  ],
+];
 
 const REPO = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -341,7 +366,7 @@ describe("Edit, Write and NotebookEdit path check", () => {
 });
 
 describe("running the script as a hook", () => {
-  const SCRIPT = path.join(REPO, "scripts/agents/guardWrites.mjs");
+  const SCRIPT = path.join(REPO, "scripts/agents/guardHook.mjs");
 
   function hook(input: unknown, raw?: string) {
     return spawnSync(process.execPath, [SCRIPT], {
@@ -405,6 +430,129 @@ describe("running the script as a hook", () => {
     const result = hook(undefined, "not json");
     expect(result.status).toBe(0);
     expect(result.stderr).toMatch(/could not read/i);
+  });
+});
+
+describe("the hook entry fails closed when the decision code will not load", () => {
+  /** The guard's files, copied into a scratch project without `guardAllowlist.mjs`. */
+  const COPIED = [
+    "scripts/entryPoint.mjs",
+    "scripts/agents/guardHook.mjs",
+    "scripts/agents/guardAgents.mjs",
+    "scripts/agents/guardWrites.mjs",
+    "scripts/agents/guardPaths.mjs",
+  ];
+
+  function runBroken(agent: string | undefined, raw?: string) {
+    const project = mkdtempSync(path.join(tmpdir(), "guard-entry-"));
+    try {
+      mkdirSync(path.join(project, "scripts/agents"), { recursive: true });
+      for (const file of COPIED) {
+        copyFileSync(path.join(REPO, file), path.join(project, file));
+      }
+      return spawnSync(
+        process.execPath,
+        [path.join(project, "scripts/agents/guardHook.mjs")],
+        {
+          input:
+            raw ??
+            JSON.stringify({
+              tool_name: "Bash",
+              tool_input: { command: "git push" },
+              cwd: project,
+              agent_type: agent,
+            }),
+          encoding: "utf8",
+          cwd: project,
+          env: { ...process.env, CLAUDE_PROJECT_DIR: project },
+          timeout: CHILD_TIMEOUT_MS,
+        },
+      );
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  }
+
+  it("blocks a reviewer's call with exit code 2, the reason and what to do", () => {
+    const result = runBroken("lean-reviewer");
+    expect(result.status).toBe(2);
+    expect(result.stderr).toMatch(/could not load/i);
+    expect(result.stderr).toMatch(/guardAllowlist/);
+    expect(result.stderr).toMatch(/lean-reviewer/);
+    expect(result.stderr).toMatch(/report the change you wanted/i);
+  });
+
+  it.each([
+    ["the main session", undefined],
+    ["the implementer", "implementer"],
+  ])("does not load the decision code, or block, for %s", (_name, agent) => {
+    const result = runBroken(agent);
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe("");
+  });
+
+  it("still lets unreadable input through with a warning", () => {
+    const result = runBroken(undefined, "{not json");
+    expect(result.status).toBe(0);
+    expect(result.stderr).toMatch(/could not read/i);
+  });
+});
+
+describe("the hook entry when loading throws a value it cannot describe", () => {
+  const raw = JSON.stringify({
+    tool_name: "Bash",
+    tool_input: { command: "git push" },
+    cwd: REPO,
+    agent_type: "lean-reviewer",
+  });
+
+  it.each(UNDESCRIBABLE)(
+    "still blocks a reviewer's call for %s",
+    async (_name, thrown) => {
+      const result = await runHookSafely(
+        raw,
+        { CLAUDE_PROJECT_DIR: REPO },
+        () => Promise.reject(thrown()),
+      );
+      expect(result.code).toBe(2);
+      expect(result.message).toMatch(/unknown error/);
+      expect(result.message).toMatch(/lean-reviewer/);
+    },
+  );
+
+  it("blocks a reviewer's call when the loaded decision code rejects", async () => {
+    const result = await runHookSafely(
+      raw,
+      { CLAUDE_PROJECT_DIR: REPO },
+      async () => ({
+        runHook: () => Promise.reject(new Error("decision rejected")),
+      }),
+    );
+    expect(result.code).toBe(2);
+    expect(result.message).toMatch(/decision rejected/);
+  });
+});
+
+describe("the old hook command, which a running session may still have loaded", () => {
+  it("still decides a reviewer's call", () => {
+    const result = spawnSync(
+      process.execPath,
+      [path.join(REPO, "scripts/agents/guardWrites.mjs")],
+      {
+        input: JSON.stringify({
+          tool_name: "Bash",
+          tool_input: { command: "git push" },
+          cwd: REPO,
+          agent_type: "lean-reviewer",
+        }),
+        encoding: "utf8",
+        cwd: REPO,
+        env: { ...process.env, CLAUDE_PROJECT_DIR: REPO },
+        timeout: CHILD_TIMEOUT_MS,
+      },
+    );
+    expect(result.status).toBe(2);
+    expect(result.stderr).toMatch(/push/);
   });
 });
 
@@ -499,6 +647,26 @@ describe("the hook entry point", () => {
     expect(result.message).toMatch(/could not decide/i);
   });
 
+  it.each(UNDESCRIBABLE)(
+    "blocks a reviewer's call when the guard throws %s",
+    (_name, thrown) => {
+      const result = runHook(
+        reviewer("ls", {
+          tool_name: "Write",
+          tool_input: { file_path: `${LINUX.root}/.claude/worktrees/a/b` },
+        }),
+        env,
+        {
+          realpath: () => {
+            throw thrown();
+          },
+        },
+      );
+      expect(result.code).toBe(2);
+      expect(result.message).toMatch(/unknown error/);
+    },
+  );
+
   it("lets another caller through when the guard itself fails", () => {
     const raw = JSON.stringify({
       tool_name: "Write",
@@ -515,8 +683,7 @@ describe("the hook entry point", () => {
 });
 
 /** The committed command: a path from the project folder, so it runs from any folder. */
-const HOOK_COMMAND =
-  'node "$CLAUDE_PROJECT_DIR/scripts/agents/guardWrites.mjs"';
+const HOOK_COMMAND = 'node "$CLAUDE_PROJECT_DIR/scripts/agents/guardHook.mjs"';
 
 describe("the committed hook configuration", () => {
   const settings = JSON.parse(
@@ -546,6 +713,27 @@ describe("the committed hook configuration", () => {
       ]),
     );
     expect(entry?.hooks.every((h) => h.type === "command")).toBe(true);
+  });
+
+  it("blocks a reviewer when run exactly as the settings run it", () => {
+    const command = settings.hooks?.PreToolUse?.flatMap(
+      (entry) => entry.hooks,
+    ).find((h) => h.command === HOOK_COMMAND)?.command;
+    expect(command).toBe(HOOK_COMMAND);
+    const result = spawnSync("sh", ["-c", command ?? ""], {
+      input: JSON.stringify({
+        tool_name: "Bash",
+        tool_input: { command: "git push" },
+        cwd: REPO,
+        agent_type: "lean-reviewer",
+      }),
+      encoding: "utf8",
+      cwd: REPO,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: REPO },
+      timeout: CHILD_TIMEOUT_MS,
+    });
+    expect(result.status).toBe(2);
+    expect(result.stderr).toMatch(/push/);
   });
 
   it("names agents that exist, and every reviewer has the role text saying it is enforced", () => {
