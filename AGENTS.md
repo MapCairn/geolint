@@ -37,12 +37,12 @@ pnpm run check
 - `test` runs Vitest over `src` and the tooling tests in `scripts/test`. Run one file with `pnpm exec vitest run path/to/file.test.ts`.
 - `test:coverage` enforces 100% for statements, branches, functions and lines over `src`, reached with behavioural tests and no exclusions. Code that no behaviour can reach is deleted or made unrepresentable, not excluded.
 - `lint` runs Biome, dependency-cruiser (`pnpm run depcruise`), the licence header check (`pnpm run licence`), the production dependency licence test (`pnpm run licence:deps`), the agent files check (`pnpm run agents:check`), the names check (`pnpm run names:check`, see "Boundaries") and the portability check (`pnpm run portability:check`, see "Conventions"). The pre-commit hook runs every one of them, the `commit-msg` hook runs the names check on the commit message, and neither runs typecheck, tests or coverage. The pre-push hook runs `pnpm run typecheck` when the push changes a `.ts`, `.tsx`, `.mjs`, `.cjs` or `.json` file, so a type error is caught before CI.
-- `build` compiles `src` to `dist` with `tsc`. `smoke` builds, runs `npm pack`, installs the tarball with npm (not pnpm: that is what users of the package run) in a temporary directory outside the repository and runs the installed `geolint` command there. `pack:lint` builds, then runs publint (strict) and Are the Types Wrong? (`attw`, ESM-only profile) over the packed package; both tools pack it themselves, so it needs no registry. It needs the npm registry.
+- `build` compiles `src` to `dist` with `tsc`. `smoke` builds, runs `npm pack`, installs the tarball with npm (not pnpm: that is what users of the package run) in a temporary directory outside the repository and runs the installed `geolint` command there; it needs the npm registry for the package's dependencies. `pack:lint` builds, then runs publint (strict) and Are the Types Wrong? (`attw`, ESM-only profile) over the packed package; both tools pack it themselves, so it needs no registry.
 - `bench` and `bench:rules` time the linter after a build; see the README's "Performance". They are slow and not part of `check`.
 - `check` runs lint, typecheck, coverage, build, smoke and `pack:lint` in sequence.
 - In a git worktree, `pnpm install` fails at its `prepare` script (lefthook cannot install there). Use `pnpm install --frozen-lockfile --ignore-scripts` and run `pnpm run lint` yourself before you commit and `pnpm run typecheck` before you push, and keep commit messages free of listed names, because the `commit-msg` and `pre-push` hooks do not run there.
 
-CI runs these workflows: `CI` (the `build` job runs lint, the names check on the pull request text, the Conventional Commit check on its title, a warning when its description lacks an issue link or a `Checks` section, typecheck, coverage and build; `pack and install` runs the smoke test and `pack:lint`; `Registry signatures` runs `pnpm audit signatures`; `tests on windows-latest` and `tests on macos-latest` run lint, the tests, the build and the smoke test on those systems), `CodeQL`, `Scorecard`, `Dependency review`, `Workflow security lint` (zizmor), `Secret scan` (TruffleHog) and `Stale` (weekly: it labels issues and pull requests with no activity and closes nothing).
+CI runs these workflows: `CI` (the `build` job runs lint, the names check on the pull request text, the Conventional Commit check on its title, a warning when its description lacks an issue link or a `Checks` section, typecheck, coverage and build; `pack and install` runs the smoke test and `pack:lint`; `tests on node 22` runs the tests on the oldest supported Node; `Registry signatures` runs `pnpm audit signatures`; `tests on windows-latest` and `tests on macos-latest` run lint, the tests, the build and the smoke test on those systems), `CodeQL`, `Scorecard`, `Dependency review`, `Workflow security lint` (zizmor), `Secret scan` (TruffleHog) and `Stale` (weekly: it labels issues and pull requests with no activity and closes nothing).
 
 ## Engineering principles
 
@@ -134,7 +134,7 @@ If you are not a maintainer, ask by commenting on the issue, and wait for the an
 
 - Adding a runtime dependency, or a dataset (the country outlines are the only one).
 - Changing the licence, `NOTICE`, `.github/SECURITY.md` or the repository ruleset.
-- Removing `private` from the manifest and the first upload of the package by hand, or adding a workflow that can publish. `docs/guides/releasing.md` is the release flow and says which steps stay with the maintainer.
+- Adding a workflow that can publish. `docs/guides/releasing.md` is the release flow and says which steps stay with the maintainer.
 - Deleting a remote resource other than your own branch, such as another branch or a release.
 
 **Never**
