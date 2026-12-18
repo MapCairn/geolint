@@ -30,7 +30,7 @@ Unless you ran `gh repo set-default MapCairn/geolint`, add `--repo MapCairn/geol
 
 ## 4. Check readiness
 
-Run `pnpm run check` (lint, typecheck, coverage, build, smoke test, `pack:lint`). Pack once with `npm pack --ignore-scripts --pack-destination <scratch folder>` and run `node scripts/release/verifyRelease.mjs tarball <scratch folder> <version>`; it must pass.
+Run `pnpm run check` (lint, typecheck, coverage, build, smoke test, `pack:lint`), then `pnpm run release:check`: a read-only report of the version agreement, the tag, the tarball and the registry that ends with what is left for you. It fails on a tag or a published version that already exists, so run it before the tag. Pack once with `npm pack --ignore-scripts --pack-destination <scratch folder>` and run `node scripts/release/verifyRelease.mjs tarball <scratch folder> <version>`; it must pass.
 
 ## 5. Open the pull request
 
@@ -48,6 +48,6 @@ Only when the request names the merge, the tag or the release (or says to follow
 1. Merge the pull request with `land-pr`, when every required check is green.
 2. Push the tag `v<version>` on the merge commit and watch the `Release` run.
 3. Approve the `npm` deployment of that run (`gh api` on its `pending_deployments`), or reject it if `verify` failed or the request says so. Never approve a run of a different tag.
-4. When the run ends, check the package on npm and the GitHub release against the `CHANGELOG.md` section.
+4. When the run ends, download the release tarball from the GitHub release (`gh release download v<version> --pattern "*.tgz" --dir <scratch folder>`) and run `pnpm run release:verify-published <version> <scratch folder>`. It installs the published version outside the repository, runs it, and checks signatures, provenance, the dist-tag and the registry digests against the tarball; it never publishes. Then check the GitHub release against the `CHANGELOG.md` section.
 
 If a step fails, stop at it and report the exact result. Do not publish by hand, retry blindly, delete a remote tag or work around a block.

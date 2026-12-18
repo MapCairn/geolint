@@ -76,6 +76,8 @@
     "prepare": "lefthook install --force",
     "check": "pnpm run lint && pnpm run typecheck && pnpm run test:coverage && pnpm run build && pnpm run smoke && pnpm run pack:lint",
     "smoke": "node scripts/smoke.mjs",
+    "release:check": "node scripts/release/check.mjs",
+    "release:verify-published": "node scripts/release/verifyPublished.mjs",
     "pack:lint": "pnpm run build && publint run --pack npm --strict && attw --pack . --profile esm-only",
     "build:countries": "node scripts/build-countries.mjs",
     "bench": "node bench/run.mjs",

@@ -17,6 +17,15 @@ The tag, the version in `package.json` and the heading in `CHANGELOG.md` must ag
 
 `scripts/release/verifyRelease.mjs` holds the logic and `scripts/test/verifyRelease.test.ts` tests it. `scripts/test/releaseWorkflow.test.ts` pins the shape of the workflow: it starts only from a tag, holds no permission at the top, pins every action by commit SHA, keeps tokens out of shell text, and has the publish step, the OIDC permission and the environment in the `npm` job alone. To check a build by hand, run `npm run check`, pack into a scratch folder with `npm pack --ignore-scripts --pack-destination <folder>`, and run `node scripts/release/verifyRelease.mjs tarball <folder> <version>`.
 
+## Before and after a release
+
+Two read-only commands report on a release. Neither publishes, tags, logs in or changes who may publish, and neither touches the workflow or the repository settings.
+
+- `pnpm run release:check` (after `pnpm run build`) reads the version in `package.json`, `src/engine/version.ts` and the `CHANGELOG.md` section, whether the tag `v<version>` exists locally or on the remote, what `npm pack --dry-run` would ship and its size, what the registry already holds, and, where `gh` can read it, whether the `npm` environment has a required reviewer and allows a `v*` tag. It exits non-zero on a disagreement, an existing tag, a missing `dist` or a version already published, and ends with a "Left for you" line: it does not run lint, the tests, the build or the smoke test (`pnpm run check` does), and it cannot see the trusted publisher or the tag ruleset.
+- `pnpm run release:verify-published <version> [<tarball-folder>]`, run after the `npm` job, installs that version from the registry into a throwaway folder outside the repository, runs the installed `geolint` command on a clean and a dirty fixture, checks `npm audit signatures`, the provenance attestation and the dist-tag (`latest`, or `next` for a prerelease). With the folder of the release tarball it also compares the registry's `dist.integrity` and `dist.shasum` with it, so the bytes on npm are the attested ones.
+
+Their tests are `scripts/test/releaseCheck.test.ts` and `scripts/test/verifyPublished.test.ts`.
+
 ## Steps that stay with the maintainer
 
 Done once, for the first release:
@@ -33,7 +42,7 @@ When the request names the release, an agent takes these steps in order, with no
 1. Merge the Release pull request (`gh pr merge --squash`, with the full head sha) when the required checks are green.
 2. Push the tag `v<version>` on the merge commit.
 3. Approve the `npm` deployment of that run, in its list of pending deployments (`gh api` on `pending_deployments`). Reject it instead if the request says so or `verify` shows a fault.
-4. When the run ends, check the package on npm and the GitHub release against the `CHANGELOG.md` section, and report.
+4. When the run ends, run `pnpm run release:verify-published <version> <folder>` with the release tarball (`gh release download v<version> --pattern "*.tgz" --dir <folder>`), check the GitHub release against the `CHANGELOG.md` section, and report.
 
 An agent never publishes by hand: the `npm` job does, from the tag.
 

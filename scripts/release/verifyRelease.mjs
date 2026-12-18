@@ -207,7 +207,7 @@ export function changelogSection(text, version) {
  * @param {string} folder
  * @returns {string} The path of the one tarball in the folder.
  */
-function tarballIn(folder) {
+export function tarballIn(folder) {
   const found = readdirSync(folder).filter((name) => name.endsWith(".tgz"));
   if (found.length !== 1) {
     throw new Error(
