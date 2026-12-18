@@ -294,6 +294,77 @@ describe("fixBytes", () => {
     expect(output).toContain(original);
   });
 
+  describe("a repaired feature", () => {
+    /** Text that `JSON.parse` and `JSON.stringify` would change: a number past 2^53, one too large for a double and a repeated key. */
+    const fragile =
+      '"id":12345678901234567890,"properties":{"big":9007199254740993,"huge":1e999,"dup":1,"dup":2}';
+    const repairable = `{"type":"Feature",${fragile},"geometry":{"type":"Point","coordinates":[1.123456789,2]}}`;
+
+    it("keeps the text of every member but its geometry, in a collection", async () => {
+      const { output, stats } = await fixText(
+        `{"type":"FeatureCollection","features":[${repairable}]}`,
+      );
+      expect(stats).toEqual({ features: 1, changed: 1 });
+      expect(output).toBe(
+        `{"type":"FeatureCollection","features":[{"type":"Feature",${fragile},"geometry":{"type":"Point","coordinates":[1.1234568,2]}}]}`,
+      );
+    });
+
+    it("keeps the text of every member but its geometry, at the root", async () => {
+      const { output } = await fixText(repairable);
+      expect(output).toBe(
+        `{"type":"Feature",${fragile},"geometry":{"type":"Point","coordinates":[1.1234568,2]}}`,
+      );
+    });
+
+    it("replaces the last geometry when the member repeats, the one that was read", async () => {
+      const { output } = await fixText(
+        '{"type":"Feature","geometry":null,"properties":{},"geometry":{"type":"Point","coordinates":[1.123456789,2]}}',
+      );
+      expect(output).toBe(
+        '{"type":"Feature","geometry":null,"properties":{},"geometry":{"type":"Point","coordinates":[1.1234568,2]}}',
+      );
+    });
+
+    it("finds the geometry by its name as read, however it is escaped, and gives a features member no special meaning", async () => {
+      const { output } = await fixText(
+        '{"features":[{"type":"Feature","features":[1e999],"geometr\\u0079":{"type":"Point","coordinates":[1.123456789,2]},"properties":null}]}',
+      );
+      expect(output).toBe(
+        '{"features":[{"type":"Feature","features":[1e999],"geometry":{"type":"Point","coordinates":[1.1234568,2]},"properties":null}]}',
+      );
+    });
+
+    it("is written whole when a fix changed more than its geometry", async () => {
+      const renamer: Rule = {
+        ...(rules[0] as Rule),
+        id: "renamer",
+        check: () => [],
+        fix: (value) => {
+          const feature = value as { properties: unknown };
+          return feature.properties === "renamed"
+            ? value
+            : { ...(value as object), properties: "renamed" };
+        },
+      };
+      const stats: FixStats = { features: 0, changed: 0 };
+      let output = "";
+      for await (const piece of fixBytes(
+        chunked(repairable),
+        context,
+        [renamer],
+        stats,
+      )) {
+        output += piece;
+      }
+      expect(JSON.parse(output)).toMatchObject({
+        properties: "renamed",
+        geometry: { coordinates: [1.123456789, 2] },
+      });
+      expect(output).not.toContain("1e999");
+    });
+  });
+
   it("gives the same output for any way the input is chunked", async () => {
     const text = collection(messy, tidy, messy);
     const whole = (await fixText(text)).output;

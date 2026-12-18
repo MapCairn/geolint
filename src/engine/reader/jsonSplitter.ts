@@ -704,3 +704,18 @@ export async function* splitJson(
     yield last;
   }
 }
+
+/**
+ * The members of a JSON object held whole in memory, in the order written,
+ * each with the raw bytes of its value. A repeated name is listed each time it
+ * appears. For text already known to be one valid JSON object (it was parsed):
+ * anything else gives the members read before the problem, or none.
+ */
+export function objectMembers(bytes: Uint8Array): MemberEvent[] {
+  const scanner = new Scanner(undefined, undefined);
+  scanner.push(bytes);
+  scanner.finish();
+  return scanner
+    .take()
+    .filter((event): event is MemberEvent => event.kind === "member");
+}

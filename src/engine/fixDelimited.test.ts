@@ -96,6 +96,17 @@ describe("fixNdjson", () => {
     expect(stats).toEqual({ features: 2, changed: 1 });
   });
 
+  it("keeps the text of a repaired line's members other than its geometry", async () => {
+    const properties = '{"big":9007199254740993,"huge":1e999,"a":1,"a":2}';
+    const { output } = await run(
+      fixNdjson,
+      `{"type":"Feature","properties":${properties},"geometry":{"type":"Point","coordinates":[1.123456789,2]}}\n`,
+    );
+    expect(output).toBe(
+      `{"type":"Feature","properties":${properties},"geometry":{"type":"Point","coordinates":[1.1234568,2]}}\n`,
+    );
+  });
+
   it("gives the same text however the input is cut into chunks", async () => {
     const text = `${SPACED}\n${JSON.stringify(messy)}\n${SPACED}`;
     const whole = await run(fixNdjson, text);
@@ -162,8 +173,13 @@ describe("fixSequence", () => {
     const pretty = JSON.stringify(messy, null, 2);
     const text = `${RS}${SPACED}\n${RS}${pretty}\n\n${RS}${SPACED}\n`;
     const { output, stats } = await run(fixSequence, text);
+    // Members other than the geometry keep their text, less the line breaks.
+    const fixedPretty = fixedMessy.replace(
+      '{"name":"messy"}',
+      '{    "name": "messy"  }',
+    );
     expect(output).toBe(
-      `${RS}${SPACED}\n${RS}${fixedMessy}\n\n${RS}${SPACED}\n`,
+      `${RS}${SPACED}\n${RS}${fixedPretty}\n\n${RS}${SPACED}\n`,
     );
     expect(stats).toEqual({ features: 3, changed: 1 });
   });

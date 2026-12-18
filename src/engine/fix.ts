@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
 import { GEOMETRY_TYPES } from "./geometry/geometryTypes.js";
-import { splitJson } from "./reader/jsonSplitter.js";
+import { objectMembers, splitJson } from "./reader/jsonSplitter.js";
 import type { Rule, RuleContext } from "./types.js";
 
 /** How many times the fixes are applied to one feature before giving up on it settling. */
@@ -135,8 +135,12 @@ export function fixFeature(
 }
 
 const FEATURES_KEY = "features";
+const GEOMETRY_KEY = "geometry";
 
 const DECODER = new TextDecoder("utf-8", { fatal: true });
+const ENCODER = new TextEncoder();
+/** Line breaks, which JSON allows only as white space between tokens, never inside a string. */
+const LINE_BREAKS = /[\n\r]/g;
 
 function decode(bytes: Uint8Array): string {
   try {
@@ -159,6 +163,41 @@ function parse(text: string, offset: number): unknown {
 const NOT_AN_OBJECT =
   "The document root is not a JSON object, so there is nothing to fix.";
 
+/** Whether a repair changed nothing in a feature but the value of its `geometry` member. */
+function onlyGeometryChanged(
+  value: Readonly<Record<string, unknown>>,
+  fixed: Readonly<Record<string, unknown>>,
+): boolean {
+  const keys = Object.keys(value);
+  return (
+    keys.length === Object.keys(fixed).length &&
+    keys.every((key) => key === GEOMETRY_KEY || value[key] === fixed[key])
+  );
+}
+
+/**
+ * The text of a feature that a repair changed. When only its geometry changed,
+ * every other member keeps its original text, so a number past 2^53, a number
+ * too large for a double and a repeated key come through as written, and only
+ * the last `geometry` member (the one `JSON.parse` read) is written again.
+ * Line breaks between their tokens are dropped, so the feature is one line, as
+ * a line-based file needs. Otherwise the whole feature is written compactly.
+ */
+function repairedText(value: unknown, fixed: unknown, text: string): string {
+  const before = value as Readonly<Record<string, unknown>>;
+  const after = fixed as Readonly<Record<string, unknown>>;
+  if (!onlyGeometryChanged(before, after)) {
+    return JSON.stringify(fixed);
+  }
+  const members = objectMembers(ENCODER.encode(text));
+  const replaced = members.map(({ key }) => key).lastIndexOf(GEOMETRY_KEY);
+  const pieces = members.map(
+    ({ key, bytes }, index) =>
+      `${JSON.stringify(key)}:${index === replaced ? JSON.stringify(after[GEOMETRY_KEY]) : decode(bytes).replace(LINE_BREAKS, "")}`,
+  );
+  return `{${pieces.join(",")}}`;
+}
+
 /** Fixes a root that has no `features` array: a Feature, or a bare geometry that is wrapped to be fixed. */
 function fixRoot(
   members: readonly { key: string; text: string }[],
@@ -174,7 +213,7 @@ function fixRoot(
  * Fixes one parsed value that stands for a feature: a Feature, or a bare
  * geometry that is wrapped to be fixed and unwrapped again. Any other value is
  * counted and left as it is. Gives `text` itself (the value's own text) when
- * nothing changed, and otherwise the value written compactly.
+ * nothing changed, and otherwise the repaired text (see `repairedText`).
  */
 export function fixValue(
   root: unknown,
@@ -200,9 +239,9 @@ export function fixValue(
     return text;
   }
   stats.changed += 1;
-  return JSON.stringify(
-    isGeometry ? (fixed as { geometry: unknown }).geometry : fixed,
-  );
+  return isGeometry
+    ? JSON.stringify((fixed as { geometry: unknown }).geometry)
+    : repairedText(subject, fixed, text);
 }
 
 /** Builds the fixed text of a document piece by piece, as the splitter reports it. */
@@ -269,7 +308,7 @@ class FixWriter {
     if (fixed !== value) {
       this.stats.changed += 1;
     }
-    const piece = fixed === value ? text : JSON.stringify(fixed);
+    const piece = fixed === value ? text : repairedText(value, fixed, text);
     return `${this.elementSeparator()}${piece}`;
   }
 
