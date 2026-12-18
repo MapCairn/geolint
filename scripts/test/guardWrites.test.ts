@@ -2,6 +2,7 @@
 // Copyright MapCairn contributors
 import { spawnSync } from "node:child_process";
 import {
+  copyFileSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -341,7 +342,7 @@ describe("Edit, Write and NotebookEdit path check", () => {
 });
 
 describe("running the script as a hook", () => {
-  const SCRIPT = path.join(REPO, "scripts/agents/guardWrites.mjs");
+  const SCRIPT = path.join(REPO, "scripts/agents/guardHook.mjs");
 
   function hook(input: unknown, raw?: string) {
     return spawnSync(process.execPath, [SCRIPT], {
@@ -403,6 +404,71 @@ describe("running the script as a hook", () => {
 
   it("lets a call through when the input cannot be read, with a warning", () => {
     const result = hook(undefined, "not json");
+    expect(result.status).toBe(0);
+    expect(result.stderr).toMatch(/could not read/i);
+  });
+});
+
+describe("the hook entry fails closed when the decision code will not load", () => {
+  /** The guard's files, copied into a scratch project without `guardAllowlist.mjs`. */
+  const COPIED = [
+    "scripts/entryPoint.mjs",
+    "scripts/agents/guardHook.mjs",
+    "scripts/agents/guardAgents.mjs",
+    "scripts/agents/guardWrites.mjs",
+    "scripts/agents/guardPaths.mjs",
+  ];
+
+  function runBroken(agent: string | undefined, raw?: string) {
+    const project = mkdtempSync(path.join(tmpdir(), "guard-entry-"));
+    try {
+      mkdirSync(path.join(project, "scripts/agents"), { recursive: true });
+      for (const file of COPIED) {
+        copyFileSync(path.join(REPO, file), path.join(project, file));
+      }
+      return spawnSync(
+        process.execPath,
+        [path.join(project, "scripts/agents/guardHook.mjs")],
+        {
+          input:
+            raw ??
+            JSON.stringify({
+              tool_name: "Bash",
+              tool_input: { command: "git push" },
+              cwd: project,
+              agent_type: agent,
+            }),
+          encoding: "utf8",
+          cwd: project,
+          env: { ...process.env, CLAUDE_PROJECT_DIR: project },
+          timeout: CHILD_TIMEOUT_MS,
+        },
+      );
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  }
+
+  it("blocks a reviewer's call with exit code 2, the reason and what to do", () => {
+    const result = runBroken("lean-reviewer");
+    expect(result.status).toBe(2);
+    expect(result.stderr).toMatch(/could not load/i);
+    expect(result.stderr).toMatch(/guardAllowlist/);
+    expect(result.stderr).toMatch(/lean-reviewer/);
+    expect(result.stderr).toMatch(/report the change you wanted/i);
+  });
+
+  it.each([
+    ["the main session", undefined],
+    ["the implementer", "implementer"],
+  ])("does not load the decision code, or block, for %s", (_name, agent) => {
+    const result = runBroken(agent);
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe("");
+  });
+
+  it("still lets unreadable input through with a warning", () => {
+    const result = runBroken(undefined, "{not json");
     expect(result.status).toBe(0);
     expect(result.stderr).toMatch(/could not read/i);
   });
@@ -515,8 +581,7 @@ describe("the hook entry point", () => {
 });
 
 /** The committed command: a path from the project folder, so it runs from any folder. */
-const HOOK_COMMAND =
-  'node "$CLAUDE_PROJECT_DIR/scripts/agents/guardWrites.mjs"';
+const HOOK_COMMAND = 'node "$CLAUDE_PROJECT_DIR/scripts/agents/guardHook.mjs"';
 
 describe("the committed hook configuration", () => {
   const settings = JSON.parse(
@@ -546,6 +611,24 @@ describe("the committed hook configuration", () => {
       ]),
     );
     expect(entry?.hooks.every((h) => h.type === "command")).toBe(true);
+  });
+
+  it("blocks a reviewer when run exactly as the settings run it", () => {
+    const command = settings.hooks?.PreToolUse?.[0]?.hooks[0]?.command ?? "";
+    const result = spawnSync("sh", ["-c", command], {
+      input: JSON.stringify({
+        tool_name: "Bash",
+        tool_input: { command: "git push" },
+        cwd: REPO,
+        agent_type: "lean-reviewer",
+      }),
+      encoding: "utf8",
+      cwd: REPO,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: REPO },
+      timeout: CHILD_TIMEOUT_MS,
+    });
+    expect(result.status).toBe(2);
+    expect(result.stderr).toMatch(/push/);
   });
 
   it("names agents that exist, and every reviewer has the role text saying it is enforced", () => {

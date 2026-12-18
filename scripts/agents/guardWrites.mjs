@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
 /**
- * A Claude Code `PreToolUse` hook that keeps the read-only review agents from
- * writing to the repository or changing shared state.
- *
- *   node scripts/agents/guardWrites.mjs        (reads the hook input on stdin)
- *
- * `.claude/settings.json` runs it before every Edit, Write, MultiEdit,
- * NotebookEdit and Bash call. The hook input names the calling subagent in
+ * The decisions of the write guard, which keeps the read-only review agents
+ * from writing to the repository or changing shared state. The hook entry,
+ * `guardHook.mjs`, loads this module for a reviewer's call; `.claude/settings.json`
+ * runs that entry before every Edit, Write, MultiEdit, NotebookEdit and Bash
+ * call. The hook input names the calling subagent in
  * `agent_type` (Claude Code adds it only inside a subagent, or in a session
  * started with `--agent`), so the guard acts on the agents in
  * `READ_ONLY_AGENTS` and lets everyone else through: the main session and the
@@ -34,14 +32,21 @@
  * runs whatever the worktree's tests do). Tools other than Claude Code do not
  * run it. A fault in the guard never blocks the main session or another
  * agent: input it cannot read exits 0 with a warning, and only a failure while
- * deciding on a reviewer's own call blocks it. If the script is missing or
- * times out, Claude Code reports a hook error and lets the call go ahead,
- * which the script cannot change. See "Keeping reviewers read-only" in
+ * deciding on a reviewer's own call blocks it, and so does a failure to load
+ * this module (`guardHook.mjs`). If the entry itself is missing or times out,
+ * Claude Code reports a hook error and lets the call go ahead, which no script
+ * can change. See "Keeping reviewers read-only" in
  * `docs/guides/working-with-agents.md`.
  */
 import { readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { isEntryPoint } from "../entryPoint.mjs";
+import {
+  INSTEAD,
+  isReviewerCall,
+  parseHookInput,
+  READ_ONLY_AGENTS,
+  UNREADABLE_MESSAGE,
+} from "./guardAgents.mjs";
 import { checkAllowlist } from "./guardAllowlist.mjs";
 import {
   canWrite,
@@ -52,18 +57,6 @@ import {
   ZONE,
 } from "./guardPaths.mjs";
 
-/**
- * The agents the guard applies to: the reviewers, which are read-only except
- * that `test-reviewer` edits code inside a scratch worktree of its own. The
- * names are the `name` of each file in `.claude/agents`.
- */
-export const READ_ONLY_AGENTS = [
-  "fresh-eyes-reviewer",
-  "lean-reviewer",
-  "security-reviewer",
-  "test-reviewer",
-];
-
 /** The tools that name the file they write, and the input field that holds it. */
 const FILE_TOOLS = new Map([
   ["Edit", "file_path"],
@@ -72,25 +65,35 @@ const FILE_TOOLS = new Map([
   ["NotebookEdit", "notebook_path"],
 ]);
 
-/** What a reviewer is told to do when it is blocked. */
-const INSTEAD =
-  "Report the change you wanted in your findings instead of making it; the caller decides, and do not reword the call.";
-
 /**
  * @typedef {{ allow: true } | { allow: false, reason: string }} Decision
  */
 
 /**
- * The refusal, with the agent's name and why.
+ * The refusal of a file write, with the agent's name, why, and where it may write.
  *
  * @param {string} agent
  * @param {string} what
  * @returns {Decision}
  */
 function refuse(agent, what) {
+  return refuseCommand(
+    agent,
+    `${what}. It may write only inside a worktree it made under .claude/worktrees/<name>/ or the session scratchpad. ${INSTEAD}`,
+  );
+}
+
+/**
+ * The refusal of a command, whose reason already says how to ask for it.
+ *
+ * @param {string} agent
+ * @param {string} reason
+ * @returns {Decision}
+ */
+function refuseCommand(agent, reason) {
   return {
     allow: false,
-    reason: `${agent} is a read-only reviewer: ${what}. It may write only inside a worktree it made under .claude/worktrees/<name>/ or the session scratchpad. ${INSTEAD}`,
+    reason: `${agent} is a read-only reviewer: ${reason}`,
   };
 }
 
@@ -168,7 +171,9 @@ function decideCommand(agent, command, cwd, context) {
   const walk = { cwd: here === undefined ? null : show(here), context };
   const text = typeof command === "string" ? command : "";
   const reason = checkAllowlist(text, agent, walk);
-  return reason === undefined ? { allow: true } : refuse(agent, reason);
+  return reason === undefined
+    ? { allow: true }
+    : refuseCommand(agent, `${reason}. Do not reword the call.`);
 }
 
 /**
@@ -216,21 +221,6 @@ export function decide(input, options = {}) {
 }
 
 /**
- * Whether the hook input is a call by one of the guarded agents.
- *
- * @param {unknown} input
- * @returns {input is Record<string, any>}
- */
-function isReviewerCall(input) {
-  return (
-    typeof input === "object" &&
-    input !== null &&
-    typeof (/** @type {any} */ (input).agent_type) === "string" &&
-    READ_ONLY_AGENTS.includes(/** @type {any} */ (input).agent_type)
-  );
-}
-
-/**
  * Runs the hook on its input text and says how Claude Code should be told.
  *
  * Only a call by a guarded agent can be blocked (exit code 2). Input that
@@ -248,13 +238,9 @@ export function runHook(raw, env = {}, options = {}) {
   /** @type {unknown} */
   let input;
   try {
-    input = JSON.parse(raw.replace(/^\uFEFF/, ""));
+    input = parseHookInput(raw);
   } catch {
-    return {
-      code: 0,
-      message:
-        "guardWrites could not read the hook input, so it did not check this call.",
-    };
+    return { code: 0, message: UNREADABLE_MESSAGE };
   }
   if (!isReviewerCall(input)) {
     return { code: 0 };
@@ -276,27 +262,4 @@ export function runHook(raw, env = {}, options = {}) {
   }
 }
 
-/**
- * Reads the hook input from standard input.
- *
- * @returns {Promise<string>}
- */
-async function readInput() {
-  const chunks = [];
-  try {
-    for await (const chunk of process.stdin) {
-      chunks.push(chunk);
-    }
-  } catch {
-    return "";
-  }
-  return Buffer.concat(chunks).toString("utf8");
-}
-
-if (isEntryPoint(import.meta.url)) {
-  const { code, message } = runHook(await readInput(), process.env);
-  if (message !== undefined) {
-    process.stderr.write(`${message}\n`);
-  }
-  process.exitCode = code;
-}
+export { READ_ONLY_AGENTS };
