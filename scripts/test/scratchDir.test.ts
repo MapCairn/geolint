@@ -214,20 +214,23 @@ describe("createScratchDir", () => {
     expect(readdirSync(path.join(real, "geolint-agents"))).toEqual([]);
   });
 
-  it("refuses a folder made for another user", () => {
-    const root = temp();
-    const real = realpath(root);
-    const lstat = (file: string) => {
-      const found = lstatSync(file);
-      return path.dirname(file) === path.join(real, "geolint-agents")
-        ? { isDirectory: () => true, uid: found.uid + 1, mode: found.mode }
-        : found;
-    };
-    expect(() =>
-      createScratchDir("issue-1", { tmpdir: () => root, lstat }),
-    ).toThrow("not a folder of your own");
-    expect(readdirSync(path.join(real, "geolint-agents"))).toEqual([]);
-  });
+  it.skipIf(process.platform === "win32")(
+    "refuses a folder made for another user",
+    () => {
+      const root = temp();
+      const real = realpath(root);
+      const lstat = (file: string) => {
+        const found = lstatSync(file);
+        return path.dirname(file) === path.join(real, "geolint-agents")
+          ? { isDirectory: () => true, uid: found.uid + 1, mode: found.mode }
+          : found;
+      };
+      expect(() =>
+        createScratchDir("issue-1", { tmpdir: () => root, lstat }),
+      ).toThrow("not a folder of your own");
+      expect(readdirSync(path.join(real, "geolint-agents"))).toEqual([]);
+    },
+  );
 
   it("never follows a link planted at the folder's own name", () => {
     const root = temp();
