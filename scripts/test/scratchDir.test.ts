@@ -205,7 +205,11 @@ describe("createScratchDir", () => {
         : found;
     };
     expect(() =>
-      createScratchDir("issue-1", { tmpdir: () => root, lstat }),
+      createScratchDir("issue-1", {
+        tmpdir: () => root,
+        uid: lstatSync(root).uid,
+        lstat,
+      }),
     ).toThrow("not a folder of your own");
     expect(readdirSync(path.join(real, "geolint-agents"))).toEqual([]);
   });
@@ -254,14 +258,17 @@ describe("createScratchDir", () => {
     expect(readdirSync(path.join(parent, "issue-1-aaaaaaaa"))).toEqual([]);
   });
 
-  it("refuses a geolint-agents that others can write", () => {
-    const root = temp();
-    createScratchDir("a", { tmpdir: () => root });
-    chmodSync(path.join(root, "geolint-agents"), 0o777);
-    expect(() => createScratchDir("a", { tmpdir: () => root })).toThrow(
-      "not your own folder",
-    );
-  });
+  it.skipIf(process.platform === "win32")(
+    "refuses a geolint-agents that others can write",
+    () => {
+      const root = temp();
+      createScratchDir("a", { tmpdir: () => root });
+      chmodSync(path.join(root, "geolint-agents"), 0o777);
+      expect(() => createScratchDir("a", { tmpdir: () => root })).toThrow(
+        "not your own folder",
+      );
+    },
+  );
 
   it("refuses a name that is not a plain lower-case word list", () => {
     const root = temp();
