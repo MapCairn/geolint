@@ -441,6 +441,21 @@ describe("fixBytes", () => {
     ).rejects.toThrow(/UTF-8/);
   });
 
+  it.each([
+    ["a bad literal before the features", '"name":tru,', ""],
+    ["NaN before the features", '"count":NaN,', ""],
+    ["a leading zero before the features", '"meta":{"a":01},', ""],
+    ["a bad literal after the features", "", ',"name":tru'],
+    ["a leading zero after the features", "", ',"meta":{"a":01}'],
+    ["a bad element in a repeated features array", "", ',"features":[01]'],
+  ])(
+    "refuses a collection with %s, though a feature needs a repair",
+    async (_, before, after) => {
+      const text = `{"type":"FeatureCollection",${before}"features":[${JSON.stringify(messy)}]${after}}`;
+      await expect(fixText(text)).rejects.toThrow(/Invalid JSON at byte \d+/);
+    },
+  );
+
   it("never throws anything but a FixError, whatever it is given", async () => {
     await fc.assert(
       fc.asyncProperty(fc.jsonValue(), async (value) => {

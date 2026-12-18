@@ -317,11 +317,16 @@ class FixWriter {
     return this.append(`${this.elementSeparator()}${text}`);
   }
 
-  /** A member of the root object other than the streamed array. */
-  member(key: string, bytes: Uint8Array): string {
+  /**
+   * A member of the root object other than the streamed array. Its text is
+   * copied as written, but parsed first, so a value that is not valid JSON
+   * (`tru`, `NaN`, `01`) stops the fix rather than reaching the copy.
+   */
+  member(key: string, bytes: Uint8Array, offset: number): string {
     const closing = this.closeArray();
     this.featuresSeen ||= key === FEATURES_KEY;
     const entry = { key, text: decode(bytes) };
+    parse(entry.text, offset);
     if (!this.started) {
       this.pending.push(entry);
       return closing;
@@ -406,7 +411,7 @@ export async function* fixBytes(
           text += writer.element(event.bytes, event.offset);
           break;
         case "member":
-          text += writer.member(event.key, event.bytes);
+          text += writer.member(event.key, event.bytes, event.offset);
           break;
       }
     }
