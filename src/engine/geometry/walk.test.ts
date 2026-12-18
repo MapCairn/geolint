@@ -180,3 +180,59 @@ describe("matchingPositions", () => {
     );
   });
 });
+
+describe("leafGeometries after a feature is changed in place", () => {
+  it("reads a geometry that replaces the old one", () => {
+    const feature: { type: string; geometry: unknown } = {
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [1, 2] },
+    };
+    expect(leafGeometries(feature)[0]?.coordinates).toEqual([1, 2]);
+    feature.geometry = { type: "Point", coordinates: [3, 4] };
+    expect(leafGeometries(feature)[0]?.coordinates).toEqual([3, 4]);
+  });
+
+  it("reads coordinates and a type that were replaced in the same geometry", () => {
+    const geometry: { type: string; coordinates: unknown } = {
+      type: "Point",
+      coordinates: [1, 2],
+    };
+    const feature = { type: "Feature", geometry };
+    expect(leafGeometries(feature)[0]?.coordinates).toEqual([1, 2]);
+    geometry.coordinates = [5, 6];
+    expect(leafGeometries(feature)[0]?.coordinates).toEqual([5, 6]);
+    geometry.type = "MultiPoint";
+    geometry.coordinates = [[5, 6]];
+    expect(leafGeometries(feature)[0]?.type).toBe("MultiPoint");
+  });
+
+  it("reads members added to a GeometryCollection", () => {
+    const geometries: unknown[] = [{ type: "Point", coordinates: [1, 2] }];
+    const feature = {
+      type: "Feature",
+      geometry: { type: "GeometryCollection", geometries },
+    };
+    expect(leafGeometries(feature)).toHaveLength(1);
+    geometries.push({ type: "Point", coordinates: [3, 4] });
+    expect(leafGeometries(feature)).toHaveLength(2);
+  });
+
+  it("reads a feature whose type changed between a Feature and a bare geometry", () => {
+    const value: { type: string; geometry?: unknown; coordinates?: unknown } = {
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [1, 2] },
+    };
+    expect(leafGeometries(value)).toHaveLength(1);
+    value.type = "Point";
+    value.coordinates = [7, 8];
+    expect(leafGeometries(value)[0]?.coordinates).toEqual([7, 8]);
+  });
+
+  it("serves the same result for an unchanged feature", () => {
+    const feature = {
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [1, 2] },
+    };
+    expect(leafGeometries(feature)).toBe(leafGeometries(feature));
+  });
+});

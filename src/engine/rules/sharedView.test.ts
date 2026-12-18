@@ -53,16 +53,9 @@ function deepFreeze<T>(value: T): T {
 }
 
 describe("the shared view of a feature", () => {
-  it("reads a feature's geometry once however many rules walk it", () => {
-    let reads = 0;
-    const feature = {
-      type: "Feature",
-      properties: {},
-      get geometry() {
-        reads += 1;
-        return { type: "Polygon", coordinates: [CLOCKWISE_RING] };
-      },
-    };
+  it("builds a feature's view once however many rules walk it", () => {
+    const feature = polygonFeature();
+    const view = leafGeometries(feature);
 
     const viewRules = rules.filter((rule) => VIEW_RULE_IDS.has(rule.id));
     for (const rule of viewRules) {
@@ -70,7 +63,7 @@ describe("the shared view of a feature", () => {
     }
 
     expect(viewRules).toHaveLength(VIEW_RULE_IDS.size);
-    expect(reads).toBe(1);
+    expect(leafGeometries(feature)).toBe(view);
   });
 
   it("gives every caller the same leaves, rings and lines of a feature", () => {
