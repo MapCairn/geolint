@@ -216,6 +216,29 @@ describe("the committed deny list for agents", () => {
       expect(denied(shell, command), command).toBe(true);
     });
 
+    it.each([
+      "gh pr merge 12 --squash --admin",
+      "gh pr merge --admin 12",
+      "git push --force origin main",
+      "git push origin main --force",
+      "git push -f origin main",
+      "git push origin +main",
+      "git push origin :refs/tags/v1.0.0",
+      "git push origin --delete v1.0.0",
+    ])("denies the branch-rule bypass %s", (command) => {
+      expect(denied(shell, command), command).toBe(true);
+    });
+
+    it.each([
+      "gh pr merge 12 --squash --match-head-commit abc123",
+      "git push --force-with-lease origin feat/x:feat/x",
+      "git push -u origin chore/release-v2.0.0",
+      "git push origin v2.0.0",
+      "git push origin --delete feat/old",
+    ])("still allows the ordinary command %s", (command) => {
+      expect(denied(shell, command), command).toBe(false);
+    });
+
     it.each(
       FORBIDDEN_NPM_COMMANDS.flatMap((name) =>
         WRAPPED_NPM_LAUNCHERS.flatMap((launcher) => [

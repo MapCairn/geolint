@@ -1,17 +1,17 @@
 # Security policy
 
-_Last updated: 2026-11-17_
+_Last updated: 2026-12-18_
 
 ## Scope
 
-geolint is a command and a library that read GeoJSON and report what is wrong with it. It runs on the machine of whoever uses it. It has no server, no accounts and no network access of its own: it reads the files or the bytes it is given, and with `--fix` it writes a `.fixed.geojson` copy beside an input file. It sends nothing anywhere.
+geolint is a command and a library that read GeoJSON and report what is wrong with it. It runs on the machine of whoever uses it. It has no server, no accounts and no network access of its own: it reads the files or the bytes it is given, and with `--fix` it writes a fixed copy (`<name>.fixed.<ext>`, with the input's extension) beside an input file. With `--write` it replaces the input file itself, which is the only case in which it changes a file it was given. It sends nothing anywhere.
 
 Because geolint is meant to read files from anyone, its input is untrusted. Reports are most useful when they concern:
 
 - Input that makes the command or the library hang, use memory out of proportion to the input, or crash in a way the exit codes do not describe (`src/engine/reader`, `src/engine/json.ts`, the geometry code)
-- `--fix` writing anywhere other than `<name>.fixed.geojson` beside the input, or changing the input file
+- `--fix` writing anywhere other than `<name>.fixed.<ext>` beside the input, or changing the input file; `--write` changing anything other than the files it was given or found by expansion (it leaves a symbolic link found by expansion alone, and writes through one named on the command line), or leaving a file half written
 - A glob or a path in the arguments that reaches files it should not
-- Supply-chain issues in the production dependencies (`flatbush`, `flatqueue`, `robust-predicates`) or in what the published package would contain
+- Supply-chain issues in the production dependencies (`flatbush` and `robust-predicates`) or in what the published package would contain
 - The repository's workflows (`.github/workflows`), for example a way for a pull request to run code with a write token
 
 ## Supported versions
