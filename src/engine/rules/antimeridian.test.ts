@@ -218,3 +218,52 @@ describe("antimeridian: longitudes past 180", () => {
     );
   });
 });
+
+describe("antimeridian: projected-looking lines", () => {
+  it("leaves a line in metres to projected-coords, near y = 0 or not", () => {
+    for (const coordinates of [
+      [
+        [500000, 0],
+        [600000, 0],
+      ],
+      [
+        [500000, 10],
+        [0, 10],
+      ],
+      [
+        [-20000, 5],
+        [380000, 5],
+      ],
+    ]) {
+      expect(check(feature({ type: "LineString", coordinates }))).toEqual([]);
+    }
+  });
+
+  it("leaves a step to a latitude past 90 to projected-coords", () => {
+    expect(
+      check(
+        feature({
+          type: "LineString",
+          coordinates: [
+            [100, 120],
+            [-100, 120],
+          ],
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it("still reports a jump between longitudes on a 0 to 360 scale", () => {
+    expect(
+      paths(
+        feature({
+          type: "LineString",
+          coordinates: [
+            [350, 0],
+            [10, 0],
+          ],
+        }),
+      ),
+    ).toContain("/geometry/coordinates/1");
+  });
+});

@@ -115,6 +115,17 @@ function firstPopulated(
   return leaves.find((leaf) => eachPosition(leaf).next().done === false);
 }
 
+/**
+ * Whether `coordinate-order` reports the feature, which then owns it. When
+ * that rule is switched off nobody would report it, so it is not asked.
+ */
+function explainedBySwap(feature: unknown, context: RuleContext): boolean {
+  if (context.ignored?.includes(coordinateOrderRule.id)) {
+    return false;
+  }
+  return coordinateOrderRule.check(feature, context).length > 0;
+}
+
 function check(feature: unknown, context: RuleContext): Finding[] {
   const lookup = regionLookup(context);
   const leaves = leafGeometries(feature);
@@ -130,10 +141,7 @@ function check(feature: unknown, context: RuleContext): Finding[] {
   }
   const { box, count } = measure(leaves);
   const checked = checkedCount(leaves);
-  if (
-    swallowsRegion(box, lookup) ||
-    coordinateOrderRule.check(feature, context).length > 0
-  ) {
+  if (swallowsRegion(box, lookup) || explainedBySwap(feature, context)) {
     return [];
   }
   return [
@@ -148,7 +156,7 @@ function check(feature: unknown, context: RuleContext): Finding[] {
 /**
  * Reports a feature whose positions are all outside the region the data should
  * be in. It is conservative: it skips a feature that a swap of latitude and
- * longitude explains (`coordinate-order` reports that), a feature with no
+ * longitude explains (`coordinate-order` reports that, unless it is ignored), a feature with no
  * readable position, and a feature whose bounding box covers a whole region.
  * It also stays quiet unless at least half of the positions are inside another
  * country's outline: open sea, and islands the 1:110m outlines leave out (the

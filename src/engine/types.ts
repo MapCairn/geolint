@@ -66,6 +66,12 @@ export interface RuleContext {
   readonly regions: readonly string[];
   /** Country outlines. Present only when `regions` is not empty. */
   readonly countries: CountryIndex | undefined;
+  /**
+   * Ids of the rules left out of the run (`--ignore`, or `off` in a
+   * configuration), for a rule that defers to another and must not when that
+   * one is not running. Absent means none.
+   */
+  readonly ignored?: readonly string[];
 }
 
 /** The members of the document root that are not the `features` array. */

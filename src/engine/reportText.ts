@@ -24,9 +24,31 @@ const DELETE = 0x7f;
 const LAST_C1_CONTROL = 0x9f;
 const TAB = 0x09;
 const HEX = 16;
+const LINE_SEPARATOR = 0x2028;
+const PARAGRAPH_SEPARATOR = 0x2029;
+/** U+202A to U+202E, the bidirectional embeddings and overrides. */
+const FIRST_BIDI_EMBEDDING = 0x202a;
+const LAST_BIDI_EMBEDDING = 0x202e;
+/** U+2066 to U+2069, the bidirectional isolates. */
+const FIRST_BIDI_ISOLATE = 0x2066;
+const LAST_BIDI_ISOLATE = 0x2069;
+/** Escapes of a code above this are `\uXXXX`; the rest are `\xNN`. */
+const LAST_TWO_DIGIT_CODE = 0xff;
 
+/**
+ * Whether the character is escaped: a C0 or C1 control, a line or paragraph
+ * separator, or a bidirectional control, which can make text read in another
+ * order than it is stored.
+ */
 function isControl(code: number): boolean {
-  return code < SPACE || (code >= DELETE && code <= LAST_C1_CONTROL);
+  return (
+    code < SPACE ||
+    (code >= DELETE && code <= LAST_C1_CONTROL) ||
+    code === LINE_SEPARATOR ||
+    code === PARAGRAPH_SEPARATOR ||
+    (code >= FIRST_BIDI_EMBEDDING && code <= LAST_BIDI_EMBEDDING) ||
+    (code >= FIRST_BIDI_ISOLATE && code <= LAST_BIDI_ISOLATE)
+  );
 }
 
 function escapeControl(code: number): string {
@@ -36,13 +58,17 @@ function escapeControl(code: number): string {
   if (code === TAB) {
     return "\\t";
   }
-  return `\\x${code.toString(HEX).padStart(2, "0")}`;
+  const digits = code > LAST_TWO_DIGIT_CODE ? 4 : 2;
+  const marker = code > LAST_TWO_DIGIT_CODE ? "u" : "x";
+  return `\\${marker}${code.toString(HEX).padStart(digits, "0")}`;
 }
 
 /**
  * Replaces control characters (an escape sequence in a `crs` name that a message
- * echoes, a newline in a file name) with `\xNN`, `\n` or `\t`, so that text output
- * cannot move the cursor, change colours or split a finding over two lines.
+ * echoes, a newline in a file name) with `\xNN`, `\n` or `\t`, and line
+ * separators and bidirectional controls with `\uNNNN`, so that text output
+ * cannot move the cursor, change colours, reorder what is shown or split a
+ * finding over two lines.
  * A text with none comes back as it is, and one with some is cut and joined in
  * one go, because adding a character at a time to a string builds a chain of
  * nodes that costs several kilobytes for every finding until it is flattened.

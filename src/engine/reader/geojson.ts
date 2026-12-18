@@ -72,7 +72,7 @@ class GeoJsonSession {
   private yielding = false;
   private rootIsFeature = false;
   private readonly names = new Set<string>();
-  private readonly repeated: string[] = [];
+  private readonly repeated = new Set<string>();
 
   /** Takes one event. Returns the feature it completes, if it completes one. */
   accept(event: SplitEvent): SourceFeature | undefined {
@@ -128,7 +128,7 @@ class GeoJsonSession {
       members,
       hasFeatures: this.hasFeatures,
       rootIsFeature: this.rootIsFeature,
-      duplicateMembers: this.repeated,
+      duplicateMembers: [...this.repeated],
     };
   }
 
@@ -143,9 +143,7 @@ class GeoJsonSession {
       this.names.add(key);
       return;
     }
-    if (!this.repeated.includes(key)) {
-      this.repeated.push(key);
-    }
+    this.repeated.add(key);
   }
 
   private startArray(key: string | undefined): void {

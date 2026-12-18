@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { makeSampleDirectory } from "../testing/sampleFiles.js";
@@ -93,6 +99,46 @@ describe("expandInputs", () => {
     await expect(expandInputs(["*.nothing"], dir)).rejects.toThrow(
       NoMatchError,
     );
+  });
+
+  describe.skipIf(process.platform === "win32")("a symbolic link", () => {
+    let tree: string;
+
+    beforeAll(() => {
+      const outside = path.join(dir, "outside");
+      tree = path.join(dir, "tree");
+      mkdirSync(path.join(outside, "deep"), { recursive: true });
+      mkdirSync(tree);
+      writeFileSync(path.join(outside, "target.geojson"), "{}");
+      writeFileSync(path.join(outside, "deep", "far.geojson"), "{}");
+      writeFileSync(path.join(tree, "real.geojson"), "{}");
+      symlinkSync(
+        path.join(outside, "target.geojson"),
+        path.join(tree, "link.geojson"),
+      );
+      symlinkSync(outside, path.join(tree, "linked"));
+    });
+
+    it("to a file is found through a directory and a glob", async () => {
+      expect(await expandInputs(["."], tree)).toEqual([
+        "link.geojson",
+        "real.geojson",
+      ]);
+      expect(await expandInputs(["*.geojson"], tree)).toEqual([
+        "link.geojson",
+        "real.geojson",
+      ]);
+    });
+
+    it("to a directory is not entered by a directory or **, only when a glob names it", async () => {
+      expect(await expandInputs(["**/*.geojson"], tree)).toEqual([
+        "link.geojson",
+        "real.geojson",
+      ]);
+      expect(await expandInputs(["linked/*.geojson"], tree)).toEqual([
+        path.join("linked", "target.geojson"),
+      ]);
+    });
   });
 });
 

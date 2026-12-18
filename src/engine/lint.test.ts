@@ -11,7 +11,7 @@ import {
   lintBytes,
   lintText,
 } from "./lint.js";
-import { createCountryIndex } from "./regions/index.js";
+import { createCountryIndex, loadCountries } from "./regions/index.js";
 import { rules } from "./rules/index.js";
 import type { Finding, Rule } from "./types.js";
 
@@ -91,7 +91,11 @@ describe("buildContext", () => {
     const context = await buildContext({
       countries: () => Promise.reject(new Error("must not load")),
     });
-    expect(context).toEqual({ regions: [], countries: undefined });
+    expect(context).toEqual({
+      regions: [],
+      countries: undefined,
+      ignored: [],
+    });
   });
 
   it("upper-cases, de-duplicates and sorts the regions", async () => {
@@ -157,6 +161,20 @@ describe("lintText", () => {
       ignore: ["null-island"],
     });
     expect(report.findings).toEqual([]);
+  });
+
+  it("lets region-mismatch report a swapped feature when coordinate-order is ignored", async () => {
+    const swappedRome = JSON.stringify(point([41.9, 12.5]));
+    const ruleIds = async (ignore: string[]) =>
+      (
+        await lintText(swappedRome, {
+          regions: ["IT"],
+          countries: loadCountries,
+          ignore,
+        })
+      ).findings.map((finding) => finding.ruleId);
+    expect(await ruleIds([])).toEqual(["coordinate-order"]);
+    expect(await ruleIds(["coordinate-order"])).toEqual(["region-mismatch"]);
   });
 
   it("runs only the rules it is given", async () => {

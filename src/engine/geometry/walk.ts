@@ -37,7 +37,47 @@ export interface LeafGeometry {
  */
 interface FeatureView {
   readonly feature: object;
+  readonly root: unknown;
+  readonly nodes: readonly NodeSnapshot[];
   readonly leaves: readonly LeafGeometry[];
+}
+
+/**
+ * What a geometry object held when it was read: the members the walk depends
+ * on. A view is served only while every node still holds them, so a feature
+ * changed in place is read again.
+ */
+interface NodeSnapshot {
+  readonly node: Record<string, unknown>;
+  readonly type: unknown;
+  readonly coordinates: unknown;
+  readonly geometries: unknown;
+  readonly count: number;
+}
+
+function snapshot(node: Record<string, unknown>): NodeSnapshot {
+  const { geometries } = node;
+  return {
+    node,
+    type: node.type,
+    coordinates: node.coordinates,
+    geometries,
+    count: Array.isArray(geometries) ? geometries.length : 0,
+  };
+}
+
+function unchanged(view: FeatureView, root: unknown): boolean {
+  return (
+    view.root === root &&
+    view.nodes.every(
+      (seen) =>
+        seen.node.type === seen.type &&
+        seen.node.coordinates === seen.coordinates &&
+        seen.node.geometries === seen.geometries &&
+        (!Array.isArray(seen.geometries) ||
+          seen.geometries.length === seen.count),
+    )
+  );
 }
 
 let lastView: FeatureView | undefined;
@@ -73,10 +113,12 @@ function collect(
   at: string,
   depth: number,
   out: LeafGeometry[],
+  nodes: NodeSnapshot[],
 ): void {
   if (!isObject(geometry)) {
     return;
   }
+  nodes.push(snapshot(geometry));
   if (isLeafType(geometry.type)) {
     out.push({
       type: geometry.type,
@@ -91,7 +133,7 @@ function collect(
     depth < MAX_COLLECTION_DEPTH
   ) {
     geometry.geometries.forEach((child: unknown, index: number) => {
-      collect(child, pointer(at, "geometries", index), depth + 1, out);
+      collect(child, pointer(at, "geometries", index), depth + 1, out, nodes);
     });
   }
 }
@@ -108,21 +150,24 @@ function collect(
  * caller, which is why it is `readonly`: the rules never change a feature and
  * run one feature at a time, so the first rule to ask pays and the others reuse
  * it. A different feature replaces the entry, so one feature is held at most.
- * A value that is not an object is not cached. A feature must not be changed
- * between reads: a changed feature has to be a new object (as `fixLeaves`
- * returns), or the old result is served.
+ * A value that is not an object is not cached. The result is served only while
+ * the geometry objects hold the same `type`, `coordinates` and `geometries` as
+ * when it was read, so a caller that replaces them in place gets a fresh read.
+ * Changing a position inside an existing `coordinates` array needs no fresh
+ * read, because the leaves hold that array itself.
  */
 export function leafGeometries(feature: unknown): readonly LeafGeometry[] {
   if (!isObject(feature)) {
     return [];
   }
-  if (lastView?.feature === feature) {
+  const root = feature.type === "Feature" ? feature.geometry : feature;
+  if (lastView?.feature === feature && unchanged(lastView, root)) {
     return lastView.leaves;
   }
   const out: LeafGeometry[] = [];
-  const geometry = feature.type === "Feature" ? feature.geometry : feature;
-  collect(geometry, geometryPointer(feature), 0, out);
-  lastView = { feature, leaves: out };
+  const nodes: NodeSnapshot[] = [];
+  collect(root, geometryPointer(feature), 0, out, nodes);
+  lastView = { feature, root, nodes, leaves: out };
   return out;
 }
 
