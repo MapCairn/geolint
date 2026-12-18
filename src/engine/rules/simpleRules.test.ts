@@ -42,16 +42,29 @@ describe("deprecated-crs-member", () => {
     expect(finding?.message).toContain("reproject");
   });
 
+  it.each(["urn:ogc:def:crs:OGC:1.3:CRS84", "EPSG:4326", "CRS84"])(
+    "only informs when the crs is WGS 84 (%s)",
+    (name) => {
+      const findings = check(feature(null, { crs: named(name) }));
+      expect(findings).toHaveLength(1);
+      expect(findings[0]?.severity).toBe("info");
+    },
+  );
+
   it.each([
-    "urn:ogc:def:crs:OGC:1.3:CRS84",
     "urn:ogc:def:crs:EPSG::4326",
-    "EPSG:4326",
-    "CRS84",
-  ])("only informs when the crs is WGS 84 (%s)", (name) => {
-    const findings = check(feature(null, { crs: named(name) }));
-    expect(findings).toHaveLength(1);
-    expect(findings[0]?.severity).toBe("info");
-  });
+    "urn:ogc:def:crs:EPSG:6.6:4326",
+    "URN:OGC:DEF:CRS:EPSG::4326",
+  ])(
+    "warns about the URN form of EPSG:4326, whose axis order is latitude first (%s)",
+    (name) => {
+      const findings = check(feature(null, { crs: named(name) }));
+      expect(findings).toHaveLength(1);
+      expect(findings[0]?.severity).toBe("warning");
+      expect(findings[0]?.message).toContain("latitude then longitude");
+      expect(findings[0]?.message).toContain("coordinate-order");
+    },
+  );
 
   it("leaves a root crs to the feature check when the root was read as a feature", () => {
     const root = { ...documentWith({ crs: null }), rootIsFeature: true };

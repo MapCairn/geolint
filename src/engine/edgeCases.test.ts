@@ -663,7 +663,7 @@ describe("the document root", () => {
     [
       "EPSG::4326 as a URN",
       { type: "name", properties: { name: "urn:ogc:def:crs:EPSG::4326" } },
-      "info",
+      "warning",
     ],
     [
       "EPSG:3857",

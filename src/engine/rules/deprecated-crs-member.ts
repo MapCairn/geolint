@@ -19,22 +19,44 @@ function crsName(crs: unknown): string | undefined {
   return typeof href === "string" ? href : undefined;
 }
 
+/**
+ * The URN form of EPSG:4326. The registry gives that system latitude first, and
+ * a writer that follows it swaps the numbers, so the name does not show that
+ * the data is in the order RFC 7946 requires.
+ */
+const LATITUDE_FIRST_NAME = /^urn:ogc:def:crs:EPSG:[^:]*:4326$/i;
+
+function isLatitudeFirst(name: string | undefined): boolean {
+  return name !== undefined && LATITUDE_FIRST_NAME.test(name.trim());
+}
+
 function isWgs84(name: string | undefined): boolean {
   return name !== undefined && WGS84_NAME.test(name.trim());
+}
+
+const REMOVED =
+  "was removed from GeoJSON by RFC 7946, which fixes the system as WGS 84";
+
+/** What a `crs` member of this name tells the reader to do. */
+function advice(name: string | undefined, harmless: boolean): string {
+  if (harmless) {
+    return "Remove it.";
+  }
+  if (isLatitudeFirst(name)) {
+    return "That name's axis order is latitude then longitude, so data written under it is often swapped: check the coordinates with the coordinate-order rule and remove the member.";
+  }
+  return "If the coordinates are not in WGS 84 they will be read wrongly: reproject them and remove the member.";
 }
 
 /** A finding for a `crs` member found at `path` (the pointer of the member itself). */
 function crsFinding(crs: unknown, path: string): Finding {
   const name = crsName(crs);
-  const harmless = crs === null || isWgs84(name);
+  const harmless = crs === null || (isWgs84(name) && !isLatitudeFirst(name));
   const named = name === undefined ? "" : ` (${name})`;
-  const message = harmless
-    ? `The crs member${named} was removed from GeoJSON by RFC 7946, which fixes the system as WGS 84. Remove it.`
-    : `The crs member${named} was removed from GeoJSON by RFC 7946, which fixes the system as WGS 84. If the coordinates are not in WGS 84 they will be read wrongly: reproject them and remove the member.`;
   return makeFinding(deprecatedCrsMemberRule, {
     severity: harmless ? "info" : "warning",
     path,
-    message,
+    message: `The crs member${named} ${REMOVED}. ${advice(name, harmless)}`,
     data: name === undefined ? undefined : { crs: name },
   });
 }
@@ -65,13 +87,13 @@ function checkDocument(document: DocumentInfo): Finding[] {
   return [crsFinding(document.members.crs, "/crs")];
 }
 
-/** Reports a `crs` member, which RFC 7946 removed: warns when it names a system other than WGS 84. */
+/** Reports a `crs` member, which RFC 7946 removed: warns when it names a system other than WGS 84, or the latitude-first URN of EPSG:4326. */
 export const deprecatedCrsMemberRule: Rule = {
   id: "deprecated-crs-member",
   severity: "warning",
   confidence: "high",
   summary:
-    "A crs member, removed by RFC 7946 (a warning when it names a system other than WGS 84)",
+    "A crs member, removed by RFC 7946 (a warning when it names a system other than WGS 84, or the latitude-first URN of EPSG:4326)",
   fixable: false,
   needsRegion: false,
   check: checkFeature,
