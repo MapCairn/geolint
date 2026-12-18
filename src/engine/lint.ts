@@ -150,13 +150,14 @@ function documentFindings(
   return rules.flatMap((rule) => rule.checkDocument?.(document, context) ?? []);
 }
 
-/** Builds the context, loading the country outlines only when a region was asked for. */
+/** Builds the context, loading the country outlines only when a region was asked for. It carries the ignored rule ids too. */
 export async function buildContext(options: LintOptions): Promise<RuleContext> {
   const regions = [
     ...new Set((options.regions ?? []).map((code) => code.toUpperCase())),
   ].sort();
+  const ignored = options.ignore ?? [];
   if (regions.length === 0) {
-    return { regions, countries: undefined };
+    return { regions, countries: undefined, ignored };
   }
   if (options.countries === undefined) {
     throw new LintUsageError(
@@ -170,7 +171,7 @@ export async function buildContext(options: LintOptions): Promise<RuleContext> {
       `No outline for region ${unknown.join(", ")}. Use an ISO 3166-1 alpha-2 code such as ZA or FR.`,
     );
   }
-  return { regions, countries };
+  return { regions, countries, ignored };
 }
 
 function withDocumentPaths(

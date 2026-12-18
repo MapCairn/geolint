@@ -593,6 +593,30 @@ describe("regionMismatchRule", () => {
     });
   });
 
+  describe("when coordinate-order is switched off", () => {
+    /** Rome written as latitude, longitude: the swapped place is in Ethiopia. */
+    const swappedRome = point(41.9, 12.5);
+
+    it("leaves a swapped feature to coordinate-order while that rule runs", () => {
+      expect(check(swappedRome, inRegions("IT"))).toEqual([]);
+    });
+
+    it("reports a swapped feature that lands in another country once coordinate-order is ignored", () => {
+      const findings = check(swappedRome, {
+        ...inRegions("IT"),
+        ignored: ["coordinate-order"],
+      });
+      expect(findings).toHaveLength(1);
+      expect(findings[0]?.ruleId).toBe("region-mismatch");
+    });
+
+    it("is not affected by other ignored rules", () => {
+      expect(
+        check(swappedRome, { ...inRegions("IT"), ignored: ["precision"] }),
+      ).toEqual([]);
+    });
+  });
+
   describe("what the rule cannot tell", () => {
     it.each([
       ["San Diego", "MX", -117.16, 32.72],
