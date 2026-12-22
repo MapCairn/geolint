@@ -23,8 +23,8 @@ describe("escapePointerToken", () => {
     expect(escapePointerToken("")).toBe("");
   });
 
-  it("agrees with the plain escaping for any text and any index", () => {
-    void fc.assert(
+  it("agrees with the plain escaping for any text and any index", async () => {
+    await fc.assert(
       fc.property(
         fc.oneof(fc.string(), fc.stringMatching(/^[a-z~/]{0,8}$/), fc.nat()),
         (token) => {

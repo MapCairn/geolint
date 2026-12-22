@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { loadCountries } from "../regions/index.js";
 import type { RuleContext } from "../types.js";
@@ -189,8 +189,8 @@ describe("projected-coords without a region", () => {
     expect(codes(check(point(53334.74, 3755481.06)))).toContain("EPSG:2048");
   });
 
-  it("never throws on any numbers", () => {
-    void fc.assert(
+  it("never throws on any numbers", async () => {
+    await fc.assert(
       fc.property(
         fc.double({ noNaN: true }),
         fc.double({ noNaN: true }),

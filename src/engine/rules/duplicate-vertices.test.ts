@@ -431,8 +431,8 @@ describe("duplicateVerticesRule", () => {
         .map((coordinates) => feature({ type: "Polygon", coordinates })),
     );
 
-    it("fixes everything fixable, idempotently, without mutating", () => {
-      void fc.assert(
+    it("fixes everything fixable, idempotently, without mutating", async () => {
+      await fc.assert(
         fc.property(anyFeature, (item) => {
           const frozen = deepFreeze(structuredClone(item));
           const before = check(frozen);
@@ -451,8 +451,8 @@ describe("duplicateVerticesRule", () => {
       );
     });
 
-    it("never leaves a line shorter than two positions or a ring than four", () => {
-      void fc.assert(
+    it("never leaves a line shorter than two positions or a ring than four", async () => {
+      await fc.assert(
         fc.property(anyFeature, (item) => {
           const geometry = (fix(item) as { geometry: { type: string } })
             .geometry;

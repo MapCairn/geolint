@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error The scripts are dependency-free JavaScript with JSDoc types.
 import { lex } from "../agents/guardAllowlist.mjs";
@@ -134,24 +134,39 @@ const commands = fc
 type Lex = (command: string) => { lexemes: unknown[] } | { reason: string };
 
 /** A command the lexer accepts that is not plain for a shell, if the run finds one. */
-function findLoophole(lexer: Lex, accepted: string[] = []): string | undefined {
-  const result = fc.check(
-    fc.property(commands, (command) => {
-      if ("reason" in lexer(command)) {
-        return true;
-      }
-      accepted.push(command);
-      return isPlainForShell(command);
-    }),
-    { seed: SEED, numRuns: RUNS, endOnFailure: true },
-  );
-  return result.failed ? result.counterexample?.[0] : undefined;
+async function findLoophole(
+  lexer: Lex,
+  accepted: string[] = [],
+): Promise<string | undefined> {
+  let loophole: string | undefined;
+  try {
+    await fc.assert(
+      fc.property(commands, (command) => {
+        if ("reason" in lexer(command)) {
+          return true;
+        }
+        accepted.push(command);
+        if (isPlainForShell(command)) {
+          return true;
+        }
+        loophole = command;
+        return false;
+      }),
+      { seed: SEED, numRuns: RUNS, endOnFailure: true },
+    );
+  } catch (error) {
+    // A run that failed for any other reason is not an answer.
+    if (loophole === undefined) {
+      throw error;
+    }
+  }
+  return loophole;
 }
 
 describe("the strict reading, on generated commands", () => {
-  it("accepts a command only when every metacharacter is inside plain quoted text", () => {
+  it("accepts a command only when every metacharacter is inside plain quoted text", async () => {
     const accepted: string[] = [];
-    expect(findLoophole(lex, accepted), `seed ${SEED}`).toBeUndefined();
+    expect(await findLoophole(lex, accepted), `seed ${SEED}`).toBeUndefined();
     // Not vacuous: many commands are accepted, and between them they quote every metacharacter.
     expect(accepted.length).toBeGreaterThan(RUNS / 10);
     const quoted = SHELL_SPECIAL.filter(
@@ -218,7 +233,7 @@ describe("the generated commands catch a loosened lexer", () => {
         source.replace(from, to).replace('"./guardPaths.mjs"', `"${paths}"`),
       );
       const mutant = await import(pathToFileURL(file).href);
-      expect(findLoophole(mutant.lex)).toBeDefined();
+      expect(await findLoophole(mutant.lex)).toBeDefined();
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }

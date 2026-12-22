@@ -492,8 +492,8 @@ describe("coordinateOrderRule", () => {
       },
     );
 
-    it("never flags a position where both orders are valid", () => {
-      void fc.assert(
+    it("never flags a position where both orders are valid", async () => {
+      await fc.assert(
         fc.property(
           fc.double({ min: -90, max: 90, noNaN: true }),
           fc.double({ min: -90, max: 90, noNaN: true }),
@@ -608,8 +608,8 @@ describe("coordinateOrderRule", () => {
       }
     });
 
-    it("never throws and never changes its input, whatever JSON it is given", () => {
-      void fc.assert(
+    it("never throws and never changes its input, whatever JSON it is given", async () => {
+      await fc.assert(
         fc.property(fc.jsonValue(), (value) => {
           const frozen = deepFreeze(structuredClone(value));
           expect(() => check(frozen, inRegions("ZA", "FR"))).not.toThrow();
@@ -618,8 +618,8 @@ describe("coordinateOrderRule", () => {
       );
     });
 
-    it("never throws for geometries of the right shape with any numbers", () => {
-      void fc.assert(
+    it("never throws for geometries of the right shape with any numbers", async () => {
+      await fc.assert(
         fc.property(
           fc.array(fc.tuple(fc.double(), fc.double()), { maxLength: 6 }),
           (positions) => {

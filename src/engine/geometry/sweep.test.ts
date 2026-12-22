@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
 import { cpuMilliseconds } from "../../testing/cpuTime.js";
 import type { Position } from "./predicates.js";
@@ -323,8 +323,8 @@ const looseSegments = fc.array(
 );
 
 describe("findSegmentIntersections against a brute-force oracle", () => {
-  it("finds the same pairs, kinds and points on small integer segments", () => {
-    fc.assert(
+  it("finds the same pairs, kinds and points on small integer segments", async () => {
+    await fc.assert(
       fc.property(integerSegments, (segments) => {
         const result = findSegmentIntersections(segments);
         expect(result.stopped).toBe(false);
@@ -338,8 +338,8 @@ describe("findSegmentIntersections against a brute-force oracle", () => {
     );
   });
 
-  it("finds the same pairs on awkward decimal coordinates, where crossings are not representable", () => {
-    fc.assert(
+  it("finds the same pairs on awkward decimal coordinates, where crossings are not representable", async () => {
+    await fc.assert(
       fc.property(awkwardSegments, (segments) => {
         const result = findSegmentIntersections(segments);
         expectSameContacts(
@@ -352,8 +352,8 @@ describe("findSegmentIntersections against a brute-force oracle", () => {
     );
   });
 
-  it("finds the same pairs on arbitrary doubles", () => {
-    fc.assert(
+  it("finds the same pairs on arbitrary doubles", async () => {
+    await fc.assert(
       fc.property(looseSegments, (segments) => {
         const result = findSegmentIntersections(segments);
         expectSameContacts(
@@ -366,8 +366,8 @@ describe("findSegmentIntersections against a brute-force oracle", () => {
     );
   });
 
-  it("reports each pair once, smaller index first", () => {
-    fc.assert(
+  it("reports each pair once, smaller index first", async () => {
+    await fc.assert(
       fc.property(integerSegments, (segments) => {
         const { intersections } = findSegmentIntersections(segments);
         const keys = intersections.map((found) =>
@@ -382,8 +382,8 @@ describe("findSegmentIntersections against a brute-force oracle", () => {
     );
   });
 
-  it("stops at the limit with pairs the oracle also finds, and says so", () => {
-    fc.assert(
+  it("stops at the limit with pairs the oracle also finds, and says so", async () => {
+    await fc.assert(
       fc.property(
         integerSegments,
         fc.integer({ min: 1, max: 6 }),
@@ -404,8 +404,8 @@ describe("findSegmentIntersections against a brute-force oracle", () => {
     );
   });
 
-  it("still orders every crossing when the caller ignores some pairs", () => {
-    fc.assert(
+  it("still orders every crossing when the caller ignores some pairs", async () => {
+    await fc.assert(
       fc.property(integerSegments, (segments) => {
         const expected = bruteForce(segments, integerOrient);
         const result = findSegmentIntersections(segments, {
@@ -426,8 +426,8 @@ describe("findSegmentIntersections against a brute-force oracle", () => {
     );
   });
 
-  it("reports only the crossings when asked, as the oracle's crossings", () => {
-    fc.assert(
+  it("reports only the crossings when asked, as the oracle's crossings", async () => {
+    await fc.assert(
       fc.property(hubSegments, (segments) => {
         const expected = new Map(
           [...bruteForce(segments, integerOrient)].filter(
@@ -442,8 +442,8 @@ describe("findSegmentIntersections against a brute-force oracle", () => {
     );
   });
 
-  it("reports only the crossings the caller does not ignore, and counts only those towards the limit", () => {
-    fc.assert(
+  it("reports only the crossings the caller does not ignore, and counts only those towards the limit", async () => {
+    await fc.assert(
       fc.property(
         hubSegments,
         fc.integer({ min: 1, max: 4 }),
@@ -479,8 +479,8 @@ describe("findSegmentIntersections against a brute-force oracle", () => {
     );
   });
 
-  it("is deterministic", () => {
-    fc.assert(
+  it("is deterministic", async () => {
+    await fc.assert(
       fc.property(integerSegments, (segments) => {
         expect(findSegmentIntersections(segments)).toEqual(
           findSegmentIntersections(segments),
@@ -845,12 +845,12 @@ describe("findRingIntersections", () => {
     ]);
   });
 
-  it("agrees with an oracle on random closed and open rings of integers", () => {
+  it("agrees with an oracle on random closed and open rings of integers", async () => {
     const position = fc.tuple(
       fc.integer({ min: -2, max: 2 }),
       fc.integer({ min: -2, max: 2 }),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.array(position, { minLength: 2, maxLength: 9 }),
         fc.boolean(),
@@ -867,7 +867,7 @@ describe("findRingIntersections", () => {
     );
   });
 
-  it("agrees with an oracle on rings whose edges gather at one point", () => {
+  it("agrees with an oracle on rings whose edges gather at one point", async () => {
     const hubRing = fc
       .array(
         fc.oneof(
@@ -877,7 +877,7 @@ describe("findRingIntersections", () => {
         { minLength: 3, maxLength: 12 },
       )
       .map((positions): Position[] => [...positions, positions[0] as Position]);
-    fc.assert(
+    await fc.assert(
       fc.property(hubRing, (ring) => {
         const crossings = new Map(
           [...ringOracle(ring)].filter(

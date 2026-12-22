@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Position } from "./predicates.js";
 import { orientation } from "./predicates.js";
@@ -261,8 +261,8 @@ describe("isProvablySimpleRing", () => {
     expect(isProvablySimpleRing(ring)).toBe(false);
   });
 
-  it("only accepts rings in which no two edges meet", () => {
-    fc.assert(
+  it("only accepts rings in which no two edges meet", async () => {
+    await fc.assert(
       fc.property(
         fc.array(point, { minLength: 3, maxLength: MAX_VERTICES }),
         (vertices) => {
@@ -276,13 +276,13 @@ describe("isProvablySimpleRing", () => {
     );
   });
 
-  it("never accepts a ring that meets itself, on a wider grid with points ordered by angle", () => {
+  it("never accepts a ring that meets itself, on a wider grid with points ordered by angle", async () => {
     let accepted = 0;
     const wide = fc.tuple(
       fc.integer({ min: -WIDE_LIMIT, max: WIDE_LIMIT }),
       fc.integer({ min: -WIDE_LIMIT, max: WIDE_LIMIT }),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.array(wide, { minLength: 3, maxLength: WIDE_VERTICES }),
         fc.boolean(),
@@ -351,8 +351,8 @@ describe("isProvablySimpleRing", () => {
     ).toBe(false);
   });
 
-  it("accepts a ring of vertices in angular order about a point, with any radii", () => {
-    fc.assert(
+  it("accepts a ring of vertices in angular order about a point, with any radii", async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.double({ min: 0.5, max: 2, noNaN: true }), {
           minLength: 3,

@@ -412,8 +412,8 @@ describe("windingOrderRule", () => {
       ),
     );
 
-    it("fixes what it reports as fixable, idempotently, without mutating", () => {
-      void fc.assert(
+    it("fixes what it reports as fixable, idempotently, without mutating", async () => {
+      await fc.assert(
         fc.property(anyFeature, (item) => {
           const frozen = deepFreeze(structuredClone(item));
           const before = windingOrderRule.check(frozen, CONTEXT);
@@ -429,7 +429,7 @@ describe("windingOrderRule", () => {
       );
     });
 
-    it("fixes every triangle, whichever way it runs", () => {
+    it("fixes every triangle, whichever way it runs", async () => {
       const triangle = fc
         .tuple(
           fc.tuple(coordinate, coordinate),
@@ -447,7 +447,7 @@ describe("windingOrderRule", () => {
             coordinates: [[a, b, c, a]],
           }),
         );
-      void fc.assert(
+      await fc.assert(
         fc.property(triangle, (item) => {
           const fixed = windingOrderRule.fix?.(item, CONTEXT);
           expect(
@@ -458,8 +458,8 @@ describe("windingOrderRule", () => {
       );
     });
 
-    it("returns the same object when it has no findings", () => {
-      void fc.assert(
+    it("returns the same object when it has no findings", async () => {
+      await fc.assert(
         fc.property(anyFeature, (item) => {
           if (windingOrderRule.check(item, CONTEXT).length === 0) {
             expect(windingOrderRule.fix?.(item, CONTEXT)).toBe(item);
