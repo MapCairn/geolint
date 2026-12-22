@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { DocumentInfo, RuleContext } from "../types.js";
 import { MAX_FINDINGS_PER_FEATURE } from "./findingCap.js";
@@ -279,8 +279,8 @@ describe("structure: what it reports", () => {
     );
   });
 
-  it("never throws, whatever it is given", () => {
-    fc.assert(
+  it("never throws, whatever it is given", async () => {
+    await fc.assert(
       fc.property(fc.jsonValue(), (value) => {
         expect(() => check(value)).not.toThrow();
       }),

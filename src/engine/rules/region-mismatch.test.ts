@@ -692,8 +692,8 @@ describe("regionMismatchRule", () => {
   });
 
   describe("on any input", () => {
-    it("never throws and never changes its input, whatever JSON it is given", () => {
-      void fc.assert(
+    it("never throws and never changes its input, whatever JSON it is given", async () => {
+      await fc.assert(
         fc.property(fc.jsonValue(), (value) => {
           const frozen = deepFreeze(structuredClone(value));
           expect(() => check(frozen, inRegions("ZA", "FR"))).not.toThrow();
@@ -702,8 +702,8 @@ describe("regionMismatchRule", () => {
       );
     });
 
-    it("never throws for geometries of the right shape with any numbers", () => {
-      void fc.assert(
+    it("never throws for geometries of the right shape with any numbers", async () => {
+      await fc.assert(
         fc.property(
           fc.array(fc.tuple(fc.double(), fc.double()), { maxLength: 6 }),
           (positions) => {
@@ -717,8 +717,8 @@ describe("regionMismatchRule", () => {
       );
     });
 
-    it("never reports a feature that has a position at the middle of its own region", () => {
-      void fc.assert(
+    it("never reports a feature that has a position at the middle of its own region", async () => {
+      await fc.assert(
         fc.property(
           fc.array(
             fc.tuple(

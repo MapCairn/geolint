@@ -373,8 +373,8 @@ describe("unclosedRingRule", () => {
         .map((coordinates) => feature({ type: "MultiPolygon", coordinates })),
     );
 
-    it("fixes to a feature with no fixable findings, idempotently, without mutating", () => {
-      void fc.assert(
+    it("fixes to a feature with no fixable findings, idempotently, without mutating", async () => {
+      await fc.assert(
         fc.property(anyFeature, (item) => {
           const frozen = deepFreeze(structuredClone(item));
           const fixed = unclosedRingRule.fix?.(frozen, CONTEXT);
@@ -387,7 +387,7 @@ describe("unclosedRingRule", () => {
       );
     });
 
-    it("keeps every ring of four or more positions at the winding it had", () => {
+    it("keeps every ring of four or more positions at the winding it had", async () => {
       const bigRing = fc
         .array(fc.tuple(coordinate, coordinate), {
           minLength: 4,
@@ -396,7 +396,7 @@ describe("unclosedRingRule", () => {
         .map((positions) =>
           feature({ type: "Polygon", coordinates: [positions] }),
         );
-      void fc.assert(
+      await fc.assert(
         fc.property(bigRing, (item) => {
           const fixed = unclosedRingRule.fix?.(item, CONTEXT);
           expect(paths(windingOrderRule.check(fixed, CONTEXT))).toEqual(
