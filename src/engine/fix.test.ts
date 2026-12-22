@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { FixError, type FixStats, fixFeature, MAX_FIX_PASSES } from "./fix.js";
 import { fixBytes } from "./fixBytes.js";

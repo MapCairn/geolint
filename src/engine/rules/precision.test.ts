@@ -386,8 +386,8 @@ describe("precisionRule", () => {
         .map((coordinates) => feature({ type: "Polygon", coordinates })),
     );
 
-    it("fixes to a feature with no findings, idempotently, without mutating", () => {
-      void fc.assert(
+    it("fixes to a feature with no findings, idempotently, without mutating", async () => {
+      await fc.assert(
         fc.property(anyFeature, (item) => {
           const frozen = deepFreeze(structuredClone(item));
           const fixed = fix(frozen);
@@ -398,7 +398,7 @@ describe("precisionRule", () => {
       );
     });
 
-    it("returns a feature with no finding unchanged", () => {
+    it("returns a feature with no finding unchanged", async () => {
       const tidy = fc.oneof(
         fc.constant(-0),
         fc
@@ -411,7 +411,7 @@ describe("precisionRule", () => {
           maxLength: 6,
         })
         .map((coordinates) => feature({ type: "MultiPoint", coordinates }));
-      void fc.assert(
+      await fc.assert(
         fc.property(tidyFeature, (item) => {
           expect(check(item)).toEqual([]);
           expect(fix(item)).toBe(item);
@@ -419,8 +419,8 @@ describe("precisionRule", () => {
       );
     });
 
-    it("moves a coordinate by no more than half a unit in the seventh place", () => {
-      void fc.assert(
+    it("moves a coordinate by no more than half a unit in the seventh place", async () => {
+      await fc.assert(
         fc.property(position, (coordinates) => {
           const fixed = coordinatesOf(fix(point(...coordinates))) as number[];
           fixed.forEach((value, axis) => {
@@ -433,8 +433,8 @@ describe("precisionRule", () => {
       );
     });
 
-    it("rounds any finite number, however large or small, to a finite one with at most seven places", () => {
-      void fc.assert(
+    it("rounds any finite number, however large or small, to a finite one with at most seven places", async () => {
+      await fc.assert(
         fc.property(
           fc.double({ noNaN: true, noDefaultInfinity: true }),
           (value) => {
@@ -461,8 +461,8 @@ describe("precisionRule", () => {
       }
     });
 
-    it("agrees with counting the text of the number, for any double", () => {
-      void fc.assert(
+    it("agrees with counting the text of the number, for any double", async () => {
+      await fc.assert(
         fc.property(
           fc.double({ noNaN: true, noDefaultInfinity: true }),
           (value) => {
@@ -473,8 +473,8 @@ describe("precisionRule", () => {
       );
     });
 
-    it("agrees on numbers written with a chosen count of decimals", () => {
-      void fc.assert(
+    it("agrees on numbers written with a chosen count of decimals", async () => {
+      await fc.assert(
         fc.property(
           fc.integer({ min: -(2 ** 52), max: 2 ** 52 }),
           fc.integer({ min: 0, max: 12 }),
@@ -487,8 +487,8 @@ describe("precisionRule", () => {
       );
     });
 
-    it("agrees on coordinate-sized numbers one step either side of a seven-place value", () => {
-      void fc.assert(
+    it("agrees on coordinate-sized numbers one step either side of a seven-place value", async () => {
+      await fc.assert(
         fc.property(
           fc.integer({ min: -(10 ** 9), max: 10 ** 9 }),
           fc.integer({ min: -3, max: 3 }),

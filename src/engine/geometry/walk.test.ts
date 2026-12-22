@@ -146,12 +146,12 @@ describe("matchingPositions", () => {
     expect(found).toEqual({ positions: [], first: undefined });
   });
 
-  it("agrees with testing every position and building every pointer", () => {
+  it("agrees with testing every position and building every pointer", async () => {
     const positionArb = fc.tuple(
       fc.integer({ min: -5, max: 5 }),
       fc.integer({ min: -5, max: 5 }),
     );
-    void fc.assert(
+    await fc.assert(
       fc.property(
         fc.array(fc.array(positionArb, { minLength: 4, maxLength: 8 }), {
           minLength: 1,

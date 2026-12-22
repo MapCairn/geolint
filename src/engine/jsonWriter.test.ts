@@ -40,8 +40,8 @@ describe("writeJson", () => {
     expect(written(value).text).toBe(reference(value));
   });
 
-  it("writes any JSON value exactly as JSON.stringify does", () => {
-    void fc.assert(
+  it("writes any JSON value exactly as JSON.stringify does", async () => {
+    await fc.assert(
       fc.property(fc.jsonValue(), (value) => {
         expect(written(value).text).toBe(reference(value));
       }),
