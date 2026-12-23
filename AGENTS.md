@@ -68,7 +68,7 @@ CI runs these workflows: `CI` (the `build` job runs lint, the names check on the
 - Write plain, specific prose. Avoid puffery, uppercase eyebrows and repetitive closing summaries. Use an em dash only where a person would naturally write one, such as a single aside or a sharp turn in a sentence. Do not use it as the default connector or more than once in a paragraph; a comma, colon, bracket or full stop usually reads better. Use sentence-case headings.
 - Keep the repository usable on Linux, Windows and macOS, by anyone. Scripts are Node (`.mjs`) run through `pnpm run`: no shell, PowerShell, batch or Python scripts, no absolute home, drive or temporary-folder paths, and no command that differs by system (`pnpm run portability:check` lists them). Skills and guides give the same steps for every system, and a test that needs something a system may not allow (a symbolic link, a file name with a newline) skips itself there.
 - Use Conventional Commits: `<type>[optional scope][!]: <description>`. Explain breaking changes in the body or a `BREAKING CHANGE:` footer.
-- Do not add assistant attribution to pull requests, issues or comments: no "Generated with" line and no attribution line naming an AI tool. A `Co-Authored-By` trailer naming an AI tool is allowed on a commit, and a squash merge may carry it.
+- Be honest that AI tools help write this project. `README.md` ("How AI is used") says so, a commit an AI tool helped write carries a `Co-Authored-By` trailer naming the tool, and a squash merge keeps it. Never hide or deny that involvement. Pull requests, issues and comments still carry no "Generated with" footer or attribution line: that is what "no assistant attribution" means in the skills and agents, and `.claude/settings.json` turns the footer off.
 
 ### Dependencies and lockfiles
 
@@ -145,7 +145,7 @@ If you are not a maintainer, ask by commenting on the issue, and wait for the an
 - Settle an "Ask the maintainer first" item yourself: only the maintainer does.
 - Weaken an assertion, or exclude code from coverage, to make a check pass.
 - Import MapCairn code, or add a dependency that is not permissive.
-- Add assistant attribution to a pull request, issue or comment, or name the maintainer personally, a commercial product used as a comparison or any name on the maintainer's private list, in any file, commit message or post. The repository holds only one-way hashes of that list (`scripts/names-check.mjs`). `pnpm run lint`, the `commit-msg` hook and the CI pull request check refuse a listed name and print where it is, never the name. If one is refused, reword or move the text at the place it points to; do not try to work out the name, and say on the issue if you think it is a false positive. To add a name, ask the maintainer.
+- Add a "Generated with" footer or attribution line to a pull request, issue or comment, or name the maintainer personally, a commercial product used as a comparison or any name on the maintainer's private list, in any file, commit message or post. The repository holds only one-way hashes of that list (`scripts/names-check.mjs`). `pnpm run lint`, the `commit-msg` hook and the CI pull request check refuse a listed name and print where it is, never the name. If one is refused, reword or move the text at the place it points to; do not try to work out the name, and say on the issue if you think it is a false positive. To add a name, ask the maintainer.
 
 ## Documentation
 
