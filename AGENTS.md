@@ -4,7 +4,7 @@ Working rules for anyone, human or AI, who changes the code in this repository. 
 
 ## About
 
-geolint (`@mapcairn/geolint`) is a GeoJSON linter: a `geolint` command and a library. It finds the mistakes people make that schema validation does not (swapped coordinates, projected numbers, wrong winding, crossing rings, unsplit antimeridian crossings, features in the wrong country) and repairs the ones with one right answer. The manifest is no longer `private`; releases follow `docs/guides/releasing.md`.
+geolint (`@mapcairn/geolint`) is a GeoJSON linter: a `geolint` command and a library. It finds the mistakes people make that schema validation does not (swapped coordinates, projected numbers, wrong winding, crossing rings, unsplit antimeridian crossings, features in the wrong country) and repairs the ones with one right answer. The package is published to npm; releases follow `docs/guides/releasing.md`.
 
 - `src/engine`: the pure lint engine (types, the reader, the rules, geometry, fixes, report formats, the country outlines). It imports no Node built-in and uses no Node global, so it runs in a browser or a Worker.
 - `src/node`: the Node helpers (files, globs, standard input, worker threads).
