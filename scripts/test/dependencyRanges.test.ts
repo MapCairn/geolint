@@ -46,31 +46,17 @@ describe("third-party dependency ranges", () => {
 });
 
 describe("the package age rule", () => {
-  it("is off in pnpm-workspace.yaml", () => {
+  it("makes an install wait one day for a new release, except the project's own packages", () => {
     const settings = read("pnpm-workspace.yaml");
-    expect(settings).toMatch(/^minimumReleaseAge: 0$/m);
-    expect(settings).not.toMatch(/minimumReleaseAgeStrict/);
-  });
-
-  it("sets no Dependabot cooldown", () => {
-    expect(read(".github/dependabot.yml")).not.toMatch(/cooldown/);
-  });
-
-  it("is not stated in AGENTS.md, the skills or the pack-and-install check", () => {
-    expect(read("AGENTS.md")).not.toMatch(
-      /minimumReleaseAge|published less than/,
-    );
-    expect(read(".claude/skills/review-security/SKILL.md")).not.toMatch(
-      /days old/,
-    );
-    expect(read("scripts/smoke.mjs")).not.toMatch(
-      /MIN_RELEASE_AGE|min-release-age/,
+    expect(settings).toMatch(/^minimumReleaseAge: 1440$/m);
+    expect(settings).toMatch(
+      /^minimumReleaseAgeExclude:\n {2}- "@mapcairn\/\*"$/m,
     );
   });
 
-  it("is not described as a number of days in a guide", () => {
-    expect(read("docs/guides/personal-preferences.md")).not.toMatch(
-      /\b\d+-day rule for packages/,
+  it("makes Dependabot wait the same day, so its updates install", () => {
+    expect(read(".github/dependabot.yml")).toMatch(
+      /cooldown:\n {6}default-days: 1\n {6}exclude:\n {8}- "@mapcairn\/\*"$/m,
     );
   });
 
