@@ -2,6 +2,30 @@
 
 Each release adds a section headed `## <version>` above the previous one, written in the Release pull request (`docs/guides/releasing.md`). The release workflow publishes that section as the release notes, so a version without one cannot be released.
 
+## 3.0.0
+
+A small major release. geolint now spells everything in American English, as MapCairn does, and two exported names change with it. Nothing the command reads or writes changes shape: the options, configuration keys, rule ids, exit codes, JSON and SARIF fields are the same as in 2.0.1. If you use only the command, you can upgrade without changing anything.
+
+### Breaking changes
+
+- `summarise` is now `summarize`, and the type `CountryArtefact` is now `CountryArtifact`. The old names are gone, with no aliases ([#227](https://github.com/MapCairn/geolint/pull/227)).
+
+  Before:
+
+  ```ts
+  import { type CountryArtefact, summarise } from "@mapcairn/geolint";
+  ```
+
+  After:
+
+  ```ts
+  import { type CountryArtifact, summarize } from "@mapcairn/geolint";
+  ```
+
+### Changed
+
+- The wording of messages, help and documents is American English (`color`, `meters`, `center`). A script that compares the text of a message should read the `ruleId` instead, which never changes ([#227](https://github.com/MapCairn/geolint/pull/227)).
+
 ## 2.0.1
 
 A patch release. `region-mismatch` and `coordinate-order` no longer report places the coarse country outlines leave just outside their country, such as Nsanje in Malawi and Rothera Station in Antarctica, and the library keeps the 1.x `fix: false` as a lint-only task.
