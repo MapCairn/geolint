@@ -1,4 +1,7 @@
 {
+  "attribution": {
+    "pr": ""
+  },
   "hooks": {
     "PreToolUse": [
       {
