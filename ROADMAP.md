@@ -1,6 +1,6 @@
 # Roadmap
 
-_Last reviewed: 2026-12-08. Reviewed every year, and sooner when a decision below changes._
+_Last reviewed: 2026-12-23. Reviewed every year, and sooner when a decision below changes._
 
 This is what geolint intends to do, and what it will not do. Everything here is a plan, not a promise and not a delivery date. The project has one volunteer maintainer (see [`.github/GOVERNANCE.md`](.github/GOVERNANCE.md)), so the order can change. The [open issues](https://github.com/MapCairn/geolint/issues) are the detailed plan and hold the current state of each item, and [`docs/plans/`](docs/plans/README.md) holds the written plans for large changes.
 
@@ -12,11 +12,9 @@ geolint should be the linter people run on GeoJSON before it reaches a map: it c
 
 The order the work is done in, as GitHub milestones. A milestone is an outcome a release note could carry; the issues in it are the detail and are not listed here. A milestone leaves this list in the pull request that closes its last issue, and the order is the maintainer's call.
 
-The first release is done: `@mapcairn/geolint` 1.0.0 is on npm. In order:
+`@mapcairn/geolint` is on npm. What comes next:
 
-1. [Works on real-world data](https://github.com/MapCairn/geolint/milestone/5): geolint reads newline-delimited GeoJSON and publishes how often its heuristics are wrong on public data, so a reader can judge whether to trust it.
-2. [Easier to adopt](https://github.com/MapCairn/geolint/milestone/4): the comparison with other tools and the documentation a reader needs to run it in a pipeline.
-3. [Name more projected systems](https://github.com/MapCairn/geolint/milestone/3): `projected-coords` names the national grids people meet in GeoJSON exports. Each grid is a small, separate change, so contributors can take them in parallel while the first two milestones are worked on.
+1. [Name more projected systems](https://github.com/MapCairn/geolint/milestone/3): `projected-coords` names the national grids people meet in GeoJSON exports. Each grid is a small, separate change, so contributors can take them in parallel.
 
 Quality and process work sits in the [Maintenance](https://github.com/MapCairn/geolint/milestone/2) milestone. It is not ranked: it is done alongside the list above.
 
