@@ -11,7 +11,7 @@
  * to the real border and coast, has a narrow one, and also has the small
  * countries the 1:110m set leaves out (Monaco, the Vatican, Singapore and
  * others). A position is in a country when it is in either. The 1:50m rings are
- * simplified. Rings are quantised to 1e-4 degrees and delta encoded, which keeps
+ * simplified. Rings are quantized to 1e-4 degrees and delta encoded, which keeps
  * the artifact small.
  *
  * The committed artifact is formatted by Biome, so after writing the raw output
