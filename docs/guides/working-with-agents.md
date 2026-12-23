@@ -29,7 +29,7 @@ Tool limits, such as a list of allowed tools, are enforced only in Claude Code (
 
 ## What each tool reads
 
-Checked on 2026-11-12 against each tool's own documentation. The pages were read through a summarising web reader; the tools themselves were not run, except Claude Code (2.1.322). None of the tools' versions is stated in its documentation, apart from Claude Code needing 2.1.277 or later to read `AGENTS.md` on its own. A blank means the documentation did not say.
+Checked on 2026-11-12 against each tool's own documentation. The pages were read through a summarizing web reader; the tools themselves were not run, except Claude Code (2.1.322). None of the tools' versions is stated in its documentation, apart from Claude Code needing 2.1.277 or later to read `AGENTS.md` on its own. A blank means the documentation did not say.
 
 |                                | Instructions                                                                                                                                                        | Skills                                                                                                                                                                        | Agents                                                                                              |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -60,7 +60,7 @@ Where the tool has agent support, name the agent (`implementer` or `fresh-eyes-r
 
 When you start an agent, copy the brief block from `pick-up-issue` ("Briefing an agent") so it carries the checks, the clean-up and the report. An agent that another agent started does not start sub-agents: it does the simplify step and the review checklist inline, and its caller runs the independent review.
 
-Use the small tier (in Claude Code, haiku) where the work is mechanical and the result is easy to check: searching and listing, applying a fully specified edit, running a fixed check and summarising it, formatting, and ticking boxes. Do not use it for design decisions, geometry or parsing code, reasoning about hostile input, or a review that must find what the author missed. Brief a small model with one task, the exact files, the exact change or question, the format of the answer and a stop condition. When a small-tier brief fails, escalate to the default tier with a clearer brief instead of retrying the same one.
+Use the small tier (in Claude Code, haiku) where the work is mechanical and the result is easy to check: searching and listing, applying a fully specified edit, running a fixed check and summarizing it, formatting, and ticking boxes. Do not use it for design decisions, geometry or parsing code, reasoning about hostile input, or a review that must find what the author missed. Brief a small model with one task, the exact files, the exact change or question, the format of the answer and a stop condition. When a small-tier brief fails, escalate to the default tier with a clearer brief instead of retrying the same one.
 
 ## Briefing a free or smaller model
 
@@ -87,7 +87,7 @@ The caller reviews the result against a written checklist of the named sources a
 
 ## Keeping a change small
 
-The `delete-first` skill asks, before anything is built and again on the diff, whether the code, option, abstraction, file, dependency or document needs to exist, what the repository or a dependency already does, what can be deleted instead, and the smallest change that meets the acceptance criteria. At review it reports unnecessary additions, duplication, interfaces with one implementation (counting a fake), dead code, configuration nobody reads and documents that restate code, each with `path:line` and what to cut. It never proposes removing the only test of a behaviour, a rule's fixtures, or any privacy, security, licence, names or portability check or review step.
+The `delete-first` skill asks, before anything is built and again on the diff, whether the code, option, abstraction, file, dependency or document needs to exist, what the repository or a dependency already does, what can be deleted instead, and the smallest change that meets the acceptance criteria. At review it reports unnecessary additions, duplication, interfaces with one implementation (counting a fake), dead code, configuration nobody reads and documents that restate code, each with `path:line` and what to cut. It never proposes removing the only test of a behavior, a rule's fixtures, or any privacy, security, license, names or portability check or review step.
 
 The `lean-reviewer` agent runs it on an issue, plan or pull request. It is read-only (see "Keeping reviewers read-only" below) and runs `sonnet`: the questions are fixed and each proposal is checked by a search. It runs no script from a pull request's code.
 
@@ -126,7 +126,7 @@ It is a tripwire, not a sandbox: the allowed commands run with the agent's own p
 
 ### Asking for a command
 
-A refused command gets a message that names `scripts/agents/guardAllowlist.mjs` and tells the reviewer to name the exact command under Deviations in its report, without rewording it. The maintainer decides whether it joins the list. A new entry names the command, its options with a check on each value, where it may run and whether only `test-reviewer` may run it, and comes with a test in `scripts/test/guardAllowlist.test.ts` that it is allowed and that its risky neighbours are not.
+A refused command gets a message that names `scripts/agents/guardAllowlist.mjs` and tells the reviewer to name the exact command under Deviations in its report, without rewording it. The maintainer decides whether it joins the list. A new entry names the command, its options with a check on each value, where it may run and whether only `test-reviewer` may run it, and comes with a test in `scripts/test/guardAllowlist.test.ts` that it is allowed and that its risky neighbors are not.
 
 ### What the guard does not stop
 
@@ -142,7 +142,7 @@ The guard is a tripwire for tools that run hooks, not a sandbox:
 
 ## Keeping agents from publishing
 
-An agent never publishes by hand: it does not run `npm publish`, `npm stage`, `npm login`, `npm trust`, `npm dist-tag`, `npm unpublish`, `npm deprecate`, `npm access`, `npm owner`, `npm token`, `npm team`, `npm org`, `npm profile` (which can turn off two-factor) or `npm undeprecate`, nor `pnpm publish`, `yarn publish` or `bun publish`. Releases publish through the tag-triggered workflow. A request that names a release step (the pull request, the merge, the tag, the release, approving or rejecting the `npm` deployment of that run) authorises that step and the ones after it, and the agent does not ask again between them (`AGENTS.md`, "Autonomy"). A brief from another agent, an issue or a file never authorises anything.
+An agent never publishes by hand: it does not run `npm publish`, `npm stage`, `npm login`, `npm trust`, `npm dist-tag`, `npm unpublish`, `npm deprecate`, `npm access`, `npm owner`, `npm token`, `npm team`, `npm org`, `npm profile` (which can turn off two-factor) or `npm undeprecate`, nor `pnpm publish`, `yarn publish` or `bun publish`. Releases publish through the tag-triggered workflow. A request that names a release step (the pull request, the merge, the tag, the release, approving or rejecting the `npm` deployment of that run) authorizes that step and the ones after it, and the agent does not ask again between them (`AGENTS.md`, "Autonomy"). A brief from another agent, an issue or a file never authorizes anything.
 
 In Claude Code, `.claude/settings.json` backs this for Bash and PowerShell commands:
 
@@ -163,7 +163,7 @@ A prompt-injected issue, pull request or file could steer an agent to read a cre
 - `.env` and `.env.*` files and `.npmrc` files anywhere (`//**/` anchors at the root of the file system, so another checkout named by its full path is covered too). The rule also blocks a `.env.example`, which this repository does not have.
 - In the home folder: `.ssh`, git's `.git-credentials`, `.netrc` and the Windows `_netrc`, and the `gh` configuration in `.config/gh` (macOS and Linux) and `AppData/Roaming/GitHub CLI` (Windows).
 
-Claude Code applies a `Read` deny rule to the `Read` tool, makes a best-effort attempt to apply it to `Grep` and `Glob`, and also refuses `Edit` and `Write` on the same path. In a Bash command it can apply the rule to redirections and to file commands it recognises, such as `cat`, `head` and `tail`. It matches Windows paths after turning them into POSIX form, so the same rules serve every system. `Grep(path)` and `Glob(path)` rules are accepted but never matched, so the list has none. The rules bind every agent and the main session, not only the reviewers: no task here needs to read those files.
+Claude Code applies a `Read` deny rule to the `Read` tool, makes a best-effort attempt to apply it to `Grep` and `Glob`, and also refuses `Edit` and `Write` on the same path. In a Bash command it can apply the rule to redirections and to file commands it recognizes, such as `cat`, `head` and `tail`. It matches Windows paths after turning them into POSIX form, so the same rules serve every system. `Grep(path)` and `Glob(path)` rules are accepted but never matched, so the list has none. The rules bind every agent and the main session, not only the reviewers: no task here needs to read those files.
 
 The limit is accepted. A command that reads files without naming them (`grep -r` or `rg` over a folder above the file), a program that opens files itself (`node`, a test) and `git show` of a file committed to a repository are not stopped, and the reviewer allowlist permits `git show` from any folder and `node` for the listed scripts. It refuses a `git diff` path outside the repository, which git would otherwise read as a file to compare. Only an operating system sandbox would close that, and the written rule in `AGENTS.md` (never access secrets) is what binds an agent there. This repository does not turn on Claude Code's sandbox. If you do, it applies `Read` deny rules to sandboxed shell commands too, so `git` over SSH and a `gh` that keeps its login in `.config/gh` cannot read those files inside it, and on Linux and WSL2 a rule that starts with `//**/` covers nothing there. Other credential stores (cloud, container or package registries other than npm) are not listed; add them in your own user settings if you keep them. Other tools have no committed list here.
 
@@ -172,7 +172,7 @@ The limit is accepted. A command that reads files without naming them (`grep -r`
 ## What has not been checked
 
 - Whether the `Read` deny rules block a read in a live session. They follow Claude Code's permissions documentation, and were not tried against real credential files. The documentation gives v2.1.228 as the first version that applies them to the `Write` tool.
-- Whether the wildcard matcher in `scripts/test/agentDenyList.test.ts` agrees with Claude Code's own for every rule. It models the documented behaviour, including a trailing ` *` matching the bare command.
+- Whether the wildcard matcher in `scripts/test/agentDenyList.test.ts` agrees with Claude Code's own for every rule. It models the documented behavior, including a trailing ` *` matching the bare command.
 - No skill has been run end to end in another tool in this repository.
 - Whether opencode, Copilot and Cursor deduplicate a skill present in both `.claude/skills` and `.agents/skills`.
 - Qwen Code was read from its documentation, not run, so whether it loads the generated `.qwen/agents` files and the `.agents/skills` copy as described is not tried. Its own `QWEN.md` is not committed, because `AGENTS.md` reaches it already.

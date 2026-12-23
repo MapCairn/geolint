@@ -37,10 +37,10 @@ Helpful reports include:
 
 This is a volunteer-maintained project with one maintainer, so these are targets, not guarantees.
 
-1. **Acknowledgement.** The maintainer acknowledges a report within 7 days, from the private advisory or the email address above.
+1. **Acknowledgment.** The maintainer acknowledges a report within 7 days, from the private advisory or the email address above.
 2. **Triage.** The maintainer reproduces the report and decides whether it is a vulnerability in this project, in a dependency or in a third party, and what it is worth: low, medium, high or critical, using the CVSS base score as a guide. You are told the outcome and the reason, including when it is not accepted. Questions go through the same private channel.
 3. **Private fix.** A confirmed issue is fixed in the temporary private fork that GitHub provides for the advisory, with a test that fails before the fix and passes after it. It is not discussed in public issues or pull requests until a fix is ready.
-4. **Target time.** For a confirmed issue of medium severity or higher, the aim is a fix or a mitigation merged to `main` within 60 days of the acknowledgement. A low-severity issue is fixed in the normal course of work. If a target cannot be met, the reporter is told why.
+4. **Target time.** For a confirmed issue of medium severity or higher, the aim is a fix or a mitigation merged to `main` within 60 days of the acknowledgment. A low-severity issue is fixed in the normal course of work. If a target cannot be met, the reporter is told why.
 5. **Advisory and credit.** Once the fix is merged, the maintainer publishes a GitHub security advisory that describes the issue, the affected code and the fix, and requests a CVE where one applies. The reporter is credited in the advisory unless they ask otherwise.
 6. **Disclosure.** Please do not disclose publicly until the fix is merged. If the fix is taking longer than the target, the maintainer says so and why, and agrees a disclosure date with the reporter.
 

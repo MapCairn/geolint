@@ -220,7 +220,7 @@ describe("antimeridian: longitudes past 180", () => {
 });
 
 describe("antimeridian: projected-looking lines", () => {
-  it("leaves a line in metres to projected-coords, near y = 0 or not", () => {
+  it("leaves a line in meters to projected-coords, near y = 0 or not", () => {
     for (const coordinates of [
       [
         [500000, 0],

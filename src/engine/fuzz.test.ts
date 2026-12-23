@@ -1098,7 +1098,7 @@ describe("rules against an independent oracle", () => {
     );
   });
 
-  it("duplicate-vertices reports a line exactly when two neighbours are equal", async () => {
+  it("duplicate-vertices reports a line exactly when two neighbors are equal", async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.array(smallPoint, { minLength: 2, maxLength: 8 }),

@@ -28,7 +28,7 @@ Skip a line that does not apply without comment. Each line names the place to lo
 - Time and memory are bounded and linear in the input: no regular expression with nested or overlapping quantifiers on untrusted text, no recursion on untrusted depth (`src/engine/deepNesting.test.ts` shows the depth case), no unbounded loop or allocation. A rule that is slower than linear says so in the README's "Failure modes and limitations".
 - A hostile document cannot make the command crash in a way the exit codes do not describe, throw an unhandled error, or print outside the report formats.
 - A new reader or format handles malformed, truncated and oversized input and refuses it the same way as the others, and resolves no external entity and fetches nothing.
-- A parser that guards a decision (a path check, a licence or version test) is a gate: ask for a property or fuzz test and a mutation check showing the test fails when the rule is broken, not only examples that pass.
+- A parser that guards a decision (a path check, a license or version test) is a gate: ask for a property or fuzz test and a mutation check showing the test fails when the rule is broken, not only examples that pass.
 - Do not accept a hand-rolled parser of shell, YAML, JSON, a URL or a glob to find or strip parts, split commands or read config. Such code reads valid input wrongly and fails open. Require a real parser (`URL`, `JSON.parse`, the repository's own reader), or a check that fails closed: anything it cannot read is refused.
 
 **Files and the command (`src/node`, `src/cli`)**
@@ -38,9 +38,9 @@ Skip a line that does not apply without comment. Each line names the place to lo
 - Worker threads receive data and return results only; no input text is evaluated, and a worker that fails is reported and not silently dropped.
 - The command makes no network request and sends no repository or input data anywhere.
 
-**Dependencies and licences**
+**Dependencies and licenses**
 
-- A new or upgraded package comes from a caret range, with the lockfile changed by a real install (`AGENTS.md`, "Dependencies and lockfiles"). A new runtime dependency is the maintainer's call and passes `pnpm run licence:deps`.
+- A new or upgraded package comes from a caret range, with the lockfile changed by a real install (`AGENTS.md`, "Dependencies and lockfiles"). A new runtime dependency is the maintainer's call and passes `pnpm run license:deps`.
 - Check the package's install scripts, new transitive packages, maintainer change and a name close to a known one. A dependency that fetches code or phones home at runtime is a finding.
 
 **GitHub Actions and release**
@@ -50,7 +50,7 @@ For anything under `.github/workflows`, `scripts/release` or `scripts/agents`, r
 - `pull_request_target`, `workflow_run` and `issue_comment` triggers that check out or run code from a pull request. Untrusted `github.event.*` values (title, body, head ref, branch name, label) interpolated into `run:` instead of passed through `env:` and quoted.
 - `permissions:` at the least needed per job, with `contents: read` as the default, and any write permission only on the job that needs it. A token left in a checkout (`persist-credentials: false`), and a secret echoed, passed to a step that runs pull request code, or reachable from a fork.
 - Every third-party action pinned to a full commit hash with its version in a comment; no unpinned `uses:`, no `@main`, no `curl | sh`, no package installed without a lockfile. Scanner versions stay pinned and equal (`scripts/test/scannerPinsWorkflows.test.ts`).
-- A publish job: runs only on a protected branch or tag, behind an environment with required reviewers, uses OIDC trusted publishing and not a long-lived token, runs after the same build and tests as the pull request, and publishes the artefact that was checked. Text a release publishes (notes, changelog, the README shipped to npm) is plain prose: no raw HTML, tracking image or link to a place the change does not name.
+- A publish job: runs only on a protected branch or tag, behind an environment with required reviewers, uses OIDC trusted publishing and not a long-lived token, runs after the same build and tests as the pull request, and publishes the artifact that was checked. Text a release publishes (notes, changelog, the README shipped to npm) is plain prose: no raw HTML, tracking image or link to a place the change does not name.
 - Workflow, shell and YAML text is read by a real parser or by `pnpm run` scripts in the repository, never by a regular expression written for the review.
 - Read the zizmor result for the pull request (`gh pr checks`) and report a finding once.
 

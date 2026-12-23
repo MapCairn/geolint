@@ -14,7 +14,7 @@ geolint is a small, volunteer-maintained project with one maintainer. This docum
 - handles private vulnerability reports and publishes advisories, following [`SECURITY.md`](SECURITY.md);
 - holds the repository, and decides when and how the package is published;
 - enforces the [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md);
-- answers for the licence position: the repository is Apache-2.0, its dependencies are permissive only, and a contribution is licensed under it as section 5 of the licence says.
+- answers for the license position: the repository is Apache-2.0, its dependencies are permissive only, and a contribution is licensed under it as section 5 of the license says.
 
 **Contributor.** Anyone who opens an issue, comments, or sends a pull request. A contributor keeps the copyright in what they contribute, which is licensed under Apache-2.0. Contributors have no commit access. They propose, and the maintainer decides.
 
@@ -28,9 +28,9 @@ The maintainer decides. The record of a decision is public and lives in three pl
 - **Plans** are the proposal mechanism for large changes that decide a public API or the rule model. Smaller work needs only an issue with its design notes and task list. Anyone can propose a plan by opening a pull request that adds one, or an issue that asks for one. A plan in [`docs/plans/`](../docs/plans/README.md) states the goal, the ground rules, the design, the tests and the order of work, and has a tracking issue. Its status is "proposed", "in progress" or "done". A plan marked "proposed" is a proposal, not a commitment.
 - **Pull requests** change the repository. [`.github/CODEOWNERS`](CODEOWNERS) asks the `maintainers` team to review any change to [`ROADMAP.md`](../ROADMAP.md) and the files that steer agents, CI and what runs on a developer's machine; it requests a review and the ruleset does not require the code owner's approval. Every change reaches `main` through a pull request, and the repository ruleset requires the named checks to pass before it merges. What is checked is in the "Review and acceptance" section of [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-Some things are not open to a vote or a pull request: the licence, the rule that dependencies are permissive only, the independence from MapCairn's AGPL code, and the non-goals in [`ROADMAP.md`](../ROADMAP.md). The maintainer can change them, in the open, with a plan and a tracking issue, but a pull request that quietly changes one will be declined.
+Some things are not open to a vote or a pull request: the license, the rule that dependencies are permissive only, the independence from MapCairn's AGPL code, and the non-goals in [`ROADMAP.md`](../ROADMAP.md). The maintainer can change them, in the open, with a plan and a tracking issue, but a pull request that quietly changes one will be declined.
 
-A disagreement with a decision is raised on the issue or pull request in question. The maintainer gives a reason when declining. There is no separate appeals body. An unresolved disagreement can be taken up by forking the project, which the licence allows.
+A disagreement with a decision is raised on the issue or pull request in question. The maintainer gives a reason when declining. There is no separate appeals body. An unresolved disagreement can be taken up by forking the project, which the license allows.
 
 ## Becoming a maintainer
 
@@ -47,7 +47,7 @@ Publishing rights on npm, once publishing starts, are a separate step and are no
 
 If the only maintainer were unavailable, the project could not continue with minimal interruption: there is no named, trusted second person with administrator access. No such person is recorded here, and none will be invented to fill the gap.
 
-What reduces the risk today: the code, the plans and the decisions are public, the licence lets anyone fork and publish it, and the package has no server or data to migrate. Credentials are never recorded in the repository.
+What reduces the risk today: the code, the plans and the decisions are public, the license lets anyone fork and publish it, and the package has no server or data to migrate. Credentials are never recorded in the repository.
 
 ## Changing this document
 

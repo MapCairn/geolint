@@ -26,26 +26,26 @@ Measured on 2026-12-18 with geolint 2.0.0 on the `main` branch after it, with th
 
 ## Sources
 
-| Source                                                                                                | Licence                                | Features | Linted with a region |
-| ----------------------------------------------------------------------------------------------------- | -------------------------------------- | -------- | -------------------- |
-| [Natural Earth](https://www.naturalearthdata.com/) 5.1.2, admin 0 countries, 1:110m                   | Public domain                          | 177      | no                   |
-| Natural Earth 5.1.2, admin 0 countries, 1:50m                                                         | Public domain                          | 242      | no                   |
-| Natural Earth 5.1.2, admin 1 states and provinces, 1:50m                                              | Public domain                          | 294      | yes, 9 countries     |
-| Natural Earth 5.1.2, populated places (simple), 1:10m                                                 | Public domain                          | 7,342    | no                   |
-| The same populated places, grouped by country                                                         | Public domain                          | 7,315    | yes, 218 countries   |
-| Natural Earth 5.1.2, airports, 1:10m                                                                  | Public domain                          | 893      | no                   |
-| [USGS earthquake catalogue](https://earthquake.usgs.gov/fdsnws/event/1/), magnitude 5 and above, 2025 | Public domain (U.S. Geological Survey) | 2,129    | no                   |
+| Source                                                                                              | License                                | Features | Linted with a region |
+| --------------------------------------------------------------------------------------------------- | -------------------------------------- | -------- | -------------------- |
+| [Natural Earth](https://www.naturalearthdata.com/) 5.1.2, admin 0 countries, 1:110m                 | Public domain                          | 177      | no                   |
+| Natural Earth 5.1.2, admin 0 countries, 1:50m                                                       | Public domain                          | 242      | no                   |
+| Natural Earth 5.1.2, admin 1 states and provinces, 1:50m                                            | Public domain                          | 294      | yes, 9 countries     |
+| Natural Earth 5.1.2, populated places (simple), 1:10m                                               | Public domain                          | 7,342    | no                   |
+| The same populated places, grouped by country                                                       | Public domain                          | 7,315    | yes, 218 countries   |
+| Natural Earth 5.1.2, airports, 1:10m                                                                | Public domain                          | 893      | no                   |
+| [USGS earthquake catalog](https://earthquake.usgs.gov/fdsnws/event/1/), magnitude 5 and above, 2025 | Public domain (U.S. Geological Survey) | 2,129    | no                   |
 
-Natural Earth is fetched from the `v5.1.2` tag of its GeoJSON repository, and the earthquakes from a fixed query of the USGS catalogue, so a rerun reads the same data unless the catalogue revises an event. The exact addresses are in `scripts/falseAlarms.mjs`. Nothing is written to disk and no data is committed or packaged.
+Natural Earth is fetched from the `v5.1.2` tag of its GeoJSON repository, and the earthquakes from a fixed query of the USGS catalog, so a rerun reads the same data unless the catalog revises an event. The exact addresses are in `scripts/falseAlarms.mjs`. Nothing is written to disk and no data is committed or packaged.
 
 With a region, each group of features is linted with its ISO 3166-1 alpha-2 code (the `iso_a2` property) as `--region`. Of the populated places, 27 were left out: 12 have no code (`-99`), and 15 are in places geolint has no outline for (French Guiana, Guadeloupe, Martinique, Réunion, Mayotte, Gibraltar, Svalbard).
 
 ## What the figures do not say
 
-- **The sample is small and mostly one publisher.** Six of the seven sources are Natural Earth, and geolint's own country outlines are Natural Earth 1:110m and 1:50m. Linting Natural Earth places against Natural Earth outlines is a favourable case for `region-mismatch` and `coordinate-order`; data drawn from other sources, or more detailed data near borders and coasts, is likely to raise more.
+- **The sample is small and mostly one publisher.** Six of the seven sources are Natural Earth, and geolint's own country outlines are Natural Earth 1:110m and 1:50m. Linting Natural Earth places against Natural Earth outlines is a favorable case for `region-mismatch` and `coordinate-order`; data drawn from other sources, or more detailed data near borders and coasts, is likely to raise more.
 - **Two sources are linted with a region:** points (the populated places) and polygons (the provinces of nine countries). No line data is included in any source.
 - **Zero findings is not a false-alarm rate of zero.** It is zero findings on this data. A rule that stayed quiet here may still be wrong on other data, as the README's "Failure modes and limitations" describes.
-- **The judgements are one person's reading** of each finding against the data and public facts about the place, recorded with a reason so they can be checked.
+- **The judgments are one person's reading** of each finding against the data and public facts about the place, recorded with a reason so they can be checked.
 
 ## Running it again
 
@@ -54,6 +54,6 @@ pnpm install --frozen-lockfile
 pnpm run measure:false-alarms
 ```
 
-It builds geolint, fetches the sources (it needs the network), lints them and prints the tables above, with the findings that have no judgement yet, up to 20 evenly spaced findings for each rule. It is not part of `pnpm run check`.
+It builds geolint, fetches the sources (it needs the network), lints them and prints the tables above, with the findings that have no judgment yet, up to 20 evenly spaced findings for each rule. It is not part of `pnpm run check`.
 
-To judge a finding, add an entry to [`false-alarm-judgements.json`](false-alarm-judgements.json) with the source id, the region (left out when there is none), the feature's id (`ne_id` for Natural Earth, the event `id` for the USGS catalogue), the rule, a verdict (`correct`, `false-alarm` or `unclear`) and a reason. The script refuses an unknown verdict, an entry without a reason and a finding judged twice. Update this page with the new figures, the date and the commit.
+To judge a finding, add an entry to [`false-alarm-judgments.json`](false-alarm-judgments.json) with the source id, the region (left out when there is none), the feature's id (`ne_id` for Natural Earth, the event `id` for the USGS catalog), the rule, a verdict (`correct`, `false-alarm` or `unclear`) and a reason. The script refuses an unknown verdict, an entry without a reason and a finding judged twice. Update this page with the new figures, the date and the commit.

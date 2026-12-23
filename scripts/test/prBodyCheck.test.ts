@@ -127,7 +127,7 @@ describe("runPrBodyCheck", () => {
       author: input.author ?? "someone",
       body: input.body,
       log: (line: string) => log.push(line),
-      summarise: (text: string) => summary.push(text),
+      summarize: (text: string) => summary.push(text),
     });
     return { code, log, summary };
   }

@@ -47,8 +47,8 @@ Options rejected:
 
 Every rule that reads geometry calls `leafGeometries`, `ringsOf`, `linesOf` or `matchingPositions` (`src/engine/geometry/walk.ts`) on the same feature, and each call walks and validates the coordinates again. #3 measured this at about 10 percent of the CPU time.
 
-- **Chosen: memoise in `walk.ts`.** `leafGeometries(feature)`, `ringsOf` and `linesOf` keep their results for the feature read last. The first rule to ask pays, the others reuse it, and the next feature replaces the entry, so one feature is held at most. A `WeakMap` keyed by every feature was built first and measured: no faster, and peak memory rose from about 180 MB to 250 to 275 MB on the 50 MB collection, so it was dropped for the one-feature entry (0.83 s to 0.67 s, memory unchanged). The `Rule` interface does not change, no rule needs editing, and a direct call `check(feature, context)` works as before. The results are typed `readonly` so a rule cannot change what the next one sees. A non-object feature is not cached.
-- **Rejected: pass a `FeatureView` to `Rule.check`.** It is the explicit design and it is what #3 first proposed, but it changes the signature of every rule, `fix` and every test call, and it asks the engine to build the view for rules that do not read geometry. It is worth reconsidering only if the memoised version measures no better.
+- **Chosen: memoize in `walk.ts`.** `leafGeometries(feature)`, `ringsOf` and `linesOf` keep their results for the feature read last. The first rule to ask pays, the others reuse it, and the next feature replaces the entry, so one feature is held at most. A `WeakMap` keyed by every feature was built first and measured: no faster, and peak memory rose from about 180 MB to 250 to 275 MB on the 50 MB collection, so it was dropped for the one-feature entry (0.83 s to 0.67 s, memory unchanged). The `Rule` interface does not change, no rule needs editing, and a direct call `check(feature, context)` works as before. The results are typed `readonly` so a rule cannot change what the next one sees. A non-object feature is not cached.
+- **Rejected: pass a `FeatureView` to `Rule.check`.** It is the explicit design and it is what #3 first proposed, but it changes the signature of every rule, `fix` and every test call, and it asks the engine to build the view for rules that do not read geometry. It is worth reconsidering only if the memoized version measures no better.
 
 The shared view relies on three things that already hold: a rule never mutates the parsed feature, the fix passes build new objects (so a repaired feature is a different object and replaces the entry), and features are linted one at a time.
 
@@ -62,7 +62,7 @@ The shared view relies on three things that already hold: a rule never mutates t
 ## Order of work
 
 1. Measure the retained size of a finding, and the size of the output string, on a generated input in which every feature has a finding. Record it in #12. No code.
-2. Memoise the feature view in `walk.ts` (`src/engine/geometry/walk.ts`, its tests). One pull request. Measured with `npm run bench:rules` on a quiet machine before it is called a gain.
+2. Memoize the feature view in `walk.ts` (`src/engine/geometry/walk.ts`, its tests). One pull request. Measured with `npm run bench:rules` on a quiet machine before it is called a gain.
 3. `lintStream` in the engine, with `lintBytes` rebuilt on it (`src/engine/lint.ts`, `src/engine/types.ts`, tests). Output unchanged apart from the order decision.
 4. The text writer and the command's sequential path (`src/engine/report.ts`, `src/cli/main.ts`).
 5. The JSON and SARIF writers (`src/engine/report.ts`, `src/engine/sarif.ts`).
@@ -74,7 +74,7 @@ Steps 3 to 6 each build and pass on their own; 4 and 5 can swap.
 
 Decided on 2026-11-24 from the step 1 measurement (#52, `bench/findings.mjs`).
 
-- **Part B is built** (#53): the rules share one view of the feature read last. It took the 50 MB benchmark from 0.83 s to 0.67 s with peak memory unchanged. Memoising every feature in a `WeakMap`, as first designed, was no faster and raised peak memory, so one entry is kept.
+- **Part B is built** (#53): the rules share one view of the feature read last. It took the 50 MB benchmark from 0.83 s to 0.67 s with peak memory unchanged. Memoizing every feature in a `WeakMap`, as first designed, was no faster and raised peak memory, so one entry is kept.
 - **Part A, streaming findings out of the engine (steps 3 and 6), is not built.** A finding keeps about 170 to 200 bytes alive, so a file of 721,898 findings holds 122 MB in its report. That is small, and the plan said a small figure stops these steps. The decisions on document-level order and JSON key order (decided above) were needed only for streaming, so they do not take effect.
 - **What the measurement found instead** is that building the output is the cost, not holding the findings: text takes about 250 characters for each finding, JSON about 305 and SARIF about 930. `formatText` ran out of memory at a 4 GB heap on 721,898 findings because `printable` builds strings a character at a time (#55), and `formatSarif` throws `RangeError: Invalid string length` from about 580,000 findings (#56). Writers that take a sink and write from the finished report (steps 4 and 5 without `lintStream`) are the option #56 weighs.
 
@@ -88,7 +88,7 @@ Decided on 2026-11-24 from the step 1 measurement (#52, `bench/findings.mjs`).
 
 - **Output order changes** (see open question 1). Contained by deciding it first and testing it.
 - **A writer that fails halfway leaves truncated JSON.** An input error already stops reading early; the writer must still close its arrays and report the error in the trailer. A test covers a syntax error in the last feature.
-- **Memoisation hides a rule that mutates its input.** The rule contract forbids it; several rule tests already freeze their input, and a new test freezes a feature deeply and lints it with every rule.
+- **Memoization hides a rule that mutates its input.** The rule contract forbids it; several rule tests already freeze their input, and a new test freezes a feature deeply and lints it with every rule.
 - **Streaming adds code to keep** for a case (a file with millions of findings) that step 1 may show is rare. Step 1 comes first for that reason, and a result that shows the retained size is small stops steps 3 to 6.
 
 ## Decided and open

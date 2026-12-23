@@ -7,7 +7,7 @@ import {
   namesAnIdentifier,
   withHeader,
   // @ts-expect-error The scripts are dependency-free JavaScript with JSDoc types.
-} from "../licenceHeaders.mjs";
+} from "../licenseHeaders.mjs";
 
 const AGPL =
   "// SPDX-License-Identifier: AGPL-3.0-only\n// Copyright MapCairn contributors\n";
@@ -25,7 +25,7 @@ describe("hasHeader", () => {
     expect(hasHeader(`${APACHE}export {};\n`)).toBe(true);
   });
 
-  it("rejects another licence", () => {
+  it("rejects another license", () => {
     expect(hasHeader(`${AGPL}export {};\n`)).toBe(false);
   });
 

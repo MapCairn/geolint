@@ -4,7 +4,7 @@ Status: done. Tracking issue: [#94](https://github.com/MapCairn/geolint/issues/9
 
 ## Goal
 
-A repository can say once, in `geolint.config.json`, which countries its data belongs to (per directory if they differ), which rules are off and which are raised or lowered in severity, and which files to skip. The command finds the file itself, so CI, the pre-commit hook and a person's shell all lint the same way. Alongside it the command gains the options people reach for first: `--version`, a directory as an input, `--fail-on`, colour, a GitHub annotations format and a JSON rule list. It runs on Node 22 as well as Node 24.
+A repository can say once, in `geolint.config.json`, which countries its data belongs to (per directory if they differ), which rules are off and which are raised or lowered in severity, and which files to skip. The command finds the file itself, so CI, the pre-commit hook and a person's shell all lint the same way. Alongside it the command gains the options people reach for first: `--version`, a directory as an input, `--fail-on`, color, a GitHub annotations format and a JSON rule list. It runs on Node 22 as well as Node 24.
 
 ## Ground rules
 
@@ -52,8 +52,8 @@ Precedence, last wins: the built-in defaults, the file's top level, the matching
 
 - `--version`, `-v`, `-h`.
 - A directory input expands to every `*.geojson` under it, sorted, leaving out `node_modules`, folders that start with a dot and `*.fixed.geojson` copies. An empty directory is a `NoMatchError`. `.json` is not read, because a directory holds `package.json` and other files that are not GeoJSON.
-- `--fail-on <error|warning>`: with `error`, a run with only warnings exits 0. The default is `warning`, today's behaviour. An unreadable input is always 3.
-- `--color`, `--no-color`; by default colour on a terminal, off when `NO_COLOR` is set, on when `FORCE_COLOR` is set. Only the severity word is coloured; the line layout is unchanged.
+- `--fail-on <error|warning>`: with `error`, a run with only warnings exits 0. The default is `warning`, today's behavior. An unreadable input is always 3.
+- `--color`, `--no-color`; by default color on a terminal, off when `NO_COLOR` is set, on when `FORCE_COLOR` is set. Only the severity word is colored; the line layout is unchanged.
 - `--format github`: one workflow command per finding (`::error file=...,title=rule::message`), with `info` as `notice`. Findings had no line numbers when this was written, so an annotation sat on the file and the message carried the JSON pointer; plan 0004 added the line.
 - `--rules --format json`: the rules as a JSON array.
 
@@ -79,14 +79,14 @@ The library exports `parseConfig` and the `Config` types, `loadConfig` from `/no
 - Severity: a rule set to `info` stops changing the exit code; set to `error` it exits 2; `off` removes it.
 - `findConfigFile` from a nested folder, none found, `--config` missing file, invalid JSON naming the file.
 - The command with a config and a different one in `overrides`, `--region` winning, `--no-config`, `ignores` with a named file giving a note.
-- Each option and format, one failing test first: version, a directory, `--fail-on`, colour (no escape codes when off; the same text with the codes removed when on), the GitHub escaping of `%`, newline, `:` and `,`, `--rules --format json`, the NDJSON hint.
+- Each option and format, one failing test first: version, a directory, `--fail-on`, color (no escape codes when off; the same text with the codes removed when on), the GitHub escaping of `%`, newline, `:` and `,`, `--rules --format json`, the NDJSON hint.
 - The schema file lists exactly the registry's rule ids; the surface test lists the new exports.
 
 ## Order of work
 
 1. Node 22: `engines`, the CI job, the documents that say Node 24.
 2. The small options: `--version`, `-v`, `-h`, a directory input, the NDJSON hint, `--fail-on`, `--rules --format json`. Files: `src/cli/main.ts`, `src/node/files.ts`, `src/engine/report.ts`, `src/engine/reader/jsonSplitter.ts`.
-3. Colour and `--format github`. Files: `src/engine/report.ts`, a new `src/engine/github.ts`, `src/cli`.
+3. Color and `--format github`. Files: `src/engine/report.ts`, a new `src/engine/github.ts`, `src/cli`.
 4. The configuration file. Files: `src/engine/config.ts`, `src/engine/lint.ts`, `src/node/config.ts`, `src/node/lintFile.ts`, `src/cli/main.ts`, `config.schema.json`, `package.json`.
 5. README and the plan's status.
 

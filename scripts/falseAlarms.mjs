@@ -3,7 +3,7 @@
 
 /**
  * The parts of the false-alarm measurement that need no network: the sources,
- * grouping features by country, joining findings to the recorded judgements
+ * grouping features by country, joining findings to the recorded judgments
  * and counting them. `scripts/false-alarms.mjs` fetches the data and lints it.
  */
 
@@ -19,19 +19,19 @@ export const HEURISTIC_RULES = [
 /** The heuristic rules that check nothing without a region, so have no figures without one. */
 const REGION_ONLY_RULES = ["region-mismatch"];
 
-/** The verdicts a judgement can give. */
+/** The verdicts a judgment can give. */
 const VERDICTS = ["correct", "false-alarm", "unclear"];
 
 const NATURAL_EARTH =
   "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson";
-const NATURAL_EARTH_LICENCE = "Public domain (Natural Earth terms of use)";
+const NATURAL_EARTH_LICENSE = "Public domain (Natural Earth terms of use)";
 
 /**
  * @typedef {object} Source
- * @property {string} id A short name, used in the judgements file.
+ * @property {string} id A short name, used in the judgments file.
  * @property {string} title What the data is.
  * @property {string} url Where it is fetched from, pinned to a fixed version.
- * @property {string} licence The terms the data is published under.
+ * @property {string} license The terms the data is published under.
  * @property {string} idProperty The feature property that identifies a feature; `id` reads the feature's own `id` member.
  * @property {string} nameProperty The feature property that names a feature for a person reading the findings.
  * @property {string} [regionProperty] When set, the features are grouped by this property's ISO 3166-1 alpha-2 code and each group is linted with that code as its region.
@@ -43,7 +43,7 @@ export const SOURCES = [
     id: "ne-110m-countries",
     title: "Natural Earth 5.1.2, admin 0 countries, 1:110m",
     url: `${NATURAL_EARTH}/ne_110m_admin_0_countries.geojson`,
-    licence: NATURAL_EARTH_LICENCE,
+    license: NATURAL_EARTH_LICENSE,
     idProperty: "ne_id",
     nameProperty: "NAME",
   },
@@ -51,7 +51,7 @@ export const SOURCES = [
     id: "ne-50m-countries",
     title: "Natural Earth 5.1.2, admin 0 countries, 1:50m",
     url: `${NATURAL_EARTH}/ne_50m_admin_0_countries.geojson`,
-    licence: NATURAL_EARTH_LICENCE,
+    license: NATURAL_EARTH_LICENSE,
     idProperty: "ne_id",
     nameProperty: "NAME",
   },
@@ -59,7 +59,7 @@ export const SOURCES = [
     id: "ne-50m-provinces-by-country",
     title: "Natural Earth 5.1.2, admin 1 states and provinces, 1:50m",
     url: `${NATURAL_EARTH}/ne_50m_admin_1_states_provinces.geojson`,
-    licence: NATURAL_EARTH_LICENCE,
+    license: NATURAL_EARTH_LICENSE,
     idProperty: "ne_id",
     nameProperty: "name",
     regionProperty: "iso_a2",
@@ -68,7 +68,7 @@ export const SOURCES = [
     id: "ne-10m-places",
     title: "Natural Earth 5.1.2, populated places (simple), 1:10m",
     url: `${NATURAL_EARTH}/ne_10m_populated_places_simple.geojson`,
-    licence: NATURAL_EARTH_LICENCE,
+    license: NATURAL_EARTH_LICENSE,
     idProperty: "ne_id",
     nameProperty: "name",
   },
@@ -76,7 +76,7 @@ export const SOURCES = [
     id: "ne-10m-places-by-country",
     title: "Natural Earth 5.1.2, populated places (simple), 1:10m",
     url: `${NATURAL_EARTH}/ne_10m_populated_places_simple.geojson`,
-    licence: NATURAL_EARTH_LICENCE,
+    license: NATURAL_EARTH_LICENSE,
     idProperty: "ne_id",
     nameProperty: "name",
     regionProperty: "iso_a2",
@@ -85,16 +85,16 @@ export const SOURCES = [
     id: "ne-10m-airports",
     title: "Natural Earth 5.1.2, airports, 1:10m",
     url: `${NATURAL_EARTH}/ne_10m_airports.geojson`,
-    licence: NATURAL_EARTH_LICENCE,
+    license: NATURAL_EARTH_LICENSE,
     idProperty: "ne_id",
     nameProperty: "name",
   },
   {
     id: "usgs-2025-m5",
     title:
-      "USGS earthquake catalogue, magnitude 5 and above, 2025-01-01 to 2026-01-01 (UTC)",
+      "USGS earthquake catalog, magnitude 5 and above, 2025-01-01 to 2026-01-01 (UTC)",
     url: "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=2025-01-01&endtime=2026-01-01&minmagnitude=5",
-    licence: "Public domain (U.S. Geological Survey)",
+    license: "Public domain (U.S. Geological Survey)",
     idProperty: "id",
     nameProperty: "place",
   },
@@ -164,45 +164,42 @@ export function evenlySpaced(items, size) {
 }
 
 /**
- * The key a judgement is filed under: the source, the region (empty without
+ * The key a judgment is filed under: the source, the region (empty without
  * one), the feature's stable id and the rule.
  *
  * @param {{ source: string, region?: string, feature: string, rule: string }} finding
  * @returns {string}
  */
-export function judgementKey({ source, region, feature, rule }) {
+export function judgmentKey({ source, region, feature, rule }) {
   return [source, region ?? "", feature, rule].join("|");
 }
 
 /**
- * Reads the judgements file into a map by `judgementKey`. It refuses an
- * unknown verdict, a judgement without a reason and a finding judged twice, so
+ * Reads the judgments file into a map by `judgmentKey`. It refuses an
+ * unknown verdict, a judgment without a reason and a finding judged twice, so
  * the file stays something a person can repeat.
  *
  * @param {string} text
  * @returns {Map<string, any>}
  */
-export function parseJudgements(text) {
-  const { judgements } = JSON.parse(text);
-  if (!Array.isArray(judgements)) {
-    throw new Error("The judgements file needs a judgements list.");
+export function parseJudgments(text) {
+  const { judgments } = JSON.parse(text);
+  if (!Array.isArray(judgments)) {
+    throw new Error("The judgments file needs a judgments list.");
   }
   const byKey = new Map();
-  for (const judgement of judgements) {
-    const key = judgementKey(judgement);
-    if (!VERDICTS.includes(judgement.verdict)) {
-      throw new Error(`Unknown verdict "${judgement.verdict}" for ${key}.`);
+  for (const judgment of judgments) {
+    const key = judgmentKey(judgment);
+    if (!VERDICTS.includes(judgment.verdict)) {
+      throw new Error(`Unknown verdict "${judgment.verdict}" for ${key}.`);
     }
-    if (
-      typeof judgement.reason !== "string" ||
-      judgement.reason.trim() === ""
-    ) {
-      throw new Error(`The judgement of ${key} needs a reason.`);
+    if (typeof judgment.reason !== "string" || judgment.reason.trim() === "") {
+      throw new Error(`The judgment of ${key} needs a reason.`);
     }
     if (byKey.has(key)) {
       throw new Error(`${key} is judged twice.`);
     }
-    byKey.set(key, judgement);
+    byKey.set(key, judgment);
   }
   return byKey;
 }
@@ -227,12 +224,12 @@ export function parseJudgements(text) {
 /**
  * Counts, for each heuristic rule with and without a region, the features
  * checked, the findings by confidence, and the judged findings by verdict, and
- * lists the heuristic findings that have no judgement yet.
+ * lists the heuristic findings that have no judgment yet.
  *
  * @param {readonly Run[]} runs
- * @param {Map<string, { verdict: string }>} judgements
+ * @param {Map<string, { verdict: string }>} judgments
  */
-export function summarise(runs, judgements) {
+export function summarize(runs, judgments) {
   const rows = HEURISTIC_RULES.flatMap((rule) =>
     (REGION_ONLY_RULES.includes(rule) ? [true] : [true, false]).map(
       (withRegion) => ({
@@ -265,13 +262,13 @@ export function summarise(runs, judgements) {
       row.byConfidence[finding.confidence] =
         (row.byConfidence[finding.confidence] ?? 0) + 1;
       const located = { source: run.source, region: run.region, ...finding };
-      const judgement = judgements.get(judgementKey(located));
-      if (judgement === undefined) {
+      const judgment = judgments.get(judgmentKey(located));
+      if (judgment === undefined) {
         unjudged.push(located);
         continue;
       }
       row.judged += 1;
-      countVerdict(row, judgement.verdict);
+      countVerdict(row, judgment.verdict);
     }
   }
   return { rows, unjudged };
@@ -304,9 +301,9 @@ function confidenceNote(byConfidence) {
 
 /**
  * The summary as Markdown: a table with a row for each rule and mode, then the
- * findings that still need a judgement.
+ * findings that still need a judgment.
  *
- * @param {ReturnType<typeof summarise>} summary
+ * @param {ReturnType<typeof summarize>} summary
  * @returns {string}
  */
 export function formatSummary({ rows, unjudged }) {
@@ -319,7 +316,7 @@ export function formatSummary({ rows, unjudged }) {
     ),
   ];
   if (unjudged.length > 0) {
-    lines.push("", "Findings with no judgement:", "");
+    lines.push("", "Findings with no judgment:", "");
     for (const finding of unjudged) {
       lines.push(
         `- ${finding.source}${finding.region === undefined ? "" : ` ${finding.region}`} \`${finding.rule}\` (${finding.confidence}) feature ${finding.feature} "${finding.name}": ${finding.message}`,

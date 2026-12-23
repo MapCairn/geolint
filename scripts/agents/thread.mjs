@@ -391,7 +391,7 @@ function startsParagraph(text, position) {
  * differently, so each that holds an opener of hidden markup is counted for a flag.
  *
  * @param {string} text
- * @returns {{ text: string, hiddenCharacters: number, codeWithOpener: number, maybeDefinitions: number, maybeNormalisation: number }} The cleaned text, how many characters of hidden markup or link definition were removed, how many code spans or blocks hold an opener of hidden markup, how many lines start like a link definition that did not parse as one (kept, but GitHub may hide them), and whether Unicode normalisation could change rendering.
+ * @returns {{ text: string, hiddenCharacters: number, codeWithOpener: number, maybeDefinitions: number, maybeNormalization: number }} The cleaned text, how many characters of hidden markup or link definition were removed, how many code spans or blocks hold an opener of hidden markup, how many lines start like a link definition that did not parse as one (kept, but GitHub may hide them), and whether Unicode normalization could change rendering.
  */
 export function inspectText(text) {
   let current = text.replace(/\r\n?/g, "\n");
@@ -408,7 +408,7 @@ export function inspectText(text) {
     hiddenCharacters += pass.hidden;
     current = pass.text;
   }
-  const maybeNormalisation = current.normalize("NFKC") !== current ? 1 : 0;
+  const maybeNormalization = current.normalize("NFKC") !== current ? 1 : 0;
   const visible = Array.from(current)
     .filter((character) => {
       const point = character.codePointAt(0) ?? 0;
@@ -420,7 +420,7 @@ export function inspectText(text) {
     hiddenCharacters,
     codeWithOpener,
     maybeDefinitions,
-    maybeNormalisation,
+    maybeNormalization,
   };
 }
 
@@ -465,7 +465,7 @@ export function formatItem(login, association, body, people) {
     hiddenCharacters,
     codeWithOpener,
     maybeDefinitions,
-    maybeNormalisation,
+    maybeNormalization,
   } = inspectText(body ?? "");
   const flags = [
     hiddenCharacters > 0
@@ -477,8 +477,8 @@ export function formatItem(login, association, body, people) {
     maybeDefinitions > 0
       ? ` [${maybeDefinitions} line that starts like a link definition is shown as written; GitHub may render it hidden, so a person may not see it]`
       : "",
-    maybeNormalisation > 0
-      ? " [Unicode normalisation may change how the text is rendered, so it is shown as written only as a warning]"
+    maybeNormalization > 0
+      ? " [Unicode normalization may change how the text is rendered, so it is shown as written only as a warning]"
       : "",
   ];
   return `${label} ${token(login)} (${token(association)}): ${JSON.stringify(text)}${flags.join("")}`;

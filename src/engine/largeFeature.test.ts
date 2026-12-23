@@ -6,7 +6,7 @@ import { lintText } from "./lint.js";
 import { MAX_FINDINGS_PER_FEATURE } from "./rules/findingCap.js";
 import { rules } from "./rules/index.js";
 
-/** The two tests lint and repair 200,000 parts; they assert behaviour, not speed, so the timeout only leaves room for coverage instrumentation on a busy machine. */
+/** The two tests lint and repair 200,000 parts; they assert behavior, not speed, so the timeout only leaves room for coverage instrumentation on a busy machine. */
 const TEST_TIMEOUT_MS = 120_000;
 
 /** More findings than `push(...findings)` can pass as arguments (the limit is about 125,000). */

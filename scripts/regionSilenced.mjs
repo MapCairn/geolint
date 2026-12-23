@@ -2,13 +2,13 @@
 // Copyright MapCairn contributors
 /**
  * Measures how much of a country a change to the country outlines newly counts
- * as inside a neighbour's. A rule such as `region-mismatch` is quiet for a
+ * as inside a neighbor's. A rule such as `region-mismatch` is quiet for a
  * position that is inside the region's outline, so every such cell is a place
  * where a real mismatch can no longer be reported. The pure part lives here;
  * `scripts/region-silenced.mjs` runs it on the committed outlines.
  */
 
-/** How far beyond a country's box a neighbour's outline can reach, in degrees. */
+/** How far beyond a country's box a neighbor's outline can reach, in degrees. */
 const REACH_DEGREES = 1;
 
 /**
@@ -22,7 +22,7 @@ const REACH_DEGREES = 1;
 /**
  * @typedef {object} Silenced
  * @property {string} country The country the cells are in.
- * @property {string} region The neighbour whose region now covers them.
+ * @property {string} region The neighbor whose region now covers them.
  * @property {number} share The share of the country's cells that are newly inside the region.
  */
 
@@ -44,7 +44,7 @@ export function silencedShares(before, after, step) {
     if (box === undefined) {
       continue;
     }
-    const neighbours = before.codes.filter((code) =>
+    const neighbors = before.codes.filter((code) =>
       reaches(before.bounds(code), box),
     );
     for (let x = box[0]; x <= box[2]; x += step) {
@@ -53,7 +53,7 @@ export function silencedShares(before, after, step) {
           continue;
         }
         cells.set(country, (cells.get(country) ?? 0) + 1);
-        for (const region of neighbours) {
+        for (const region of neighbors) {
           if (
             region !== country &&
             after.contains(region, x, y) &&
@@ -95,7 +95,7 @@ function reaches(candidate, box) {
 export function formatSilenced(pairs, threshold) {
   const listed = pairs.filter(({ share }) => share >= threshold);
   if (listed.length === 0) {
-    return `No country has ${(threshold * 100).toFixed(0)} per cent or more of its area newly inside a neighbour's region.`;
+    return `No country has ${(threshold * 100).toFixed(0)} per cent or more of its area newly inside a neighbor's region.`;
   }
   const rows = listed.map(
     ({ country, region, share }) =>

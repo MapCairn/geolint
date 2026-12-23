@@ -50,7 +50,7 @@ export interface SweepOptions {
   readonly limit?: number;
   /**
    * Reports only intersections of this kind. Pairs of other kinds are left out
-   * and do not count towards `limit`. Asking for `cross` is also what keeps a
+   * and do not count toward `limit`. Asking for `cross` is also what keeps a
    * point where very many segments meet linear: the pairs there that only touch
    * or overlap are never looked at one by one.
    */
@@ -159,8 +159,8 @@ const FRACTION_MASK = (1n << FRACTION_BITS) - 1n;
 const HIDDEN_BIT = 1n << FRACTION_BITS;
 /** Bits kept of a big integer when it is turned back into a double. */
 const SIGNIFICANT_BITS = 64;
-/** A left shift large enough that normalising a big integer never shifts by a negative amount. */
-const NORMALISE_SHIFT = 4096;
+/** A left shift large enough that normalizing a big integer never shifts by a negative amount. */
+const NORMALIZE_SHIFT = 4096;
 const INITIAL_SEED = 0x9e3779b9;
 const XORSHIFT_LEFT_FIRST = 13;
 const XORSHIFT_RIGHT = 17;
@@ -219,11 +219,11 @@ function scaledRatio(numerator: bigint, denominator: bigint): number {
   const numeratorDrop = bitLength(magnitude) - SIGNIFICANT_BITS;
   const denominatorDrop = bitLength(denominator) - SIGNIFICANT_BITS;
   const shiftedNumerator =
-    (magnitude << BigInt(NORMALISE_SHIFT)) >>
-    BigInt(NORMALISE_SHIFT + numeratorDrop);
+    (magnitude << BigInt(NORMALIZE_SHIFT)) >>
+    BigInt(NORMALIZE_SHIFT + numeratorDrop);
   const shiftedDenominator =
-    (denominator << BigInt(NORMALISE_SHIFT)) >>
-    BigInt(NORMALISE_SHIFT + denominatorDrop);
+    (denominator << BigInt(NORMALIZE_SHIFT)) >>
+    BigInt(NORMALIZE_SHIFT + denominatorDrop);
   const exponent = numeratorDrop - denominatorDrop - UNIT_EXPONENT;
   const half = exponent >> 1;
   const ratio = Number(shiftedNumerator) / Number(shiftedDenominator);
@@ -738,7 +738,7 @@ class Sweep {
     );
   }
 
-  /** Tests two edges that have just become neighbours, and queues their crossing if it lies ahead. */
+  /** Tests two edges that have just become neighbors, and queues their crossing if it lies ahead. */
   private consider(
     lower: number | undefined,
     upper: number | undefined,
@@ -817,7 +817,7 @@ class Sweep {
   /**
    * Handles one point of the sweep: takes out every edge that passes through
    * it, reports the pairs among them and the edges starting here, puts back
-   * those that go on in their new order, and tests the new neighbours.
+   * those that go on in their new order, and tests the new neighbors.
    */
   private processPoint(point: SweepPoint, starts: readonly number[]): void {
     this.split(this.root, (id) => sideOf(this.edge(id), point) > 0);
@@ -887,7 +887,7 @@ export interface RingSweepOptions {
   readonly limit?: number;
   /**
    * Reports only intersections of this kind. Pairs of other kinds are left out
-   * and do not count towards `limit`, so a caller can ask for the crossings of a
+   * and do not count toward `limit`, so a caller can ask for the crossings of a
    * ring that has many touches and overlaps.
    */
   readonly only?: IntersectionKind;

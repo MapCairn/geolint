@@ -136,7 +136,7 @@ describe("regionMismatchRule", () => {
     });
   });
 
-  describe("a place the 1:110m outline draws in the neighbouring country", () => {
+  describe("a place the 1:110m outline draws in the neighboring country", () => {
     it("does not flag Nsanje, the southern tip of Malawi, for MW", () => {
       expect(check(point(35.266667, -16.916667), inRegions("MW"))).toEqual([]);
     });

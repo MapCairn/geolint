@@ -36,7 +36,7 @@ function count(findings: readonly Finding[], severity: Severity): number {
 }
 
 /** Totals across the reports. */
-export function summarise(reports: readonly FileReport[]): Summary {
+export function summarize(reports: readonly FileReport[]): Summary {
   const findings = reports.flatMap((entry) => entry.report.findings);
   return {
     files: reports.length,
@@ -61,7 +61,7 @@ export function exitCodeFor(
   reports: readonly FileReport[],
   failOn: FailOn = "warning",
 ): number {
-  const summary = summarise(reports);
+  const summary = summarize(reports);
   if (summary.unreadable > 0) {
     return EXIT.unreadable;
   }
@@ -75,7 +75,7 @@ export function exitCodeFor(
 
 /** How the text report is written. */
 export interface TextOptions {
-  /** Colour the severity of each finding with ANSI escape codes. Off by default. */
+  /** Color the severity of each finding with ANSI escape codes. Off by default. */
   readonly color?: boolean;
 }
 
@@ -115,7 +115,7 @@ function* textLines(
       yield `${inputErrorLine(file, report.inputError, color)}\n`;
     }
   }
-  yield `${summaryLine(summarise(reports))}\n`;
+  yield `${summaryLine(summarize(reports))}\n`;
 }
 
 /**
@@ -159,7 +159,7 @@ export function jsonReportPieces(
       findings: report.findings,
       inputError: report.inputError ?? null,
     })),
-    summary: summarise(reports),
+    summary: summarize(reports),
   });
 }
 

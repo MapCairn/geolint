@@ -119,7 +119,7 @@ describe("projected-coords without a region", () => {
     expect(check("x")).toEqual([]);
   });
 
-  it("recognises Web Mercator and the national grids by what they would be", () => {
+  it("recognizes Web Mercator and the national grids by what they would be", () => {
     expect(codes(check(point(2051000, -4010000)))).toContain("EPSG:3857");
     expect(codes(check(point(538877, 177292)))).toContain("EPSG:27700");
     expect(codes(check(point(652000, 6862000)))).toContain("EPSG:2154");
@@ -222,7 +222,7 @@ describe("projected-coords with a region", () => {
     expect(codes(found)[0]).toBe("EPSG:2154");
   });
 
-  it("ranks Web Mercator first for Web Mercator metres", async () => {
+  it("ranks Web Mercator first for Web Mercator meters", async () => {
     const found = projectedCoordsRule.check(
       point(2051000, -4010000),
       await withRegion("ZA"),
@@ -266,7 +266,7 @@ describe("projected-coords with a region", () => {
     expect(codes(au)).not.toContain("EPSG:2193");
   });
 
-  it("ranks SWEREF99 TM first for Swedish coordinates, and not first for neighbouring countries", async () => {
+  it("ranks SWEREF99 TM first for Swedish coordinates, and not first for neighboring countries", async () => {
     const se = projectedCoordsRule.check(
       point(674000, 6580000),
       await withRegion("SE"),
@@ -324,7 +324,7 @@ describe("projected-coords with a region", () => {
     expect(codes(ee)).toContain("EPSG:32635");
   });
 
-  it("ranks Austria Lambert first for Austrian coordinates, and not for neighbouring countries", async () => {
+  it("ranks Austria Lambert first for Austrian coordinates, and not for neighboring countries", async () => {
     const vienna = projectedCoordsRule.check(
       point(625600, 483500),
       await withRegion("AT"),
@@ -353,7 +353,7 @@ describe("projected-coords with a region", () => {
     }
   });
 
-  it("ranks Belgian Lambert 2008 first for Belgian coordinates, and not for neighbouring countries", async () => {
+  it("ranks Belgian Lambert 2008 first for Belgian coordinates, and not for neighboring countries", async () => {
     const brussels = projectedCoordsRule.check(
       point(649300, 670700),
       await withRegion("BE"),

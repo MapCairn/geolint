@@ -24,7 +24,7 @@ const MIN_REGION_SHARE = 0.5;
 /** Turns a share between 0 and 1 into a percentage. */
 const PERCENT = 100;
 
-/** UTM eastings run from about 166,000 to 834,000 metres across a zone, and northings to about 9.4 million. */
+/** UTM eastings run from about 166,000 to 834,000 meters across a zone, and northings to about 9.4 million. */
 const UTM_EASTING_RANGE = [100000, 900000] as const;
 const UTM_NORTHING_LIMIT = 9400000;
 const UTM_SOUTH_NORTHING_RANGE = [1000000, 10000000] as const;

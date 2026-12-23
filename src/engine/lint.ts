@@ -47,7 +47,7 @@ export interface LintReport {
   readonly inputError: InputError | undefined;
 }
 
-/** Thrown for a request the engine cannot honour, such as a region it has no outline for. */
+/** Thrown for a request the engine cannot honor, such as a region it has no outline for. */
 export class LintUsageError extends Error {
   constructor(message: string) {
     super(message);

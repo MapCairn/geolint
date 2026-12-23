@@ -13,8 +13,8 @@ Status: done. The package is built as designed here; the follow-up speed and mem
 - The engine has no Node built-in (a second dependency-cruiser rule). Only `src/node` (files, glob, workers) and `src/cli` use Node.
 - Tests first, with a coverage floor of 100 on every measure, and no exclusions. The command's logic is a `main(argv, io)` function the tests call, so spawned processes and worker threads need no coverage.
 - It does not publish to npm. The manifest stays `private` until the maintainer releases it.
-- Adding a dataset needs the maintainer's decision (`AGENTS.md`, "Boundaries"). The country outlines are a build artefact of public-domain Natural Earth data, bundled only in this package, and the maintainer asked for them in the issue.
-- The permissive-licence check covers geolint only.
+- Adding a dataset needs the maintainer's decision (`AGENTS.md`, "Boundaries"). The country outlines are a build artifact of public-domain Natural Earth data, bundled only in this package, and the maintainer asked for them in the issue.
+- The permissive-license check covers geolint only.
 
 ## Design
 
@@ -87,7 +87,7 @@ Natural Earth 1:110m admin-0 country polygons are converted by a script into one
 
 One pull request, with one commit for each step.
 
-1. Licence work, the package skeleton, `LICENSE` and `NOTICE`, the header check, the independence rules and the dependency-licence check.
+1. License work, the package skeleton, `LICENSE` and `NOTICE`, the header check, the independence rules and the dependency-license check.
 2. This plan, the types, the reader, and rules 1 to 5.
 3. Fix mode and SARIF output.
 4. Region data and the region rules (`coordinate-order`, `projected-coords`, `region-mismatch`), with the remaining rules (`deprecated-crs-member`, `precision`, `antimeridian`, `empty-geometry`, `null-island`).
@@ -95,17 +95,17 @@ One pull request, with one commit for each step.
 
 ## Documents to update
 
-`README.md` (licence section in step 1, package table in step 2), `.github/CONTRIBUTING.md`, `.github/GOVERNANCE.md`, `AGENTS.md`, `CLA.md` and `ATTRIBUTIONS.md` (step 1; Natural Earth and each dependency as it arrives), `ARCHITECTURE.md` (the package list, step 2), `ROADMAP.md` (step 5), the package `README.md` (step 5).
+`README.md` (license section in step 1, package table in step 2), `.github/CONTRIBUTING.md`, `.github/GOVERNANCE.md`, `AGENTS.md`, `CLA.md` and `ATTRIBUTIONS.md` (step 1; Natural Earth and each dependency as it arrives), `ARCHITECTURE.md` (the package list, step 2), `ROADMAP.md` (step 5), the package `README.md` (step 5).
 
 ## Risks
 
 - Heuristic rules produce false positives. Mitigation: confidence levels, a region hint, `info` severity for guesses, and an honest limitations section.
 - 1:110m outlines are coarse near coasts and miss small countries. Mitigation: the tolerance, the 1:50m supplement, and tests with tiny and island countries.
 - Memory on very large inputs. Mitigation: streaming by feature; a single huge geometry still has to fit in memory, which the README says.
-- Licence mix inside one repository. Mitigation: the header check, the dependency-licence test, a scoped `CLA.md` section, and a human look before any release.
+- License mix inside one repository. Mitigation: the header check, the dependency-license test, a scoped `CLA.md` section, and a human look before any release.
 
 ## Decided and open
 
-Decided on 2026-11-16: one pull request for the whole package; no npm release in this work; the package is labelled `enhancement` and `plan`, because the repository has no licence label; the first release is an MVP for speed, with the sweep-line speed-up and the shared ring view left to [#3](https://github.com/MapCairn/geolint/issues/3); the pull request waits for a benchmark taken on a quiet machine before it merges; `--fix` with standard input is refused, `-` is not a file to write beside; findings of `info` severity do not change the exit code; a request the command cannot understand exits 3.
+Decided on 2026-11-16: one pull request for the whole package; no npm release in this work; the package is labeled `enhancement` and `plan`, because the repository has no license label; the first release is an MVP for speed, with the sweep-line speed-up and the shared ring view left to [#3](https://github.com/MapCairn/geolint/issues/3); the pull request waits for a benchmark taken on a quiet machine before it merges; `--fix` with standard input is refused, `-` is not a file to write beside; findings of `info` severity do not change the exit code; a request the command cannot understand exits 3.
 
-Open: whether a later release should make `@mapcairn/geolint` public before the SDK packages (a release decision for the maintainer, with the licence check by a person first).
+Open: whether a later release should make `@mapcairn/geolint` public before the SDK packages (a release decision for the maintainer, with the license check by a person first).

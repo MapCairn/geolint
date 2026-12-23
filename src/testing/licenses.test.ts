@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
-import { declaredLicence, isPermissive, productionTree } from "./licences.js";
+import { declaredLicense, isPermissive, productionTree } from "./licenses.js";
 
 const PACKAGE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -51,11 +51,11 @@ describe("isPermissive", () => {
   });
 });
 
-describe("declaredLicence", () => {
+describe("declaredLicense", () => {
   it("reads a string and the legacy object form", () => {
-    expect(declaredLicence({ license: "MIT" })).toBe("MIT");
-    expect(declaredLicence({ license: { type: "ISC" } })).toBe("ISC");
-    expect(declaredLicence({})).toBeUndefined();
+    expect(declaredLicense({ license: "MIT" })).toBe("MIT");
+    expect(declaredLicense({ license: { type: "ISC" } })).toBe("ISC");
+    expect(declaredLicense({})).toBeUndefined();
   });
 });
 
@@ -90,8 +90,8 @@ describe("productionTree", () => {
       license: "GPL-3.0-only",
     });
     expect(productionTree(pkg)).toEqual([
-      { name: "a", licence: "MIT" },
-      { name: "b", licence: "GPL-3.0-only" },
+      { name: "a", license: "MIT" },
+      { name: "b", license: "GPL-3.0-only" },
     ]);
   });
 
@@ -138,8 +138,8 @@ describe("productionTree", () => {
       "junction",
     );
     expect(productionTree(pkg)).toEqual([
-      { name: "a", licence: "MIT" },
-      { name: "b", licence: "GPL-3.0-only" },
+      { name: "a", license: "MIT" },
+      { name: "b", license: "GPL-3.0-only" },
     ]);
   });
 
@@ -153,9 +153,9 @@ describe("productionTree", () => {
 });
 
 describe("geolint's own dependency tree", () => {
-  it("holds only permissive licences and no GPL family code", () => {
+  it("holds only permissive licenses and no GPL family code", () => {
     const offenders = productionTree(PACKAGE).filter(
-      (entry) => entry.licence === undefined || !isPermissive(entry.licence),
+      (entry) => entry.license === undefined || !isPermissive(entry.license),
     );
     expect(offenders).toEqual([]);
   });

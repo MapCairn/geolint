@@ -23,7 +23,7 @@ export interface Finding {
    * document before the finding leaves the library.
    */
   readonly path: string;
-  /** A sentence for a person, in British English, without a trailing newline. */
+  /** A sentence for a person, in American English, without a trailing newline. */
   readonly message: string;
   /**
    * The line, from 1, where the value `path` names starts. The rules do not set

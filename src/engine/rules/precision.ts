@@ -115,7 +115,7 @@ function plural(count: number): string {
 
 /**
  * Coordinates written with more than seven decimal places. Seven places of a
- * degree is about a centimetre at the equator, so more only adds file size and
+ * degree is about a centimeter at the equator, so more only adds file size and
  * false precision. One finding for each geometry, however many positions it
  * holds. The fix rounds longitude, latitude and altitude to seven places.
  */
@@ -124,7 +124,7 @@ export const precisionRule: Rule = {
   severity: "info",
   confidence: "high",
   summary:
-    "Coordinates have more than 7 decimal places; 7 places of longitude or latitude is about a centimetre at the equator.",
+    "Coordinates have more than 7 decimal places; 7 places of longitude or latitude is about a centimeter at the equator.",
   fixable: true,
   fixOrder: 3,
   fixMayDegrade: true,
@@ -142,7 +142,7 @@ export const precisionRule: Rule = {
         found.push(
           makeFinding(precisionRule, {
             path: pointer(leaf.pointer, "coordinates"),
-            message: `Coordinates in ${plural(positions)} have up to ${maxDecimals} decimal places, but ${MAX_DECIMALS} places of longitude or latitude is about a centimetre.`,
+            message: `Coordinates in ${plural(positions)} have up to ${maxDecimals} decimal places, but ${MAX_DECIMALS} places of longitude or latitude is about a centimeter.`,
             data: { maxDecimals, positions },
           }),
         );

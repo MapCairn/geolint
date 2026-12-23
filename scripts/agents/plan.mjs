@@ -267,7 +267,7 @@ export function plannedFiles(root) {
 
 /**
  * Whether a file on disk already holds the planned content. Generated text is
- * compared with line endings normalised, copied files byte for byte.
+ * compared with line endings normalized, copied files byte for byte.
  *
  * @param {string} file Absolute path.
  * @param {Buffer | string} wanted

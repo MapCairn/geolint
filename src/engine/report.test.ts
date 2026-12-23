@@ -8,7 +8,7 @@ import {
   type FileReport,
   formatJson,
   formatText,
-  summarise,
+  summarize,
   textReportPieces,
 } from "./report.js";
 import type { Finding, Severity } from "./types.js";
@@ -73,7 +73,7 @@ describe("exitCodeFor with failOn", () => {
   });
 });
 
-describe("textReportPieces with colour", () => {
+describe("textReportPieces with color", () => {
   const ESC = String.fromCharCode(27);
   const reports = [
     file("a", [finding("error"), finding("warning"), finding("info")]),
@@ -82,15 +82,15 @@ describe("textReportPieces with colour", () => {
   const text = (color: boolean) =>
     [...textReportPieces(reports, { color })].join("");
 
-  it("colours each severity word and nothing else", () => {
-    const coloured = text(true);
-    expect(coloured).toContain(`${ESC}[31merror${ESC}[0m winding-order`);
-    expect(coloured).toContain(`${ESC}[33mwarning${ESC}[0m winding-order`);
-    expect(coloured).toContain(`${ESC}[36minfo${ESC}[0m winding-order`);
-    expect(coloured).toContain(`${ESC}[31merror${ESC}[0m invalid-input`);
+  it("colors each severity word and nothing else", () => {
+    const colored = text(true);
+    expect(colored).toContain(`${ESC}[31merror${ESC}[0m winding-order`);
+    expect(colored).toContain(`${ESC}[33mwarning${ESC}[0m winding-order`);
+    expect(colored).toContain(`${ESC}[36minfo${ESC}[0m winding-order`);
+    expect(colored).toContain(`${ESC}[31merror${ESC}[0m invalid-input`);
   });
 
-  it("is the plain text once the colour codes are removed", () => {
+  it("is the plain text once the color codes are removed", () => {
     const stripped = text(true).replaceAll(
       new RegExp(`${ESC}\\[\\d+m`, "g"),
       "",
@@ -125,10 +125,10 @@ describe("a finding with a line and column", () => {
   });
 });
 
-describe("summarise", () => {
+describe("summarize", () => {
   it("counts each severity and the unreadable inputs", () => {
     expect(
-      summarise([
+      summarize([
         file("a", [
           finding("error"),
           finding("warning"),

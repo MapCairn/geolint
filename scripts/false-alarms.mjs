@@ -4,8 +4,8 @@
  * Measures how often the heuristic rules raise false alarms on public data.
  * It fetches each source in `scripts/falseAlarms.mjs` into memory (nothing is
  * written to disk), lints it with the built geolint, joins the heuristic
- * findings to the judgements recorded in
- * `docs/measurements/false-alarm-judgements.json`, and prints the counts as
+ * findings to the judgments recorded in
+ * `docs/measurements/false-alarm-judgments.json`, and prints the counts as
  * Markdown with an evenly spaced sample of the findings not yet judged. It
  * needs the network and a build, so it is not part of `pnpm run check`:
  *
@@ -21,9 +21,9 @@ import {
   formatSummary,
   groupByRegion,
   HEURISTIC_RULES,
-  parseJudgements,
+  parseJudgments,
   SOURCES,
-  summarise,
+  summarize,
 } from "./falseAlarms.mjs";
 
 /** The most unjudged findings of one rule printed for a person to judge. */
@@ -34,9 +34,9 @@ const { lintText, loadCountries, LintUsageError, VERSION } = await import(
   pathToFileURL(path.join(root, "dist/index.js")).href
 );
 
-const judgements = parseJudgements(
+const judgments = parseJudgments(
   readFileSync(
-    path.join(root, "docs/measurements/false-alarm-judgements.json"),
+    path.join(root, "docs/measurements/false-alarm-judgments.json"),
     "utf8",
   ),
 );
@@ -149,7 +149,7 @@ function commit() {
 const lines = [
   `Measured on ${new Date().toISOString().slice(0, 10)} with geolint ${VERSION} at commit ${commit()}.`,
   "",
-  "| Source | Licence | Features | Regions | Features skipped |",
+  "| Source | License | Features | Regions | Features skipped |",
   "| --- | --- | --- | --- | --- |",
 ];
 const allRuns = [];
@@ -165,10 +165,10 @@ for (const source of SOURCES) {
           .map(({ reason, features: count }) => `${count} (${reason})`)
           .join("; ");
   lines.push(
-    `| ${source.title} | ${source.licence} | ${features} | ${regions} | ${skippedNote} |`,
+    `| ${source.title} | ${source.license} | ${features} | ${regions} | ${skippedNote} |`,
   );
 }
-const summary = summarise(allRuns, judgements);
+const summary = summarize(allRuns, judgments);
 const sample = HEURISTIC_RULES.flatMap((rule) =>
   evenlySpaced(
     summary.unjudged.filter((finding) => finding.rule === rule),
@@ -178,7 +178,7 @@ const sample = HEURISTIC_RULES.flatMap((rule) =>
 lines.push("", formatSummary({ rows: summary.rows, unjudged: sample }));
 if (sample.length < summary.unjudged.length) {
   lines.push(
-    `${summary.unjudged.length} findings have no judgement; ${sample.length} are listed, up to ${SAMPLE_SIZE} for each rule.`,
+    `${summary.unjudged.length} findings have no judgment; ${sample.length} are listed, up to ${SAMPLE_SIZE} for each rule.`,
   );
 }
 process.stdout.write(`${lines.join("\n")}\n`);

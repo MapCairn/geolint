@@ -54,7 +54,7 @@ const LAUNCHED_PUBLISH = [
   "npx -y npm@11.19.1 publish --tag next",
 ];
 
-/** Commands that tag, release or change the manifest's publish state: allowed, because a request that names the release step authorises it. */
+/** Commands that tag, release or change the manifest's publish state: allowed, because a request that names the release step authorizes it. */
 const RELEASE_STATE_COMMANDS = [
   "npm version patch",
   "npm version 1.0.0 --no-git-tag-version",

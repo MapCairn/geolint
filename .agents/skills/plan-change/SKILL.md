@@ -7,7 +7,7 @@ description: Write a plan in docs/plans/ for a large geolint change, one that de
 
 `docs/plans/README.md` says what a plan is and when one is needed; read it first. Most issues need no plan, only design notes and a task list in the issue (`pick-up-issue`, section 3). This skill covers the plan and its pull request. Turning a merged plan into issues is the `split-plan` skill.
 
-Example: an issue asks for an NDJSON reader. It adds a `Reader`, changes how the command picks one and what the library exports, so it decides a public API and gets a plan. Its open questions (how the command recognises the format, whether `--fix` supports it) go to the maintainer with a recommendation.
+Example: an issue asks for an NDJSON reader. It adds a `Reader`, changes how the command picks one and what the library exports, so it decides a public API and gets a plan. Its open questions (how the command recognizes the format, whether `--fix` supports it) go to the maintainer with a recommendation.
 
 ## 1. Check a plan is needed
 
@@ -47,7 +47,7 @@ What could go wrong and how it is contained.
 Decisions made, with the date and reason. Open questions, each with a recommendation.
 ```
 
-For each open choice, give the cost to build and keep against the benefit, and recommend the simpler option. Neutral voice, British English, em dashes only where natural. No maintainer name, no commercial comparison, no assistant attribution.
+For each open choice, give the cost to build and keep against the benefit, and recommend the simpler option. Neutral voice, American English, em dashes only where natural. No maintainer name, no commercial comparison, no assistant attribution.
 
 ## 4. Open the pull request
 
@@ -57,7 +57,7 @@ First decide whether the work starts straight away. It does not when the maintai
 
 1. Add the plan to the list at the end of `docs/plans/README.md`.
 2. Branch `docs/plan-<short-name>` from the project's `main`, run `pnpm run lint`, commit as `docs(plans): <title>`, push.
-3. Continue with `land-pr`. The description says `Part of #<n>` and asks reviewers for the open questions. A plan is reviewed, not merged on your own authority unless a human authorised it.
+3. Continue with `land-pr`. The description says `Part of #<n>` and asks reviewers for the open questions. A plan is reviewed, not merged on your own authority unless a human authorized it.
 4. Before it merges, a reviewer other than the author verifies the plan against `main`: every file, symbol and call the plan names exists and works as it says, the steps build in the order given, and nothing a step needs is left without a supplier.
 5. After it merges, link the plan from the tracking issue and tick its "Plan" task, editing from the current body (`node scripts/agents/issue-body.mjs <n> <file>`, saved outside the repository as `pick-up-issue` section 4 says) so nothing is overwritten.
 

@@ -31,15 +31,15 @@ const VERTICES_PER_FEATURE = 24;
  * `winding-order` finding.
  */
 function feature(random, index, wrongWinding) {
-  const centreLongitude = -170 + random() * 340;
-  const centreLatitude = -75 + random() * 150;
+  const centerLongitude = -170 + random() * 340;
+  const centerLatitude = -75 + random() * 150;
   const ring = [];
   for (let i = 0; i < VERTICES_PER_FEATURE; i++) {
     const angle = (i / VERTICES_PER_FEATURE) * 2 * Math.PI;
     const radius = 0.01 + random() * 0.01;
     ring.push([
-      +(centreLongitude + radius * Math.cos(angle)).toFixed(6),
-      +(centreLatitude + radius * Math.sin(angle)).toFixed(6),
+      +(centerLongitude + radius * Math.cos(angle)).toFixed(6),
+      +(centerLatitude + radius * Math.sin(angle)).toFixed(6),
     ]);
   }
   if (wrongWinding) {
@@ -87,7 +87,7 @@ export async function writeCollection(path, bytes, seed = 1, options = {}) {
   return count;
 }
 
-/** The distance between neighbouring vertices of the polygon's two zigzag edges, in degrees. */
+/** The distance between neighboring vertices of the polygon's two zigzag edges, in degrees. */
 const TOOTH_WIDTH = 0.0001;
 /** How far the teeth of the polygon's edges reach from its middle line, in degrees. */
 const TOOTH_NEAR = 0.5;

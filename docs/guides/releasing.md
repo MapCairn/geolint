@@ -1,6 +1,6 @@
 # Releasing
 
-How `@mapcairn/geolint` is released: what the `release` skill and the release workflow do, and the steps only the maintainer takes. A request that names a release step authorises an agent to take it and the steps after it (`AGENTS.md`, "Autonomy"); an agent follows the flow below and reports once at the end.
+How `@mapcairn/geolint` is released: what the `release` skill and the release workflow do, and the steps only the maintainer takes. A request that names a release step authorizes an agent to take it and the steps after it (`AGENTS.md`, "Autonomy"); an agent follows the flow below and reports once at the end.
 
 ## How a release works
 

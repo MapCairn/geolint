@@ -37,7 +37,7 @@ describe("silencedShares", () => {
     expect(silencedShares(outlines(0), outlines(0), 1)).toEqual([]);
   });
 
-  it("gives the share of a country's cells that a neighbour's region newly reaches", () => {
+  it("gives the share of a country's cells that a neighbor's region newly reaches", () => {
     // B has 11 by 11 cells at a step of 1; A's region now covers x = 11 and 12.
     const [pair, ...others] = silencedShares(outlines(0), outlines(2), 1);
     expect(others).toEqual([]);

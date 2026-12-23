@@ -14,7 +14,7 @@ export interface Run {
 
 /**
  * Runs the command in `cwd` with fake streams and returns what it wrote. For
- * tests: `io` replaces members of the fake surroundings (colour, say).
+ * tests: `io` replaces members of the fake surroundings (color, say).
  */
 export async function runCli(
   args: readonly string[],

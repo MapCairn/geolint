@@ -805,10 +805,10 @@ describe("unsupported markup", () => {
     }
   });
 
-  it("flags text whose rendering may differ after Unicode normalisation", () => {
+  it("flags text whose rendering may differ after Unicode normalization", () => {
     const line = formatItem("someone", "NONE", "Cafe\u0301", null);
     expect(line).toContain(
-      "Unicode normalisation may change how the text is rendered",
+      "Unicode normalization may change how the text is rendered",
     );
   });
 });

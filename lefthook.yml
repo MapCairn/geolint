@@ -5,10 +5,10 @@ pre-commit:
       stage_fixed: true
     depcruise:
       run: pnpm run depcruise
-    licence:
-      run: pnpm run licence
-    licence-deps:
-      run: pnpm run licence:deps
+    license:
+      run: pnpm run license
+    license-deps:
+      run: pnpm run license:deps
     agents:
       run: pnpm run agents:check
     names:

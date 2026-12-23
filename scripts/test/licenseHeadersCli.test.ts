@@ -15,14 +15,14 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const SCRIPT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  "../licenceHeaders.mjs",
+  "../licenseHeaders.mjs",
 );
 const AGPL =
   "// SPDX-License-Identifier: AGPL-3.0-only\n// Copyright MapCairn contributors\n";
 const APACHE =
   "// SPDX-License-Identifier: Apache-2.0\n// Copyright MapCairn contributors\n";
 
-describe("scripts/licenceHeaders.mjs, run as a command", () => {
+describe("scripts/licenseHeaders.mjs, run as a command", () => {
   let root: string;
 
   function put(file: string, text: string): void {
@@ -40,7 +40,7 @@ describe("scripts/licenceHeaders.mjs, run as a command", () => {
   }
 
   beforeEach(() => {
-    root = mkdtempSync(path.join(tmpdir(), "geolint-licence-"));
+    root = mkdtempSync(path.join(tmpdir(), "geolint-license-"));
     spawnSync("git", ["init", "-q"], { cwd: root });
   });
 
@@ -57,7 +57,7 @@ describe("scripts/licenceHeaders.mjs, run as a command", () => {
     expect(result.stdout).toContain("every source file has the right one");
   });
 
-  it("fails and names a file with another licence or none", () => {
+  it("fails and names a file with another license or none", () => {
     put("src/a.ts", `${AGPL}export {};\n`);
     put("scripts/b.cjs", "module.exports = {};\n");
     const result = run();
@@ -66,7 +66,7 @@ describe("scripts/licenceHeaders.mjs, run as a command", () => {
     expect(result.stderr).toContain("scripts/b.cjs");
   });
 
-  it("does not accept a header that names two licences", () => {
+  it("does not accept a header that names two licenses", () => {
     put(
       "src/a.ts",
       "// SPDX-License-Identifier: Apache-2.0 OR AGPL-3.0-only\nexport {};\n",
@@ -85,7 +85,7 @@ describe("scripts/licenceHeaders.mjs, run as a command", () => {
     expect(readFileSync(path.join(root, "src/wrong.ts"), "utf8")).toBe(
       `${AGPL}export {};\n`,
     );
-    expect(result.stderr).toContain("name a different licence");
+    expect(result.stderr).toContain("name a different license");
   });
 
   it("does not add a second header with --write to a file that names an expression", () => {
@@ -95,7 +95,7 @@ describe("scripts/licenceHeaders.mjs, run as a command", () => {
     const result = run("--write");
     expect(readFileSync(path.join(root, "src/dual.ts"), "utf8")).toBe(dual);
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain("name a different licence");
+    expect(result.stderr).toContain("name a different license");
   });
 
   it("succeeds with --write when only headers were missing", () => {

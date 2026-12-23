@@ -20,7 +20,7 @@
  * Exit codes: 0 clean, 1 a name was found, 2 the check could not run, which is
  * never read as a clean result.
  *
- * Text is lower-cased, normalised (Unicode NFKD), stripped of accents and
+ * Text is lower-cased, normalized (Unicode NFKD), stripped of accents and
  * invisible characters, then split into runs of letters and digits, so case,
  * accents, full-width letters and zero-width or direction-changing characters
  * do not hide a name. It only reads, and sends nothing anywhere except the
@@ -47,7 +47,7 @@ const BINARY_SNIFF_BYTES = 8000;
  * One forbidden word, stored as the SHA-256 hash of its lower-case form.
  *
  * @typedef {object} ForbiddenName
- * @property {string} hash Hex SHA-256 of the word as `hash <word>` normalises it.
+ * @property {string} hash Hex SHA-256 of the word as `hash <word>` normalizes it.
  * @property {number} length The word's length in characters; a substring match hashes substrings of this length.
  * @property {boolean} whole True when only a token equal to the word counts (for a short word that would otherwise match inside ordinary words); false when the word is also forbidden inside a longer token.
  */
@@ -109,7 +109,7 @@ const BINARY_EXTENSIONS = new Set([
 ]);
 
 /**
- * Lower-cases text, normalises it (NFKD), removes accents and invisible
+ * Lower-cases text, normalizes it (NFKD), removes accents and invisible
  * characters, and splits it into runs of letters and digits.
  *
  * @param {string} text

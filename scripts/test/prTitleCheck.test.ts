@@ -39,7 +39,7 @@ describe("titleProblem", () => {
   it.each([
     ["no type", "Update stuff"],
     ["an unknown type", "update: change things"],
-    ["a capitalised type", "Fix: change things"],
+    ["a capitalized type", "Fix: change things"],
     ["no description", "fix:"],
     ["a blank description", "fix:   "],
     ["no space after the colon", "fix:change things"],

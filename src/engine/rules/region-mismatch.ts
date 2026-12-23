@@ -83,7 +83,7 @@ function swallowsRegion(box: Box, lookup: Lookup): boolean {
   });
 }
 
-const NUMBER = new Intl.NumberFormat("en-GB");
+const NUMBER = new Intl.NumberFormat("en-US");
 
 /** How many positions were tested against the outlines: at most `SAMPLE_SIZE` for each geometry. */
 function checkedCount(leaves: readonly LeafGeometry[]): number {
