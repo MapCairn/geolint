@@ -33,7 +33,7 @@ Skip a line that does not apply without comment. Each line names the place to lo
 
 **Files and the command (`src/node`, `src/cli`)**
 
-- `--fix` writes only `<name>.fixed.geojson` beside the input and never changes the input file. A name that already exists, a link, a path with `..` and a read-only directory are handled without writing elsewhere.
+- `--fix` writes only `<name>.fixed.<ext>` beside the input and never changes the input file. `--write` changes only the files it was given or found by expansion, and never leaves one half written. A name that already exists, a link, a path with `..` and a read-only directory are handled without writing elsewhere.
 - A glob or a path in the arguments reaches only the files it names; a link cannot send a read or a write outside them unnoticed.
 - Worker threads receive data and return results only; no input text is evaluated, and a worker that fails is reported and not silently dropped.
 - The command makes no network request and sends no repository or input data anywhere.
