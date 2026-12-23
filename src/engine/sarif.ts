@@ -19,7 +19,7 @@ const LEVELS: Readonly<Record<Severity, SarifLevel>> = {
 /** The name SARIF shows for standard input. */
 const STDIN_URI = "stdin";
 
-/** A Windows drive path after its slashes are normalised, such as `C:/data/x.geojson`. */
+/** A Windows drive path after its slashes are normalized, such as `C:/data/x.geojson`. */
 const DRIVE_PATH = /^[A-Za-z]:\//;
 
 /**

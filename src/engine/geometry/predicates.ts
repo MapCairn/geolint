@@ -89,7 +89,7 @@ function extremeVertex(vertices: readonly Position[]): number {
 }
 
 /** The nearest vertex from `from` that is not the same point, walking by `direction` (1 or -1). */
-function neighbour(
+function neighbor(
   vertices: readonly Position[],
   from: number,
   direction: 1 | -1,
@@ -112,7 +112,7 @@ function neighbour(
  * has no area (fewer than three distinct vertices, or all collinear).
  *
  * It turns at the lowest, then left-most, vertex, which is always on the convex
- * hull, using the robust predicate with the nearest neighbours that are not the
+ * hull, using the robust predicate with the nearest neighbors that are not the
  * same point. That gives the right answer for a ring so thin that the shoelace
  * sum rounds to zero. A ring that crosses itself has no single winding, and for
  * one this reports the turn at the extreme vertex.
@@ -123,8 +123,8 @@ export function ringOrientation(ring: readonly Position[]): -1 | 0 | 1 {
     return 0;
   }
   const lowest = extremeVertex(vertices);
-  const previous = neighbour(vertices, lowest, -1);
-  const next = neighbour(vertices, lowest, 1);
+  const previous = neighbor(vertices, lowest, -1);
+  const next = neighbor(vertices, lowest, 1);
   if (previous === undefined || next === undefined) {
     return 0;
   }

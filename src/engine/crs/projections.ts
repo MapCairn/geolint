@@ -13,7 +13,7 @@ export interface Ellipsoid {
 /** The WGS 84 ellipsoid, which GPS and GeoJSON use. */
 export const WGS84: Ellipsoid = { a: 6378137, f: 1 / 298.257223563 };
 
-/** The GRS 80 ellipsoid, which ETRS89 and so Lambert-93 and the Irish grid use. It differs from WGS 84 by less than a millimetre. */
+/** The GRS 80 ellipsoid, which ETRS89 and so Lambert-93 and the Irish grid use. It differs from WGS 84 by less than a millimeter. */
 export const GRS80: Ellipsoid = { a: 6378137, f: 1 / 298.257222101 };
 
 /** The Airy 1830 ellipsoid, which the British National Grid uses. */
@@ -61,7 +61,7 @@ function conformalLatitude(latitude: number, e: number): number {
   );
 }
 
-/** A map projection's inverse: longitude and latitude from easting and northing in metres. */
+/** A map projection's inverse: longitude and latitude from easting and northing in meters. */
 export type InverseProjection = (easting: number, northing: number) => LonLat;
 
 /** The definition of a transverse Mercator projection (UTM, a national grid). */
@@ -89,8 +89,8 @@ function krugerSum(
 
 /**
  * The inverse of a transverse Mercator projection, by the Krüger series
- * (accurate to a millimetre within a few degrees of the central meridian, and
- * good to a metre far beyond it). The series coefficients, the rectifying
+ * (accurate to a millimeter within a few degrees of the central meridian, and
+ * good to a meter far beyond it). The series coefficients, the rectifying
  * radius and the origin are worked out once, when the function is made.
  */
 export function transverseMercator(
@@ -212,10 +212,10 @@ export function lambertConformalConic(
   };
 }
 
-/** The radius of the sphere Web Mercator uses, in metres. */
+/** The radius of the sphere Web Mercator uses, in meters. */
 export const WEB_MERCATOR_RADIUS = WGS84.a;
 
-/** Longitude and latitude from Web Mercator (EPSG:3857) metres. */
+/** Longitude and latitude from Web Mercator (EPSG:3857) meters. */
 export function inverseWebMercator(x: number, y: number): LonLat {
   return [
     x / WEB_MERCATOR_RADIUS / DEGREES,

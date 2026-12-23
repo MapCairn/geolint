@@ -4,16 +4,16 @@ import type { Position } from "./predicates.js";
 import { orientation, samePosition, xOf, yOf } from "./predicates.js";
 
 /**
- * Whether `position` is below `centre`, which puts its direction in the lower
+ * Whether `position` is below `center`, which puts its direction in the lower
  * half of the turn (angles above half a turn, up to a full one). The test is
  * exact, as it only compares coordinates.
  */
-function isBelow(centre: Position, position: Position): boolean {
-  return yOf(position) < yOf(centre);
+function isBelow(center: Position, position: Position): boolean {
+  return yOf(position) < yOf(center);
 }
 
 /** The mean of the vertices, or undefined when it is not a finite position. */
-function centreOf(
+function centerOf(
   ring: readonly Position[],
   vertices: number,
 ): Position | undefined {
@@ -23,9 +23,9 @@ function centreOf(
     sumX += xOf(ring[index] as Position);
     sumY += yOf(ring[index] as Position);
   }
-  const centre = [sumX / vertices, sumY / vertices] as const;
-  return Number.isFinite(centre[0]) && Number.isFinite(centre[1])
-    ? centre
+  const center = [sumX / vertices, sumY / vertices] as const;
+  return Number.isFinite(center[0]) && Number.isFinite(center[1])
+    ? center
     : undefined;
 }
 
@@ -56,11 +56,11 @@ export function isProvablySimpleRing(ring: readonly Position[]): boolean {
     return false;
   }
   const edges = ring.length - 1;
-  const centre = centreOf(ring, edges);
-  if (centre === undefined) {
+  const center = centerOf(ring, edges);
+  if (center === undefined) {
     return false;
   }
-  const turn = orientation(centre, first, ring[1] as Position);
+  const turn = orientation(center, first, ring[1] as Position);
   if (turn === 0) {
     return false;
   }
@@ -68,10 +68,10 @@ export function isProvablySimpleRing(ring: readonly Position[]): boolean {
   for (let index = 0; index < edges; index++) {
     const from = ring[index] as Position;
     const to = ring[index + 1] as Position;
-    if (orientation(centre, from, to) !== turn) {
+    if (orientation(center, from, to) !== turn) {
       return false;
     }
-    if (isBelow(centre, from) && !isBelow(centre, to)) {
+    if (isBelow(center, from) && !isBelow(center, to)) {
       halfTurns += 1;
     }
   }

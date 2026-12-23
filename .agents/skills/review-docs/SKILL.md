@@ -1,6 +1,6 @@
 ---
 name: review-docs
-description: "Check that geolint documents are true: every named command, file, option, rule id, exit code, number and behaviour verified against the code, no planned feature described as existing, documents that mirror each other in step, and the project's writing rules. Use when asked to review or audit documentation, for any pull request that changes Markdown or a skill or agent file, and before a documentation change merges. It reads documents against the code; land-pr covers the pull request itself."
+description: "Check that geolint documents are true: every named command, file, option, rule id, exit code, number and behavior verified against the code, no planned feature described as existing, documents that mirror each other in step, and the project's writing rules. Use when asked to review or audit documentation, for any pull request that changes Markdown or a skill or agent file, and before a documentation change merges. It reads documents against the code; land-pr covers the pull request itself."
 ---
 
 # Review docs
@@ -26,9 +26,9 @@ Read the document line by line. A sentence that states a fact is checked in the 
 | a command or script                 | `package.json`; read what the script runs                               |
 | a command line option or exit code  | `src/cli`, and the CLI tests                                            |
 | a rule id, severity or confidence   | the rule in `src/engine/rules`, its registry line and its fixtures      |
-| an exported name                    | `src/index.ts` and `src/node/index.ts`, then the source for behaviour   |
+| an exported name                    | `src/index.ts` and `src/node/index.ts`, then the source for behavior   |
 | a number, limit or timeout          | the named constant; a figure with no constant behind it is reported     |
-| a dependency or its licence         | `package.json`, `ATTRIBUTIONS.md`, `NOTICE`, `src/testing/licences.ts`  |
+| a dependency or its license         | `package.json`, `ATTRIBUTIONS.md`, `NOTICE`, `src/testing/licenses.ts`  |
 | a CI check, workflow or job         | `.github/workflows`                                                     |
 | what a test or a check proves       | read the test: a claim about what it covers must match its assertions   |
 | a speed or memory figure            | `bench/` and the README's "Performance"; a figure nobody measured is reported |
@@ -44,7 +44,7 @@ Treat these words as claims to count, not as style: "all", "every", "none", "onl
 
 ## 5. Check the writing rules
 
-Apply the rules in `AGENTS.md` ("Conventions") to the changed text only: British English, sentence-case headings, plain specific prose with no puffery, no em dash used as the default connector, no assistant attribution in a pull request or issue, no maintainer name, no commercial comparison. Do not add a second style guide and do not rewrite for taste.
+Apply the rules in `AGENTS.md` ("Conventions") to the changed text only: American spelling, sentence-case headings, plain specific prose with no puffery, no em dash used as the default connector, no assistant attribution in a pull request or issue, no maintainer name, no commercial comparison. Do not add a second style guide and do not rewrite for taste.
 
 ## 6. Report
 

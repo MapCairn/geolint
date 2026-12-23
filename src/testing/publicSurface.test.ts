@@ -60,7 +60,7 @@ const ENGINE_EXPORTS = [
   "parseConfig",
   "rules",
   "sarifReportPieces",
-  "summarise",
+  "summarize",
   "textReportPieces",
 ];
 

@@ -2,9 +2,9 @@
 // Copyright MapCairn contributors
 
 /**
- * Whether the report should be coloured when no `--color` or `--no-color` was
+ * Whether the report should be colored when no `--color` or `--no-color` was
  * given: `NO_COLOR` (set to anything but empty) turns it off, `FORCE_COLOR`
- * turns it on unless it is `0` or `false`, and otherwise a terminal gets colour
+ * turns it on unless it is `0` or `false`, and otherwise a terminal gets color
  * and a pipe or file does not.
  */
 export function colorEnabled(

@@ -59,7 +59,7 @@ export interface CliIo {
   readonly cwd: string;
   /** The worker script that lints files for `--jobs`, which the built command keeps beside this file. */
   readonly workerUrl: URL;
-  /** Whether the text report is coloured unless `--color` or `--no-color` says otherwise. Default off. */
+  /** Whether the text report is colored unless `--color` or `--no-color` says otherwise. Default off. */
   readonly color?: boolean;
 }
 
@@ -81,7 +81,7 @@ Options:
                          The lowest severity that gives a failing exit code (default warning)
   --config <file>        Read this configuration file (default: the nearest geolint.config.json)
   --no-config            Do not read a configuration file
-  --color, --no-color    Colour the severity in text output (default: on for a terminal)
+  --color, --no-color    Color the severity in text output (default: on for a terminal)
   --jobs <n>             Lint files in n worker threads (default: the number of processors)
   --fix                  Write <name>.fixed.geojson (or .fixed.<ext> for a line-based file) with the safe
                          repairs applied (the original is not changed)
@@ -287,7 +287,7 @@ async function lintInSequence(
 interface Settings {
   readonly config: Config;
   readonly resolver: ConfigResolver;
-  /** The configuration file as the user can recognise it, or undefined when none is read. */
+  /** The configuration file as the user can recognize it, or undefined when none is read. */
   readonly file: string | undefined;
 }
 
@@ -436,7 +436,7 @@ function reportPieces(
 /**
  * Writes one line to standard error with its control characters escaped, as
  * the text report escapes them, so a file name, a glob or input quoted in a
- * message cannot move the cursor, change colours or split the line. Every
+ * message cannot move the cursor, change colors or split the line. Every
  * line the command writes there comes through here; only the fixed usage
  * text does not.
  */

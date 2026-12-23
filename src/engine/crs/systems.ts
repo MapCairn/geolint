@@ -19,7 +19,7 @@ export interface CandidateSystem {
   readonly name: string;
   /** West, south, east and north of where the system is meant to be used, in degrees. */
   readonly areaOfUse: readonly [number, number, number, number];
-  /** Longitude and latitude from the system's x and y, in metres. */
+  /** Longitude and latitude from the system's x and y, in meters. */
   readonly inverse: (x: number, y: number) => LonLat;
   /** Why a pair of numbers could be in this system, written for the finding. */
   readonly describeRange: string;
@@ -52,7 +52,7 @@ const UTM_ZONE_WIDTH = 6;
 
 const UTM_HALF_ZONE = UTM_ZONE_WIDTH / 2;
 
-/** The central meridian of a notional zone 0, so zone 1 is centred on 177 degrees west. */
+/** The central meridian of a notional zone 0, so zone 1 is centered on 177 degrees west. */
 const UTM_ZONE_ORIGIN = -180 - UTM_HALF_ZONE;
 const UTM_ZONES = 60;
 const UTM_SCALE = 0.9996;
@@ -127,7 +127,7 @@ const webMercator: CandidateSystem = {
   ],
   inverse: inverseWebMercator,
   describeRange:
-    "metres from the equator and the prime meridian, up to about 20 million",
+    "meters from the equator and the prime meridian, up to about 20 million",
 };
 
 /** West, south, east and north of the area the British National Grid covers, in degrees. */
@@ -412,7 +412,7 @@ const LO_ZONES: readonly LoZone[] = [
 
 /**
  * One Lo zone. The registry gives its axes as westing then southing, so the
- * first number is metres west of the central meridian and the second is metres
+ * first number is meters west of the central meridian and the second is meters
  * south of the equator: both are the negatives of an ordinary easting and northing.
  */
 function loSystem(zone: LoZone): CandidateSystem {

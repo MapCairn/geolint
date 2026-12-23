@@ -10,7 +10,7 @@ const CONTEXT: RuleContext = { regions: [], countries: undefined };
 const CIRCLE_DEGREES = 360;
 const STAR_POINTS = 21;
 const ZIGZAG_SEGMENTS = 14;
-/** Petals of the flower ring: 16,000 of its edges meet at the centre. */
+/** Petals of the flower ring: 16,000 of its edges meet at the center. */
 const FLOWER_PETALS = 8000;
 const FLOWER_RADIUS = 1000;
 /** Checking the 16,000 edges pair by pair takes over a minute; the sweep takes a fraction of a second. */
@@ -57,11 +57,11 @@ const SQUARE = [
   [0, 0],
 ];
 
-/** The two outer corners of thin triangular petal number `petal` of the flower, whose other corner is the centre. */
+/** The two outer corners of thin triangular petal number `petal` of the flower, whose other corner is the center. */
 function petalTips(petal: number): number[][] {
-  const centre = (2 * Math.PI * petal) / FLOWER_PETALS;
+  const center = (2 * Math.PI * petal) / FLOWER_PETALS;
   const half = Math.PI / (4 * FLOWER_PETALS);
-  return [centre - half, centre + half].map((angle) => [
+  return [center - half, center + half].map((angle) => [
     FLOWER_RADIUS * Math.cos(angle),
     FLOWER_RADIUS * Math.sin(angle),
   ]);

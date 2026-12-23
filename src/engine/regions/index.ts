@@ -2,21 +2,21 @@
 // Copyright MapCairn contributors
 import type { CountryIndex } from "../types.js";
 import {
-  type CountryArtefact,
+  type CountryArtifact,
   type CountryRecord,
   createCountryIndex,
 } from "./countryIndex.js";
 
-export { type CountryArtefact, type CountryRecord, createCountryIndex };
+export { type CountryArtifact, type CountryRecord, createCountryIndex };
 
 /**
- * A loader that reads the artefact on its first call and keeps the index for the
+ * A loader that reads the artifact on its first call and keeps the index for the
  * rest of the process. A load that fails is not kept: the next call reads again,
  * so a read that failed once (a file briefly unavailable) does not make every
  * later call fail with the same error.
  */
 export function createCountryLoader(
-  read: () => Promise<CountryArtefact>,
+  read: () => Promise<CountryArtifact>,
 ): () => Promise<CountryIndex> {
   let loading: Promise<CountryIndex> | undefined;
   return () => {
@@ -39,5 +39,5 @@ export function createCountryLoader(
 export const loadCountries: () => Promise<CountryIndex> = createCountryLoader(
   async () =>
     (await import("./countries.json", { with: { type: "json" } }))
-      .default as CountryArtefact,
+      .default as CountryArtifact,
 );

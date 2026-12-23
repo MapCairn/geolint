@@ -179,7 +179,7 @@ describe("the shipped list", () => {
 });
 
 describe("hashWord", () => {
-  it("returns the hash and the length of one word, normalised like the check", () => {
+  it("returns the hash and the length of one word, normalized like the check", () => {
     expect(hashWord("ExampleName")).toEqual({
       hash: entry(LONG_WORD, false).hash,
       length: LONG_WORD.length,

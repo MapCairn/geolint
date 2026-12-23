@@ -67,7 +67,7 @@ function escapeControl(code: number): string {
  * Replaces control characters (an escape sequence in a `crs` name that a message
  * echoes, a newline in a file name) with `\xNN`, `\n` or `\t`, and line
  * separators and bidirectional controls with `\uNNNN`, so that text output
- * cannot move the cursor, change colours, reorder what is shown or split a
+ * cannot move the cursor, change colors, reorder what is shown or split a
  * finding over two lines.
  * A text with none comes back as it is, and one with some is cut and joined in
  * one go, because adding a character at a time to a string builds a chain of

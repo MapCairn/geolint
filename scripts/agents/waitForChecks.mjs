@@ -20,7 +20,7 @@
  * non-empty list in which every name is in the full list as passing, so a
  * check that registers late (a matrix job) or one that flaps cannot slip
  * through. A pull request with no required check never passes. A failed or
- * cancelled check on the current head ends the wait at once; one seen while
+ * canceled check on the current head ends the wait at once; one seen while
  * the head was changing is ignored, because it belongs to the older head, and
  * the wait starts again.
  *
@@ -103,13 +103,13 @@ export function parseArguments(args) {
 
 /**
  * Whether the checks have passed, failed or are still running. No check at all
- * is pending, because none has started. A failed or cancelled check decides it
+ * is pending, because none has started. A failed or canceled check decides it
  * before the rest finish.
  *
  * @param {Check[]} checks
  * @returns {{ result: "pass" | "fail" | "pending", passed: number, pending: number, failed: number }}
  */
-export function summarise(checks) {
+export function summarize(checks) {
   const count = (/** @type {string[]} */ buckets) =>
     checks.filter((check) => buckets.includes(check.bucket)).length;
   const passed = count(["pass", "skipping"]);
@@ -267,7 +267,7 @@ export async function wait(number, timeoutSeconds, dependencies = {}) {
     const checks = readChecks(number, run);
     const required = readChecks(number, run, true);
     const after = readHead(number, run);
-    const { result, passed, pending, failed } = summarise(checks);
+    const { result, passed, pending, failed } = summarize(checks);
     const names = [checks, required]
       .map((list) =>
         list

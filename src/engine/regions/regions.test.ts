@@ -2,7 +2,7 @@
 // Copyright MapCairn contributors
 import { describe, expect, it } from "vitest";
 import {
-  type CountryArtefact,
+  type CountryArtifact,
   createCountryIndex,
   createCountryLoader,
   loadCountries,
@@ -24,7 +24,7 @@ function ring(...points: [number, number][]): number[] {
 const square = ring([0, 0], [10, 0], [10, 10], [0, 10], [0, 0]);
 const hole = ring([3, 3], [7, 3], [7, 7], [3, 7], [3, 3]);
 
-const tiny: CountryArtefact = {
+const tiny: CountryArtifact = {
   format: 1,
   quantum: 1,
   countries: [
@@ -148,7 +148,7 @@ describe("createCountryIndex", () => {
 });
 
 describe("createCountryLoader", () => {
-  const artefact: CountryArtefact = {
+  const artifact: CountryArtifact = {
     format: 1,
     quantum: 1,
     countries: [
@@ -164,7 +164,7 @@ describe("createCountryLoader", () => {
     let reads = 0;
     const load = createCountryLoader(async () => {
       reads += 1;
-      return artefact;
+      return artifact;
     });
     const [first, second] = await Promise.all([load(), load()]);
     expect(first).toBe(second);
@@ -180,7 +180,7 @@ describe("createCountryLoader", () => {
       if (reads === 1) {
         throw new Error("the file was not there");
       }
-      return artefact;
+      return artifact;
     });
     await expect(load()).rejects.toThrow("the file was not there");
     expect((await load()).has("AA")).toBe(true);
@@ -274,7 +274,7 @@ describe("the bundled country outlines", () => {
     expect(countries.contains("AQ", 166.749102, -77.846938)).toBe(true);
   });
 
-  it("does not widen a neighbour's region over a small country: Bahrain is not in Saudi Arabia, nor Luxembourg in Belgium", async () => {
+  it("does not widen a neighbor's region over a small country: Bahrain is not in Saudi Arabia, nor Luxembourg in Belgium", async () => {
     const countries = await loadCountries();
     expect(countries.contains("SA", 50.55, 26.07)).toBe(false);
     expect(countries.contains("BE", 6.13, 49.61)).toBe(false);

@@ -3,8 +3,8 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 
-/** The licences geolint's dependency tree may contain. */
-export const PERMISSIVE_LICENCES: ReadonlySet<string> = new Set([
+/** The licenses geolint's dependency tree may contain. */
+export const PERMISSIVE_LICENSES: ReadonlySet<string> = new Set([
   "MIT",
   "BSD-2-Clause",
   "BSD-3-Clause",
@@ -15,13 +15,13 @@ export const PERMISSIVE_LICENCES: ReadonlySet<string> = new Set([
   "0BSD",
 ]);
 
-/** A licence family that must never appear, whatever else is offered with it. */
+/** A license family that must never appear, whatever else is offered with it. */
 const COPYLEFT = /(^|[^A-Za-z])(A|L)?GPL/i;
 
 /**
- * Whether an SPDX licence expression is acceptable: every `AND` term must be
+ * Whether an SPDX license expression is acceptable: every `AND` term must be
  * permissive, at least one `OR` alternative must be, and nothing may name a
- * GPL, LGPL or AGPL licence anywhere in the expression.
+ * GPL, LGPL or AGPL license anywhere in the expression.
  */
 export function isPermissive(expression: string): boolean {
   if (COPYLEFT.test(expression)) {
@@ -33,7 +33,7 @@ export function isPermissive(expression: string): boolean {
     .some((alternative) =>
       alternative
         .split(/\s+AND\s+/)
-        .every((term) => PERMISSIVE_LICENCES.has(term.trim())),
+        .every((term) => PERMISSIVE_LICENSES.has(term.trim())),
     );
 }
 
@@ -43,8 +43,8 @@ interface PackageJson {
   readonly dependencies?: Readonly<Record<string, string>>;
 }
 
-/** The licence a manifest declares, or `undefined` when it declares none. */
-export function declaredLicence(manifest: PackageJson): string | undefined {
+/** The license a manifest declares, or `undefined` when it declares none. */
+export function declaredLicense(manifest: PackageJson): string | undefined {
   const { license } = manifest;
   if (typeof license === "string") {
     return license;
@@ -75,11 +75,11 @@ function locate(name: string, from: string): string | undefined {
   }
 }
 
-/** A package found in the production tree, and the licence its manifest declares. */
+/** A package found in the production tree, and the license its manifest declares. */
 export interface InstalledPackage {
   readonly name: string;
   /** The SPDX expression from the manifest, or undefined when it declares none. */
-  readonly licence: string | undefined;
+  readonly license: string | undefined;
 }
 
 /**
@@ -101,7 +101,7 @@ export function productionTree(packageDirectory: string): InstalledPackage[] {
       const manifest = readManifest(directory);
       const key = `${name}@${directory}`;
       if (!seen.has(key)) {
-        seen.set(key, { name, licence: declaredLicence(manifest) });
+        seen.set(key, { name, license: declaredLicense(manifest) });
         queue.push({ manifest, directory });
       }
     }

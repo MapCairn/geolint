@@ -3,7 +3,7 @@
 import Flatbush from "flatbush";
 import type { CountryIndex } from "../types.js";
 
-/** One country in the artefact: polygons, each a list of rings of delta-encoded integers. */
+/** One country in the artifact: polygons, each a list of rings of delta-encoded integers. */
 export interface CountryRecord {
   /** ISO 3166-1 alpha-2 code. */
   readonly code: string;
@@ -14,7 +14,7 @@ export interface CountryRecord {
 }
 
 /** The shape of `countries.json`, built by `scripts/build-countries.mjs`. */
-export interface CountryArtefact {
+export interface CountryArtifact {
   readonly format: number;
   /** Coordinates are whole multiples of `1 / quantum` degrees. */
   readonly quantum: number;
@@ -128,15 +128,15 @@ function box(ring: Ring, margin: number): [number, number, number, number] {
   return [minX - margin, minY - margin, maxX + margin, maxY + margin];
 }
 
-function decodePolygons(artefact: CountryArtefact): DecodedPolygon[] {
+function decodePolygons(artifact: CountryArtifact): DecodedPolygon[] {
   const polygons: DecodedPolygon[] = [];
-  for (const country of artefact.countries) {
+  for (const country of artifact.countries) {
     for (const rings of country.polygons) {
-      const decoded = rings.map((ring) => decodeRing(ring, artefact.quantum));
+      const decoded = rings.map((ring) => decodeRing(ring, artifact.quantum));
       if (decoded.length > 0) {
         polygons.push({
           code: country.code,
-          tolerance: country.tolerance / artefact.quantum,
+          tolerance: country.tolerance / artifact.quantum,
           rings: decoded,
         });
       }
@@ -211,20 +211,20 @@ function containsInCountry(
 }
 
 /**
- * Builds a country lookup from the artefact. Polygons are indexed by their
+ * Builds a country lookup from the artifact. Polygons are indexed by their
  * bounding boxes (grown by the country's tolerance) in an R-tree, so a lookup
  * touches only the polygons near the point.
  *
  * `contains` is true for a position inside a polygon of the country, or within
  * the country's tolerance of its outline. The tolerance exists because the
- * outlines are coarse: at 1:110m a real coastline can be tens of kilometres
+ * outlines are coarse: at 1:110m a real coastline can be tens of kilometers
  * from the drawn one. A country can have several records, one for each scale of
  * outline, each with its own tolerance; a position is in the country when it is
  * in any of them.
  */
-export function createCountryIndex(artefact: CountryArtefact): CountryIndex {
-  const polygons = decodePolygons(artefact);
-  const codes = new Set(artefact.countries.map((country) => country.code));
+export function createCountryIndex(artifact: CountryArtifact): CountryIndex {
+  const polygons = decodePolygons(artifact);
+  const codes = new Set(artifact.countries.map((country) => country.code));
   const bounds = boundsByCode(polygons);
   const known = {
     has: (code: string) => codes.has(code),

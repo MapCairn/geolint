@@ -1099,11 +1099,11 @@ describe("tiny countries", () => {
     lint(onePoint(longitude, latitude), [region]);
   const VATICAN: [number, number] = [12.4534, 41.9029];
   const MONACO: [number, number] = [7.4246, 43.7384];
-  /** One kilometre of latitude, in degrees. */
-  const KILOMETRE = 1 / 111.2;
-  /** A latitude a number of kilometres north, to four decimals (so that the precision rule has nothing to say). */
-  const north = (latitude: number, kilometres: number) =>
-    Number((latitude + kilometres * KILOMETRE).toFixed(4));
+  /** One kilometer of latitude, in degrees. */
+  const KILOMETER = 1 / 111.2;
+  /** A latitude a number of kilometers north, to four decimals (so that the precision rule has nothing to say). */
+  const north = (latitude: number, kilometers: number) =>
+    Number((latitude + kilometers * KILOMETER).toFixed(4));
 
   it("points inside Vatican City and Monaco are clean", async () => {
     expect((await at(...VATICAN, "VA")).findings).toEqual([]);
@@ -1128,7 +1128,7 @@ describe("tiny countries", () => {
     ]);
   });
 
-  it("Rome's centre is reported against VA", async () => {
+  it("Rome's center is reported against VA", async () => {
     expect(marks(await at(12.4964, 41.9028, "VA"))).toEqual([
       "region-mismatch /features/0/geometry",
     ]);
@@ -1220,7 +1220,7 @@ describe("swapped cities, with and without a region", () => {
 const RADIANS = Math.PI / 180;
 const EARTH_RADIUS = 6378137;
 
-/** Web Mercator (EPSG:3857) metres from longitude and latitude. */
+/** Web Mercator (EPSG:3857) meters from longitude and latitude. */
 function webMercator(longitude: number, latitude: number): [number, number] {
   return [
     EARTH_RADIUS * longitude * RADIANS,
@@ -1376,7 +1376,7 @@ function candidatesOf(findings: readonly Finding[]): string[] {
 }
 
 describe("the projection helpers in this file", () => {
-  it("agree with the engine's inverse to a millimetre, so the cases below are honest", () => {
+  it("agree with the engine's inverse to a millimeter, so the cases below are honest", () => {
     for (const entry of PLACES) {
       const projected = utm(entry.longitude, entry.latitude);
       const [longitude, latitude] = transverseMercator({
@@ -1686,7 +1686,7 @@ describe("the heuristic rules on 44 real places", () => {
 });
 
 describe("limitations the README states, confirmed", () => {
-  it("a swapped Nairobi checked against Tanzania is not recognised, because the swap lands in Kenya", async () => {
+  it("a swapped Nairobi checked against Tanzania is not recognized, because the swap lands in Kenya", async () => {
     expect((await lint(onePoint(-1.2921, 36.8219), ["TZ"])).findings).toEqual(
       [],
     );
@@ -1698,7 +1698,7 @@ describe("limitations the README states, confirmed", () => {
     ]);
   });
 
-  it("Marion Island is quiet for ZA as written, and a swapped one is recognised: the 1:50m outline has the island", async () => {
+  it("Marion Island is quiet for ZA as written, and a swapped one is recognized: the 1:50m outline has the island", async () => {
     expect((await lint(onePoint(37.7459, -46.9), ["ZA"])).findings).toEqual([]);
     expect(marks(await lint(onePoint(-46.9, 37.7459), ["ZA"]))).toEqual([
       "coordinate-order /features/0/geometry/coordinates",
@@ -1816,11 +1816,11 @@ describe("limitations the README states, confirmed", () => {
 });
 
 describe("what the guesses do with a latitude that is merely out of range", () => {
-  // The behaviour of projected-coords on a pair that is valid when swapped
+  // The behavior of projected-coords on a pair that is valid when swapped
   // changed while these tests were being written (the rule was edited): it used
   // to report a swapped Tokyo (35.7, 139.7) as projected data, an error with
   // high confidence beside the coordinate-order note. It now leaves such a pair
-  // to coordinate-order. These pin the current behaviour.
+  // to coordinate-order. These pin the current behavior.
   it("a swapped Tokyo is a coordinate-order note and nothing else", async () => {
     const report = await lint(onePoint(35.6895, 139.6917));
     expect(

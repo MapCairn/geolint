@@ -174,7 +174,7 @@ describe("more command options", () => {
     });
   });
 
-  describe("colour", () => {
+  describe("color", () => {
     const ESC = String.fromCharCode(27);
     const colored = (args: string[], color?: boolean) =>
       runCli(args, dir, "", color === undefined ? {} : { color });
@@ -206,7 +206,7 @@ describe("more command options", () => {
       expect(result.err).toContain("cannot be used together");
     });
 
-    it("never colours JSON", async () => {
+    it("never colors JSON", async () => {
       const result = await colored(
         ["--color", "--format", "json", "clockwise.geojson"],
         true,

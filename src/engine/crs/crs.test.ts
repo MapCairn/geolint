@@ -53,7 +53,7 @@ describe("transverseMercator", () => {
     close(transverseMercator(utm31)(448251.9, 5411932.7), [2.2945, 48.8584], 3);
   });
 
-  it("honours a latitude of origin, a false northing and another ellipsoid", () => {
+  it("honors a latitude of origin, a false northing and another ellipsoid", () => {
     const bng = OTHER_SYSTEMS.find((system) => system.code === "EPSG:27700");
     close(bng?.inverse(400000, -100000) ?? [], [-2, 49], 9);
     const itm = OTHER_SYSTEMS.find((system) => system.code === "EPSG:2157");

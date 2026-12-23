@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
 /**
- * Checks, or adds, the SPDX licence header at the top of every tracked source
+ * Checks, or adds, the SPDX license header at the top of every tracked source
  * file (`.ts`, `.tsx`, `.mjs`, `.cjs`).
  *
- *   node scripts/licenceHeaders.mjs           fails and lists files with no header
- *   node scripts/licenceHeaders.mjs --write   adds the header where it is missing
+ *   node scripts/licenseHeaders.mjs           fails and lists files with no header
+ *   node scripts/licenseHeaders.mjs --write   adds the header where it is missing
  *
  * The repository is Apache-2.0, so every source file carries that identifier,
- * and a file that names another licence fails. A shebang stays on the first
+ * and a file that names another license fails. A shebang stays on the first
  * line, with the header after it. Adding is safe to repeat: a file that already
  * has the identifier is left alone.
  */
@@ -43,7 +43,7 @@ export function hasHeader(text) {
 }
 
 /**
- * Whether the first lines of the text name a licence identifier of any kind,
+ * Whether the first lines of the text name a license identifier of any kind,
  * including an expression such as `Apache-2.0 OR MIT`, which `hasHeader` does
  * not accept. `--write` uses it, so that it never adds a second header to a file
  * that already has one.
@@ -59,7 +59,7 @@ export function namesAnIdentifier(text) {
 
 /**
  * The text with the header inserted after a shebang, if there is one. A file
- * that names a different licence is not rewritten here: the check reports it.
+ * that names a different license is not rewritten here: the check reports it.
  *
  * @param {string} text
  * @returns {string}
@@ -99,21 +99,21 @@ function main() {
     for (const path of unlicensed) {
       writeFileSync(path, withHeader(readFileSync(path, "utf8")));
     }
-    console.log(`licence headers: added to ${unlicensed.length} files`);
+    console.log(`license headers: added to ${unlicensed.length} files`);
     const wrong = missing.length - unlicensed.length;
     if (wrong > 0) {
       console.error(
-        `licence headers: ${wrong} files name a different licence and were not changed`,
+        `license headers: ${wrong} files name a different license and were not changed`,
       );
       process.exit(1);
     }
   } else if (missing.length > 0) {
     console.error(
-      `licence headers: ${missing.length} files have no header, or another licence's. Run "pnpm run licence:write" to add a missing one.\n${missing.join("\n")}`,
+      `license headers: ${missing.length} files have no header, or another license's. Run "pnpm run license:write" to add a missing one.\n${missing.join("\n")}`,
     );
     process.exit(1);
   } else {
-    console.log("licence headers: every source file has the right one");
+    console.log("license headers: every source file has the right one");
   }
 }
 

@@ -1,6 +1,6 @@
 ---
 name: design-tests
-description: "Design the tests for a geolint issue or plan before the code: which behaviour each test proves, at which level (unit, fixture, property, fuzz, command, build output, benchmark), how timing and files are handled, which test fails first and why, and what mistake each test would catch. Use when picking up an issue, when writing the Tests section of a plan, or when someone asks what to test or how. Judging tests that already exist is review-tests."
+description: "Design the tests for a geolint issue or plan before the code: which behavior each test proves, at which level (unit, fixture, property, fuzz, command, build output, benchmark), how timing and files are handled, which test fails first and why, and what mistake each test would catch. Use when picking up an issue, when writing the Tests section of a plan, or when someone asks what to test or how. Judging tests that already exist is review-tests."
 ---
 
 # Design the tests
@@ -18,11 +18,11 @@ Example: a rule reports a ring as too small below an area threshold. A passing a
 
 1. `AGENTS.md` ("Engineering principles", "Definition of done") and the parts of `README.md` and `docs/plans/0001-geolint.md` that describe the code.
 2. The tests that already cover the code: the `*.test.ts` files beside it, `src/engine/fixtures.test.ts` and the folder under `fixtures/` for a rule, and the CLI tests in `src/cli`. Extend a test file before adding one, and reuse its helpers.
-3. The documents that will describe the behaviour (the README rule table, "Failure modes and limitations", TSDoc). Each sentence in them is a claim a test must be at least as strict as.
+3. The documents that will describe the behavior (the README rule table, "Failure modes and limitations", TSDoc). Each sentence in them is a claim a test must be at least as strict as.
 
-## 2. List the behaviours
+## 2. List the behaviors
 
-Write one line for each acceptance criterion and each sentence a document will carry: "when <situation>, <observable result>". An observable result is something a person or a later call can see: a finding (rule id, severity, confidence, position), the fixed text, an exit code, a report format, a file written. A private variable or a call count on your own code is not one. A behaviour with no line here has no test.
+Write one line for each acceptance criterion and each sentence a document will carry: "when <situation>, <observable result>". An observable result is something a person or a later call can see: a finding (rule id, severity, confidence, position), the fixed text, an exit code, a report format, a file written. A private variable or a call count on your own code is not one. A behavior with no line here has no test.
 
 ## 3. Choose the level
 
@@ -64,7 +64,7 @@ For each test, write the wrong implementation it rejects. If you cannot name one
 
 ## 6. The failing-first test
 
-Pick the one test that shows the issue is real. Say the command that runs it (`pnpm exec vitest run src/<file>`) and the failure you expect: an assertion naming the wrong value. A test of a new export fails first on the missing export; add a stub that returns a wrong value and see the assertion fail too, so the test is known to check something. For a refactor with no change in behaviour, the failing-first test is replaced by the existing tests passing before and after; say which.
+Pick the one test that shows the issue is real. Say the command that runs it (`pnpm exec vitest run src/<file>`) and the failure you expect: an assertion naming the wrong value. A test of a new export fails first on the missing export; add a stub that returns a wrong value and see the assertion fail too, so the test is known to check something. For a refactor with no change in behavior, the failing-first test is replaced by the existing tests passing before and after; say which.
 
 ## 7. Output
 
@@ -75,11 +75,11 @@ Into the issue's design notes, or under "Tests" in the plan:
 
 Fails first: `<file>` - "<test name>": <the assertion that fails today, and why>.
 
-| Behaviour | Level | File | Substitutes and timing | Rejects |
+| Behavior | Level | File | Substitutes and timing | Rejects |
 | --------- | ----- | ---- | ---------------------- | ------- |
 
 Runs in: <the job and step of `.github/workflows/` for each row; Vitest tests run in the `CI` workflow's coverage step, the packed-tarball test in `pack and install`>.
-Not tested, and why: <each behaviour left out, or "none">.
+Not tested, and why: <each behavior left out, or "none">.
 ```
 
 "Rejects" names the wrong implementation from section 5. A plan's order of work says which step adds which rows. The issue's task list gets one box per test file.

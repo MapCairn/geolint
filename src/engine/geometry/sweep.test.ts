@@ -29,7 +29,7 @@ const MIN_MAGNITUDE = 1e-100;
 const TEST_TIMEOUT_MS = 60_000;
 
 const COMB_LENGTH = 50;
-/** Petals of the flower in the hub tests: 16,000 edges meet at its centre. */
+/** Petals of the flower in the hub tests: 16,000 edges meet at its center. */
 const HUB_PETALS = 8000;
 /** A pairwise pass over 16,000 edges at one point takes over a minute; the linear one takes a fraction of a second. */
 const HUB_BUDGET_MS = 10_000;
@@ -442,7 +442,7 @@ describe("findSegmentIntersections against a brute-force oracle", () => {
     );
   });
 
-  it("reports only the crossings the caller does not ignore, and counts only those towards the limit", async () => {
+  it("reports only the crossings the caller does not ignore, and counts only those toward the limit", async () => {
     await fc.assert(
       fc.property(
         hubSegments,
@@ -933,7 +933,7 @@ describe("findRingIntersections", () => {
       expect(crossings.intersections).toHaveLength(1);
     });
 
-    it("does not count the other kinds towards the limit", () => {
+    it("does not count the other kinds toward the limit", () => {
       const crossings = findRingIntersections(ring, {
         only: "cross",
         limit: 1,
@@ -999,18 +999,18 @@ describe("scaling", () => {
   }
 
   /**
-   * A ring of thin triangular petals that all share the centre, so that two
+   * A ring of thin triangular petals that all share the center, so that two
    * edges of every petal end there and no petal touches another elsewhere.
    */
   function flower(petals: number): Position[] {
     const half = Math.PI / (4 * petals);
     const ring: Position[] = [];
     for (let i = 0; i < petals; i++) {
-      const centre = (2 * Math.PI * i) / petals;
+      const center = (2 * Math.PI * i) / petals;
       ring.push(
         [0, 0],
-        [1000 * Math.cos(centre - half), 1000 * Math.sin(centre - half)],
-        [1000 * Math.cos(centre + half), 1000 * Math.sin(centre + half)],
+        [1000 * Math.cos(center - half), 1000 * Math.sin(center - half)],
+        [1000 * Math.cos(center + half), 1000 * Math.sin(center + half)],
       );
     }
     ring.push([0, 0]);

@@ -12,7 +12,7 @@ import {
   parseArguments,
   readChecks,
   readHead,
-  summarise,
+  summarize,
   wait,
   // @ts-expect-error The scripts are dependency-free JavaScript with JSDoc types.
 } from "../agents/waitForChecks.mjs";
@@ -132,30 +132,30 @@ describe("parseArguments", () => {
   });
 });
 
-describe("summarise", () => {
+describe("summarize", () => {
   it("reads no checks as pending, because none has started", () => {
-    expect(summarise([]).result).toBe("pending");
+    expect(summarize([]).result).toBe("pending");
   });
 
   it("reads passes and skips as a pass", () => {
-    expect(summarise(checks("pass", "skipping", "pass")).result).toBe("pass");
+    expect(summarize(checks("pass", "skipping", "pass")).result).toBe("pass");
   });
 
   it("reads a pending check as pending", () => {
-    expect(summarise(checks("pass", "pending")).result).toBe("pending");
+    expect(summarize(checks("pass", "pending")).result).toBe("pending");
   });
 
   it("reads a bucket it does not know as pending", () => {
-    expect(summarise(checks("pass", "mystery")).result).toBe("pending");
+    expect(summarize(checks("pass", "mystery")).result).toBe("pending");
   });
 
-  it("reads a failed or cancelled check as a failure, even while others run", () => {
-    expect(summarise(checks("pending", "fail")).result).toBe("fail");
-    expect(summarise(checks("pass", "cancel")).result).toBe("fail");
+  it("reads a failed or canceled check as a failure, even while others run", () => {
+    expect(summarize(checks("pending", "fail")).result).toBe("fail");
+    expect(summarize(checks("pass", "cancel")).result).toBe("fail");
   });
 
   it("counts each bucket", () => {
-    expect(summarise(checks("pass", "pass", "pending", "fail"))).toEqual({
+    expect(summarize(checks("pass", "pass", "pending", "fail"))).toEqual({
       result: "fail",
       passed: 2,
       pending: 1,
@@ -361,7 +361,7 @@ describe("wait", () => {
     expect(clock.now()).toBe(seconds(2));
   });
 
-  it("does not fail on a cancelled check of an older head", async () => {
+  it("does not fail on a canceled check of an older head", async () => {
     const clock = start();
     const { run } = runner([
       { head: HEAD, checks: [{ name: "a", bucket: "pending" }] },
@@ -372,7 +372,7 @@ describe("wait", () => {
     expect(await wait(12, 600, { run, log, ...clock })).toBe(0);
   });
 
-  it("fails on a cancelled check of the current head", async () => {
+  it("fails on a canceled check of the current head", async () => {
     const clock = start();
     const { run } = runner([
       { checks: [...named(["a"]), { name: "b", bucket: "cancel" }] },

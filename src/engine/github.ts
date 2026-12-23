@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright MapCairn contributors
 import { batched, joined } from "./jsonWriter.js";
-import { type FileReport, summarise } from "./report.js";
+import { type FileReport, summarize } from "./report.js";
 import {
   inputErrorText,
   placeOf,
@@ -61,7 +61,7 @@ function* githubLines(reports: readonly FileReport[]): Generator<string> {
       );
     }
   }
-  yield `${summaryLine(summarise(reports))}\n`;
+  yield `${summaryLine(summarize(reports))}\n`;
 }
 
 /**

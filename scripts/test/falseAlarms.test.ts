@@ -7,10 +7,10 @@ import {
   formatSummary,
   groupByRegion,
   HEURISTIC_RULES,
-  judgementKey,
-  parseJudgements,
+  judgmentKey,
+  parseJudgments,
   SOURCES,
-  summarise,
+  summarize,
   // @ts-expect-error The scripts are dependency-free JavaScript with JSDoc types.
 } from "../falseAlarms.mjs";
 
@@ -23,9 +23,9 @@ function feature(code: unknown) {
 }
 
 describe("the sources", () => {
-  it("gives every source a licence and an address pinned to a fixed version", () => {
+  it("gives every source a license and an address pinned to a fixed version", () => {
     for (const source of SOURCES) {
-      expect(source.licence).toMatch(/\S/);
+      expect(source.license).toMatch(/\S/);
       expect(source.url).toMatch(/^https:\/\//);
       expect(source.url).not.toMatch(/\/(master|main)\//);
     }
@@ -100,7 +100,7 @@ describe("evenlySpaced", () => {
   });
 });
 
-describe("parseJudgements", () => {
+describe("parseJudgments", () => {
   const entry = {
     source: "places",
     region: "AQ",
@@ -110,11 +110,11 @@ describe("parseJudgements", () => {
     reason: "The data is in longitude, latitude order.",
   };
 
-  it("reads the judgements into a map keyed by source, region, feature and rule", () => {
-    const judgements = parseJudgements(JSON.stringify({ judgements: [entry] }));
+  it("reads the judgments into a map keyed by source, region, feature and rule", () => {
+    const judgments = parseJudgments(JSON.stringify({ judgments: [entry] }));
     expect(
-      judgements.get(
-        judgementKey({
+      judgments.get(
+        judgmentKey({
           source: "places",
           region: "AQ",
           feature: "123",
@@ -126,32 +126,30 @@ describe("parseJudgements", () => {
 
   it("refuses a verdict it does not know", () => {
     expect(() =>
-      parseJudgements(
-        JSON.stringify({ judgements: [{ ...entry, verdict: "maybe" }] }),
+      parseJudgments(
+        JSON.stringify({ judgments: [{ ...entry, verdict: "maybe" }] }),
       ),
     ).toThrow(/verdict/);
   });
 
-  it("refuses a judgement with no reason", () => {
+  it("refuses a judgment with no reason", () => {
     expect(() =>
-      parseJudgements(
-        JSON.stringify({ judgements: [{ ...entry, reason: "" }] }),
-      ),
+      parseJudgments(JSON.stringify({ judgments: [{ ...entry, reason: "" }] })),
     ).toThrow(/reason/);
   });
 
-  it("refuses two judgements of the same finding", () => {
+  it("refuses two judgments of the same finding", () => {
     expect(() =>
-      parseJudgements(JSON.stringify({ judgements: [entry, entry] })),
+      parseJudgments(JSON.stringify({ judgments: [entry, entry] })),
     ).toThrow(/twice/);
   });
 
-  it("refuses a file without a judgements list", () => {
-    expect(() => parseJudgements("{}")).toThrow(/judgements/);
+  it("refuses a file without a judgments list", () => {
+    expect(() => parseJudgments("{}")).toThrow(/judgments/);
   });
 });
 
-describe("summarise", () => {
+describe("summarize", () => {
   const runs = [
     {
       source: "places",
@@ -195,9 +193,9 @@ describe("summarise", () => {
       findings: [],
     },
   ];
-  const judgements = new Map([
+  const judgments = new Map([
     [
-      judgementKey({
+      judgmentKey({
         source: "places",
         region: "AQ",
         feature: "1",
@@ -208,7 +206,7 @@ describe("summarise", () => {
   ]);
 
   it("counts features checked with and without a region for every heuristic rule", () => {
-    const summary = summarise(runs, judgements);
+    const summary = summarize(runs, judgments);
     expect(summary.rows).toHaveLength(HEURISTIC_RULES.length * 2 - 1);
     const quiet = summary.rows.find(
       (row: { rule: string; withRegion: boolean }) =>
@@ -218,7 +216,7 @@ describe("summarise", () => {
   });
 
   it("counts each heuristic rule's findings, judged findings and false alarms", () => {
-    const summary = summarise(runs, judgements);
+    const summary = summarize(runs, judgments);
     const order = summary.rows.find(
       (row: { rule: string; withRegion: boolean }) =>
         row.rule === "coordinate-order" && row.withRegion,
@@ -235,7 +233,7 @@ describe("summarise", () => {
   });
 
   it("gives region-mismatch no row without a region, as it does nothing without one", () => {
-    const summary = summarise(runs, judgements);
+    const summary = summarize(runs, judgments);
     expect(
       summary.rows.filter(
         (row: { rule: string }) => row.rule === "region-mismatch",
@@ -244,7 +242,7 @@ describe("summarise", () => {
   });
 
   it("leaves out rules that do not guess", () => {
-    const summary = summarise(runs, judgements);
+    const summary = summarize(runs, judgments);
     expect(
       summary.rows.some(
         (row: { rule: string }) => row.rule === "winding-order",
@@ -252,8 +250,8 @@ describe("summarise", () => {
     ).toBe(false);
   });
 
-  it("lists every heuristic finding that has no judgement", () => {
-    const summary = summarise(runs, judgements);
+  it("lists every heuristic finding that has no judgment", () => {
+    const summary = summarize(runs, judgments);
     expect(summary.unjudged).toEqual([
       expect.objectContaining({
         source: "places",

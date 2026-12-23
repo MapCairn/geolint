@@ -12,9 +12,9 @@
  * countries the 1:110m set leaves out (Monaco, the Vatican, Singapore and
  * others). A position is in a country when it is in either. The 1:50m rings are
  * simplified. Rings are quantised to 1e-4 degrees and delta encoded, which keeps
- * the artefact small.
+ * the artifact small.
  *
- * The committed artefact is formatted by Biome, so after writing the raw output
+ * The committed artifact is formatted by Biome, so after writing the raw output
  * this script runs Biome's formatter on the file (from the repository's
  * dependencies), which gives the committed form back.
  *
@@ -52,7 +52,7 @@ const QUANTUM = 10_000;
 const OUTPUT = new URL("../src/engine/regions/countries.json", import.meta.url);
 const MIN_RING_POINTS = 4;
 
-/** Vertices that lie within this many degrees of the line between their neighbours are dropped from a 1:50m outline; well inside its tolerance. */
+/** Vertices that lie within this many degrees of the line between their neighbors are dropped from a 1:50m outline; well inside its tolerance. */
 const SIMPLIFY_DEGREES = 0.02;
 
 /** A ring whose box is smaller than this many times `SIMPLIFY_DEGREES` across is kept as it is (Monaco, the Vatican). */
@@ -208,7 +208,7 @@ const countries = [...coarse, ...fine].sort(
   (a, b) => a.code.localeCompare(b.code) || b.tolerance - a.tolerance,
 );
 
-const artefact = {
+const artifact = {
   format: 1,
   source: {
     name: "Natural Earth admin-0 countries (public domain)",
@@ -224,7 +224,7 @@ const artefact = {
   quantum: QUANTUM,
   countries,
 };
-writeFileSync(OUTPUT, `${JSON.stringify(artefact)}\n`);
+writeFileSync(OUTPUT, `${JSON.stringify(artifact)}\n`);
 const biome = spawnSync(
   process.execPath,
   [
@@ -238,7 +238,7 @@ const biome = spawnSync(
   { encoding: "utf8" },
 );
 if (biome.status !== 0) {
-  throw new Error(`Biome could not format the artefact:
+  throw new Error(`Biome could not format the artifact:
 ${biome.stdout}${biome.stderr}`);
 }
 process.stdout.write(

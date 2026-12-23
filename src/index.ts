@@ -39,7 +39,7 @@ export {
 } from "./engine/reader/delimited.js";
 export { geoJsonReader } from "./engine/reader/geojson.js";
 export {
-  type CountryArtefact,
+  type CountryArtifact,
   type CountryRecord,
   createCountryIndex,
   loadCountries,
@@ -53,7 +53,7 @@ export {
   formatText,
   jsonReportPieces,
   type Summary,
-  summarise,
+  summarize,
   type TextOptions,
   textReportPieces,
 } from "./engine/report.js";
