@@ -1,5 +1,5 @@
 # Settings for zizmor, found automatically in .github when it runs on this folder.
-# The project sets no Dependabot cooldown, so the audit that asks for one is off.
+# Packages wait one day (`.github/dependabot.yml`), less than the audit asks for, so it is off.
 rules:
   dependabot-cooldown:
     disable: true

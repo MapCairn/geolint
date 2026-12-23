@@ -1,7 +1,10 @@
 # pnpm settings for this repository. It is not a workspace: the file only holds settings, because pnpm 11 and later read them here and not from `.npmrc`.
 
-# pnpm's default one-day delay before a release can be installed is off.
-minimumReleaseAge: 0
+# A release is installed once it is a day old (1440 minutes), which gives a bad one
+# time to be found. The project's own packages are not held back.
+minimumReleaseAge: 1440
+minimumReleaseAgeExclude:
+  - "@mapcairn/*"
 
 # Dependency build scripts: lefthook installs the git hooks; nothing else runs one.
 allowBuilds:
