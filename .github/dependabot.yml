@@ -41,17 +41,19 @@ updates:
       github-actions:
         patterns:
           - "*"
-  # The TruffleHog scanner image pinned in `.github/trufflehog/Dockerfile`.
+  # The scanner images are pinned outside `.github`: GitHub rejects a pull request from
+  # any ecosystem except `github-actions` that changes a file there.
+  # The TruffleHog scanner image pinned in `scanners/trufflehog/Dockerfile`.
   - package-ecosystem: "docker"
-    directory: "/.github/trufflehog"
+    directory: "/scanners/trufflehog"
     schedule:
       interval: "weekly"
       day: "thursday"
       time: "12:00"
       timezone: "Africa/Johannesburg"
-  # The zizmor image pinned in `.github/zizmor/Dockerfile`.
+  # The zizmor image pinned in `scanners/zizmor/Dockerfile`.
   - package-ecosystem: "docker"
-    directory: "/.github/zizmor"
+    directory: "/scanners/zizmor"
     schedule:
       interval: "weekly"
       day: "thursday"

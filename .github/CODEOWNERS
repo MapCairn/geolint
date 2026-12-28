@@ -11,6 +11,7 @@
 /.opencode/ @MapCairn/maintainers
 /.qwen/ @MapCairn/maintainers
 /.github/ @MapCairn/maintainers
+/scanners/ @MapCairn/maintainers
 /scripts/ @MapCairn/maintainers
 /lefthook.yml @MapCairn/maintainers
 /pnpm-workspace.yaml @MapCairn/maintainers

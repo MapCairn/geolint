@@ -27,10 +27,23 @@ const DEPENDABOT = readFileSync(
   "utf8",
 );
 
+describe(".github/dependabot.yml", () => {
+  it("points only the github-actions ecosystem at .github, where GitHub rejects every other update", () => {
+    const entries = DEPENDABOT.split(/^ {2}- package-ecosystem:/m).slice(1);
+    const rejected = entries.filter(
+      (entry) =>
+        !/^\s*"github-actions"/.test(entry) &&
+        /^\s+(?:directory:|-)\s*"\/\.github/m.test(entry),
+    );
+    expect(entries.length).toBeGreaterThan(1);
+    expect(rejected).toEqual([]);
+  });
+});
+
 describe("the TruffleHog scanner pin", () => {
   const source = code("secret-scan.yml");
   const dockerfile = readFileSync(
-    path.join(REPO, ".github/trufflehog/Dockerfile"),
+    path.join(REPO, "scanners/trufflehog/Dockerfile"),
     "utf8",
   );
   const from = dockerfile.split("\n").filter((line) => /^\s*FROM\s/.test(line));
@@ -45,12 +58,12 @@ describe("the TruffleHog scanner pin", () => {
   it("is the only place the workflow gets the scanner from", () => {
     expect(source).not.toMatch(/trufflesecurity\/trufflehog/);
     expect(source).not.toMatch(/^\s+version:/m);
-    expect(source).toContain(".github/trufflehog/Dockerfile");
+    expect(source).toContain("scanners/trufflehog/Dockerfile");
   });
 
   it("is kept current by one Dependabot docker entry", () => {
     expect(DEPENDABOT).toMatch(
-      /package-ecosystem:\s*"docker"\s+directory:\s*"\/\.github\/trufflehog"/,
+      /package-ecosystem:\s*"docker"\s+directory:\s*"\/scanners\/trufflehog"/,
     );
   });
 
@@ -73,7 +86,7 @@ describe("the TruffleHog scanner pin", () => {
 describe("the zizmor scanner pin", () => {
   const source = code("zizmor.yml");
   const dockerfile = readFileSync(
-    path.join(REPO, ".github/zizmor/Dockerfile"),
+    path.join(REPO, "scanners/zizmor/Dockerfile"),
     "utf8",
   );
   const from = dockerfile.split("\n").filter((line) => /^\s*FROM\s/.test(line));
@@ -88,17 +101,17 @@ describe("the zizmor scanner pin", () => {
   it("is the only place the workflow gets the scanner from, in both jobs", () => {
     expect(source).not.toMatch(/zizmorcore\/zizmor/);
     expect(source).not.toMatch(/^\s+version:/m);
-    expect(source.match(/p' \.github\/zizmor\/Dockerfile >>/g)).toHaveLength(2);
+    expect(source.match(/p' scanners\/zizmor\/Dockerfile >>/g)).toHaveLength(2);
   });
 
   it("is kept current by one Dependabot docker entry", () => {
     expect(DEPENDABOT).toMatch(
-      /package-ecosystem:\s*"docker"\s+directory:\s*"\/\.github\/zizmor"/,
+      /package-ecosystem:\s*"docker"\s+directory:\s*"\/scanners\/zizmor"/,
     );
   });
 
   it("lints again when the pinned image changes", () => {
-    expect(source).toMatch(/^\s+- "\.github\/zizmor\/Dockerfile"$/m);
+    expect(source).toMatch(/^\s+- "scanners\/zizmor\/Dockerfile"$/m);
   });
 
   it("keeps the default persona and uploads the SARIF results from the report job", () => {

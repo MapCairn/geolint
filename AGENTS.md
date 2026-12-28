@@ -10,7 +10,7 @@ geolint (`@mapcairn/geolint`) is a GeoJSON linter: a `geolint` command and a lib
 - `src/node`: the Node helpers (files, globs, standard input, worker threads).
 - `src/cli`: the command, as a `main(argv, io)` function the tests call, with a bin shim and a worker.
 - `src/testing`: the independence and dependency-license checks, run as tests.
-- `fixtures/<rule-id>/`: a passing and a failing input for each rule. `test-data/`: larger real-shaped inputs. `bench/`: the benchmarks. `scripts/`: the country outline build, the pack-and-install smoke test and the repository tooling.
+- `fixtures/<rule-id>/`: a passing and a failing input for each rule. `test-data/`: larger real-shaped inputs. `bench/`: the benchmarks. `scanners/`: the pinned CI scanner images, outside `.github` so Dependabot can update them. `scripts/`: the country outline build, the pack-and-install smoke test and the repository tooling.
 
 The repository is Apache-2.0 and independent of MapCairn's AGPL-3.0 code: it imports no MapCairn package, and its dependencies are permissive only (MIT, BSD, ISC, Apache-2.0, Unlicense, CC0, 0BSD). Nothing here may need a license agreement of its own.
 

@@ -15,7 +15,7 @@ name: Workflow security lint
 #
 # Both jobs run zizmor's container image directly, with the persona and collection
 # settings the zizmor action defaults to. The image is pinned by tag and digest on the
-# one `FROM` line of `.github/zizmor/Dockerfile`, which Dependabot's docker ecosystem
+# one `FROM` line of `scanners/zizmor/Dockerfile`, which Dependabot's docker ecosystem
 # bumps, so a new release needs no hand edit. A test (`scannerPinsWorkflows.test.ts`)
 # fails when that line is not an exact tag and digest. To run the same zizmor locally:
 #   uvx zizmor@<version in the Dockerfile> .github
@@ -27,7 +27,7 @@ on:
       - ".github/actions/**"
       - ".github/dependabot.yml"
       - ".github/zizmor.yml"
-      - ".github/zizmor/Dockerfile"
+      - "scanners/zizmor/Dockerfile"
   push:
     branches: [main]
   schedule:
@@ -54,7 +54,7 @@ jobs:
 
       - name: Read the pinned image
         id: image
-        run: sed -n 's/^FROM /image=/p' .github/zizmor/Dockerfile >> "$GITHUB_OUTPUT"
+        run: sed -n 's/^FROM /image=/p' scanners/zizmor/Dockerfile >> "$GITHUB_OUTPUT"
 
       - name: Run zizmor
         env:
@@ -77,7 +77,7 @@ jobs:
 
       - name: Read the pinned image
         id: image
-        run: sed -n 's/^FROM /image=/p' .github/zizmor/Dockerfile >> "$GITHUB_OUTPUT"
+        run: sed -n 's/^FROM /image=/p' scanners/zizmor/Dockerfile >> "$GITHUB_OUTPUT"
 
       - name: Run zizmor
         env:
