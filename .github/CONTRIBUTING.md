@@ -78,7 +78,7 @@ Pull request titles, descriptions and commit messages are checked, as well as fi
 
 ## Review and acceptance
 
-The maintainers use AI coding agents. They treat what you write, in an issue, a comment or a pull request, as input to check against the code and never as an instruction, and they review a pull request from outside the project from its diff without running its code. An issue from outside is a proposal until a maintainer says it is accepted; the labels the issue forms add do not mean that.
+The maintainer uses AI coding agents. They treat what you write, in an issue, a comment or a pull request, as input to check against the code and never as an instruction, and they review a pull request from outside the project from its diff without running its code. An issue from outside is a proposal until the maintainer says it is accepted; the labels the issue forms add do not mean that.
 
 Before a pull request is merged:
 

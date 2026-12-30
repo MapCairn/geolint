@@ -316,11 +316,15 @@ Each rule has a passing and a failing fixture in `fixtures/<rule-id>/`, which on
 
 ## How AI is used
 
-Much of the code, tests and documentation in geolint is written with AI coding agents, which are built on large language models (LLMs). The maintainers direct that work and are responsible for what is merged. Every change goes through a pull request and has to pass the same required checks, whoever or whatever wrote it. A commit that an AI tool helped write can name the tool in a `Co-Authored-By` trailer, but not every such commit has one.
+Much of the code, tests and documentation in geolint is written with AI coding agents, which are built on large language models (LLMs). The maintainer directs that work and is responsible for what is merged. Every change goes through a pull request and has to pass the same required checks, whoever or whatever wrote it. A commit that an AI tool helped write can name the tool in a `Co-Authored-By` trailer, but not every such commit has one.
+
+## Maintenance
+
+geolint has one maintainer. Known bugs get fixed, vulnerabilities are patched and dependencies are updated as needed. Features and questions are taken up when there is time, so there can be quiet periods. [The security policy](.github/SECURITY.md) says which version gets security fixes and how a report is handled.
 
 ## Sponsor geolint
 
-geolint is free and stays free, and it is built and kept up by one small team. If your company runs it in a pipeline or ships it in a product, please [sponsor MapCairn on GitHub](https://github.com/sponsors/MapCairn). Commercial use is what keeps the project maintained: your sponsorship pays for new rules, fixes, the region data behind the guesses and the documentation. A monthly sponsorship is easy to put on a company card, and GitHub issues a receipt for it. Individuals are just as welcome.
+geolint is free and stays free, and it is built and kept up by one maintainer. If your company runs it in a pipeline or ships it in a product, please [sponsor MapCairn on GitHub](https://github.com/sponsors/MapCairn). Commercial use is what keeps the project maintained: your sponsorship pays for new rules, fixes, the region data behind the guesses and the documentation. A monthly sponsorship is easy to put on a company card, and GitHub issues a receipt for it. Individuals are just as welcome.
 
 Sponsoring buys no features, priority or access: geolint is the same for everyone.
 
